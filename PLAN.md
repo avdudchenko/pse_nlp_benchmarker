@@ -1215,7 +1215,55 @@ viewed locally.
 
 ---
 
-### M5 — CI benchmark run + GitHub Pages (first automated publication)
+### M5 — CI benchmark run + GitHub Pages (first automated publication) (implemented, 2026-12-02; first dispatched run pending)
+
+**As built** (`.github/workflows/benchmark.yml`):
+
+```
+plan ──► run (one job per problem) ──► merge ──► deploy
+```
+
+1. **plan** resolves the problems and solvers from `benchmarks.yaml` or the dispatch
+   inputs (`pse-bench plan`).
+2. **run** is a matrix with one job per problem. Each job builds its own cached states,
+   runs every solver, and uploads `shard-<problem>`.
+3. **merge**, which runs even when some shards fail:
+   1. combines the shards with `pse-bench merge` (missing shards become `crash` cases);
+   2. validates the result against the schema;
+   3. builds the site with `pse-bench report`;
+   4. uploads the results and the site as artifacts;
+   5. commits `results/YYYY-MM/{results.json, environment.json, pip-freeze/,
+      logs.tar.gz}` and `latest.json` to the `data` branch, replacing that month.
+4. **deploy** publishes the site with `actions/deploy-pages`.
+
+`pages.yml` rebuilds and redeploys the site from the `data` branch's `latest.json`
+without re-running the benchmark.
+
+**Triggers:**
+
+- `workflow_dispatch` is the real run. It has inputs for problems, solvers, and
+  `publish`.
+- `pull_request` runs a **smoke** version of the whole pipeline: `test.toy` with four
+  solvers. It builds the site as an artifact and doesn't commit or deploy. This lets the
+  pipeline be tested in CI before it reaches `main`, since dispatch only works for
+  workflows on the default branch.
+
+**Shared setup:** `.github/actions/setup-bench` is a composite action used by both
+`config-check` and `benchmark`. It pins ubuntu-24.04, installs the system libraries
+and the IDAES binaries, and fails if Ipopt is missing.
+
+**Needs the repository owner:** under Settings → Pages, set **Source: GitHub Actions**.
+Until then the `deploy` job fails; everything else, including the `data` branch commit,
+still works.
+
+**Changes from the original M5 plan:**
+
+- **No separate state-build job.** A problem's cached states are used only by that
+  problem's cases, so each shard builds its own.
+- **Shards are per problem, not per (problem × solver group).** Every current problem
+  runs well within one job, at about 8 minutes for 13 configs.
+- **Logs** are committed as one `logs.tar.gz` per month rather than as loose files,
+  to keep the `data` branch small. The deployed site includes them.
 
 **Goal:** a manually triggered workflow runs the M3 problem set on GitHub runners,
 stores the results on the `data` branch, and publishes the site.

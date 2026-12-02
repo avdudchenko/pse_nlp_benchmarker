@@ -156,6 +156,25 @@ problems, solvers or the runner (`.github/workflows/config-check.yml`).
 
 The output includes each case's solver log and worker output.
 
+## Running in CI
+
+`.github/workflows/benchmark.yml` runs the benchmark on GitHub Actions:
+
+```
+plan -> run (one job per problem) -> merge -> deploy
+```
+
+The merge step combines the per-problem shards with `pse-bench merge`, builds the site,
+and commits `results/YYYY-MM/` to the `data` branch. Re-running a month replaces it.
+The deploy step publishes the site to GitHub Pages.
+
+- **Real run:** start it from the Actions tab (`workflow_dispatch`). Its inputs choose
+  problems and solvers, and `publish` turns committing and deploying on or off.
+- **Smoke run:** a pull request runs the same pipeline on the toy problem, without
+  publishing.
+- **Pages:** the first deploy needs Settings → Pages → **Source: GitHub Actions**.
+  `pages.yml` redeploys from the `data` branch without re-running the benchmark.
+
 ## Development
 
 Tests:

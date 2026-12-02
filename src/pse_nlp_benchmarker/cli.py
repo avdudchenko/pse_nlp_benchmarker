@@ -5,6 +5,8 @@
     pse-bench config validate [ids...]       # parse + schema + expression checks, no model
     pse-bench config check [ids...]          # ground-truth solve of every track and step
     pse-bench config scaffold <module> --id <package.name> [--run] [--out PATH]
+    pse-bench plan [--problems ...] [--solvers ...]      # JSON for the CI job matrix
+    pse-bench merge <shard dirs...> --out DIR [--expect-problems ...]
     pse-bench report <results dir> [--out site]
     pse-bench list
 """
@@ -178,6 +180,25 @@ def cmd_config_scaffold(args) -> int:
     return 0
 
 
+def cmd_plan(args) -> int:
+    """Print the resolved run plan as JSON (used by the CI job matrix)."""
+    s = _settings(args)
+    print(json.dumps({"problems": s.problems, "solvers": s.solvers, "solvers_csv": ",".join(s.solvers),
+                      "tracks": s.tracks, "steps": s.steps, "time_limit_s": s.time_limit_s}))
+    return 0
+
+
+def cmd_merge(args) -> int:
+    from pse_nlp_benchmarker.merge import merge_shards
+
+    merged = merge_shards(args.shards, args.out, expected_problems=_split(args.expect_problems), run_id=args.run_id)
+    cases = merged["cases"]
+    print(f"merged {len(args.shards)} shard dir(s): {len(cases)} cases, "
+          f"{sum(c['verified_solved'] for c in cases)} verified solved -> {Path(args.out) / 'results.json'}"
+          + ("" if merged["environment"]["consistent"] else "  (WARNING: shards ran different package versions)"))
+    return 0
+
+
 def cmd_report(args) -> int:
     from pse_nlp_benchmarker.report import build_site
 
@@ -241,6 +262,19 @@ def main(argv=None) -> int:
     p_sc.add_argument("--out", help="output path (default: configs/<package>/<name>.json)")
     p_sc.add_argument("--stdout", action="store_true", help="print instead of writing a file")
     p_sc.set_defaults(func=cmd_config_scaffold)
+
+    p_plan = sub.add_parser("plan", help="print the resolved problems/solvers as JSON (CI matrix)")
+    p_plan.add_argument("--problems", action="append")
+    p_plan.add_argument("--solvers", action="append")
+    p_plan.set_defaults(func=cmd_plan)
+
+    p_merge = sub.add_parser("merge", help="merge shard run directories into one run")
+    p_merge.add_argument("shards", nargs="+", help="shard output directories (each with results.json)")
+    p_merge.add_argument("--out", required=True)
+    p_merge.add_argument("--expect-problems", action="append",
+                         help="problems that should be present; missing ones are recorded as crash cases")
+    p_merge.add_argument("--run-id")
+    p_merge.set_defaults(func=cmd_merge)
 
     p_rep = sub.add_parser("report", help="build the static report site from a results directory")
     p_rep.add_argument("results", help="results directory (containing results.json) or results.json")
