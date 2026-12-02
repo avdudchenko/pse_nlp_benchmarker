@@ -1,17 +1,24 @@
-"""Initialized-state cache.
+"""State cache: initialized and solved states, built once per problem.
 
-The initialized state is built once per problem by running every step, then
-captured with ModelState. Each worker then rebuilds the model with only its ``setup``
-steps and restores the state onto it.
+Two stages, each a ModelState JSON:
 
-Cache layout: ``<cache_dir>/<problem id>/<package>-<version>/initialized.json``.
+* ``initialized``: build, then every step in order. Square/base cases start here.
+* ``solved``: the initialized state with the config's ``square`` section applied,
+  solved once with the ground truth (``ipopt-watertap``) and verified. Optimize and
+  step cases start here, following the flowsheets' own init → solve → optimize order.
+  If the ground truth can't solve the base square problem, the solved state is not
+  written, and those cases are reported as ``state_failed``.
+
+Cache layout: ``<cache_dir>/<problem id>/<package>-<version>/<stage>.json``.
 The package version is part of the path, so a new flowsheet release never reuses a
 stale state. The structure hash stored inside the state catches any other mismatch
 when it is restored.
 
-Command line (used by the runner, so the expensive build runs in its own process)::
+Command line (used by the runner, so each expensive build runs in its own process)::
 
     python -m pse_nlp_benchmarker.state.cache <problem id> <out path>
+    python -m pse_nlp_benchmarker.state.cache <problem id> <out path> --stage solved \\
+        --initialized <path> --time-limit 900 --log <solver log path>
 """
 
 from __future__ import annotations
@@ -27,15 +34,19 @@ from pse_nlp_benchmarker.problems.config import ProblemConfig, build_model, load
 from pse_nlp_benchmarker.state.model_state import ModelState
 
 DEFAULT_CACHE_DIR = "state_cache"
+STAGES = ("initialized", "solved")
+GROUND_TRUTH = "ipopt-watertap"
 
 
 def default_cache_dir() -> Path:
     return Path(os.environ.get("PSE_BENCH_STATE_CACHE", DEFAULT_CACHE_DIR))
 
 
-def state_path(cfg: ProblemConfig, cache_dir: str | os.PathLike | None = None) -> Path:
+def state_path(cfg: ProblemConfig, cache_dir: str | os.PathLike | None = None, stage: str = "initialized") -> Path:
+    if stage not in STAGES:
+        raise ValueError(f"stage must be one of {STAGES}")
     cache_dir = Path(cache_dir) if cache_dir is not None else default_cache_dir()
-    return cache_dir / cfg.id / f"{cfg.package}-{cfg.package_version()}" / "initialized.json"
+    return cache_dir / cfg.id / f"{cfg.package}-{cfg.package_version()}" / f"{stage}.json"
 
 
 def build_state(cfg: ProblemConfig, path: str | os.PathLike) -> ModelState:
@@ -58,14 +69,20 @@ def build_state(cfg: ProblemConfig, path: str | os.PathLike) -> ModelState:
     return state
 
 
-def restore_model(cfg: ProblemConfig, path: str | os.PathLike):
+def restore_model(cfg: ProblemConfig, path: str | os.PathLike, before_restore=None):
     """Build the model with its setup steps only, then restore the cached state.
+
+    ``before_restore(m)`` runs between the setup steps and the restore. It is used to
+    apply the ``square`` section before restoring a solved state, which was captured
+    with that section applied.
 
     Returns ``(model, timings)``. Raises ``BuildError`` if the build or a setup step
     fails, and ``StateMismatchError`` if the cached state doesn't fit the model.
     """
     t = time.perf_counter()
     m, timings = build_model(cfg, kinds=("setup",))
+    if before_restore is not None:
+        before_restore(m)
     state = ModelState.load(path)
     t_restore = time.perf_counter()
     state.restore(m)
@@ -74,17 +91,71 @@ def restore_model(cfg: ProblemConfig, path: str | os.PathLike):
     return m, timings
 
 
+class GroundTruthError(RuntimeError):
+    """The ground truth could not solve the base square problem."""
+
+
+def build_solved_state(cfg: ProblemConfig, initialized_path, path, time_limit_s: float = 900.0,
+                       log_path=None, residual_tol: float = 1e-6) -> ModelState:
+    """Initialized state + square section, solved and verified with the ground truth."""
+    from pse_nlp_benchmarker.metrics import verify_solution
+    from pse_nlp_benchmarker.problems.apply import apply_section, check_square, ensure_benchmark_block
+    from pse_nlp_benchmarker.solvers import get_adapter
+    from pse_nlp_benchmarker.solvers.ipopt_log import read_ipopt_log
+
+    t = time.perf_counter()
+    m, _ = restore_model(cfg, initialized_path)
+    ensure_benchmark_block(m, cfg)
+    apply_section(m, cfg, cfg.square, "square")
+    check_square(m)
+    log_path = str(log_path or Path(path).with_suffix(".log"))
+    outcome = get_adapter(GROUND_TRUTH).solve(m, log_path, time_limit_s)
+    log = read_ipopt_log(log_path)
+    ver = verify_solution(m, tol=residual_tol)
+    if outcome.exception or log.status not in ("optimal", "acceptable") or not ver["passed"]:
+        raise GroundTruthError(
+            f"{cfg.id}: {GROUND_TRUTH} did not solve the base square problem "
+            f"(status={log.status}, verified={ver['passed']}, worst={ver.get('worst_constraint')})"
+            + (f"\n{outcome.exception}" if outcome.exception else "")
+        )
+    state = ModelState.capture(
+        m,
+        label=cfg.id,
+        metadata={
+            "stage": "solved",
+            "solver": GROUND_TRUTH,
+            "iterations": log.iterations,
+            "package": cfg.package,
+            "package_version": cfg.package_version(),
+            "total_time_s": time.perf_counter() - t,
+            "python": platform.python_version(),
+        },
+    )
+    state.save(path)
+    return state
+
+
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Build the initialized-state cache for one problem.")
+    parser = argparse.ArgumentParser(description="Build a cached state for one problem.")
     parser.add_argument("problem", help="problem id, e.g. watertap.ro_erd")
     parser.add_argument("out", help="path of the state JSON to write")
+    parser.add_argument("--stage", choices=STAGES, default="initialized")
+    parser.add_argument("--initialized", help="initialized state to start from (stage solved)")
+    parser.add_argument("--time-limit", type=float, default=900.0)
+    parser.add_argument("--log", help="solver log path (stage solved)")
+    parser.add_argument("--residual-tol", type=float, default=1e-6)
     args = parser.parse_args(argv)
     cfg = load_problem(args.problem)
-    state = build_state(cfg, args.out)
+    if args.stage == "initialized":
+        state = build_state(cfg, args.out)
+    else:
+        if not args.initialized:
+            parser.error("--initialized is required for --stage solved")
+        state = build_solved_state(cfg, args.initialized, args.out, args.time_limit, args.log, args.residual_tol)
     meta = state.data["metadata"]
-    print(f"[state] {cfg.id}: {len(state.data['vars'])} vars, built in {meta['total_time_s']:.1f} s -> {args.out}")
+    print(f"[state:{args.stage}] {cfg.id}: {len(state.data['vars'])} vars, built in {meta['total_time_s']:.1f} s -> {args.out}")
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # required on Windows: Pyomo spawns helper processes
     sys.exit(main())

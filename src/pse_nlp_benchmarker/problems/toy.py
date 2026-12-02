@@ -1,5 +1,9 @@
 """A tiny flowsheet-shaped model for testing the pipeline without WaterTAP.
 
+Square problem: ``x^2 + y^2 = feed``, ``x - y = 0.5``, ``product = 2x + 1``, with
+``feed`` fixed. The optimize section in ``configs/test/toy.json`` frees ``feed``,
+limits ``x <= x_max``, and maximizes ``fs.value`` (added by the ``add_value`` hook).
+
 ``set_operating_conditions`` creates a component on demand, the same way IDAES
 property packages do. That checks that ``setup`` steps are replayed before a state is
 restored.
@@ -33,3 +37,8 @@ def initialize(m):
     m.fs.x.set_value(1.6)
     m.fs.y.set_value(1.1)
     m.fs.product.set_value(4.2)
+
+
+def add_value(m, weight=1.0):
+    """Hook used by the optimize section: adds the quantity to maximize."""
+    m.fs.value = pyo.Expression(expr=weight * m.fs.feed)

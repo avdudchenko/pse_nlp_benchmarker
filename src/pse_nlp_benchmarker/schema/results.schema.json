@@ -2,94 +2,403 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/avdudchenko/pse_nlp_benchmarker/schema/results.schema.json",
   "title": "PSE NLP benchmark results",
-  "description": "One benchmark run: settings, environment, and one RunResult per case. Schema version 1.",
+  "description": "One benchmark run: settings, environment, and one RunResult per case (problem, track, step, solver). Schema version 1.",
   "type": "object",
-  "required": ["schema_version", "run_id", "started_at", "finished_at", "settings", "environment", "cases"],
+  "required": [
+    "schema_version",
+    "run_id",
+    "started_at",
+    "finished_at",
+    "settings",
+    "environment",
+    "cases"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "run_id": {"type": "string"},
-    "started_at": {"type": "string"},
-    "finished_at": {"type": "string"},
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
     "settings": {
       "type": "object",
-      "required": ["problems", "solvers", "tracks", "time_limit_s", "residual_tol"],
+      "required": [
+        "problems",
+        "solvers",
+        "tracks",
+        "time_limit_s",
+        "residual_tol"
+      ],
       "properties": {
-        "problems": {"type": "array", "items": {"type": "string"}},
-        "solvers": {"type": "array", "items": {"type": "string"}},
-        "tracks": {"type": "array", "items": {"enum": ["square", "optimize", "step"]}},
-        "time_limit_s": {"type": "number", "exclusiveMinimum": 0},
-        "timeout_margin_s": {"type": "number", "minimum": 0},
-        "residual_tol": {"type": "number", "exclusiveMinimum": 0}
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "solvers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "square",
+              "optimize"
+            ]
+          }
+        },
+        "time_limit_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "timeout_margin_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "residual_tol": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "base",
+              "small",
+              "medium",
+              "large"
+            ]
+          }
+        },
+        "agreement_rtol": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
       }
     },
     "environment": {
       "type": "object",
-      "required": ["captured_at", "python", "platform", "packages"],
+      "required": [
+        "captured_at",
+        "python",
+        "platform",
+        "packages"
+      ],
       "properties": {
-        "packages": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       }
     },
-    "cases": {"type": "array", "items": {"$ref": "#/$defs/case"}}
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
   },
   "$defs": {
-    "nullableNumber": {"type": ["number", "null"]},
+    "nullableNumber": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "case": {
       "type": "object",
       "required": [
-        "case_id", "problem", "track", "step", "solver", "status", "verified_solved",
-        "iterations", "retries", "wall_time_s", "options_check", "error"
+        "case_id",
+        "problem",
+        "track",
+        "step",
+        "solver",
+        "status",
+        "verified_solved",
+        "iterations",
+        "retries",
+        "wall_time_s",
+        "options_check",
+        "error"
       ],
       "properties": {
-        "case_id": {"type": "string"},
-        "problem": {"type": "string"},
-        "track": {"enum": ["square", "optimize", "step"]},
-        "step": {"enum": ["base", "small", "medium", "large"]},
-        "solver": {"type": "string"},
-        "status": {
+        "case_id": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "track": {
           "enum": [
-            "optimal", "acceptable", "infeasible", "max_iter", "time_limit",
-            "restoration_failed", "solver_error", "crash",
-            "build_failed", "state_failed", "config_failed", "unverified_target"
+            "square",
+            "optimize"
           ]
         },
-        "verified_solved": {"type": "boolean"},
-        "termination_message": {"type": ["string", "null"]},
-        "iterations": {"type": ["integer", "null"], "minimum": 0},
+        "step": {
+          "enum": [
+            "base",
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "solver": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "optimal",
+            "acceptable",
+            "infeasible",
+            "max_iter",
+            "time_limit",
+            "restoration_failed",
+            "solver_error",
+            "crash",
+            "build_failed",
+            "state_failed",
+            "config_failed",
+            "unverified_target"
+          ]
+        },
+        "verified_solved": {
+          "type": "boolean"
+        },
+        "termination_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "iterations": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
         "retries": {
           "type": "object",
-          "required": ["count", "strategies", "iterations_per_attempt"],
+          "required": [
+            "count",
+            "strategies",
+            "iterations_per_attempt"
+          ],
           "properties": {
-            "count": {"type": "integer", "minimum": 0},
-            "strategies": {"type": "array", "items": {"type": "string"}},
-            "iterations_per_attempt": {"type": "array", "items": {"type": "integer", "minimum": 0}}
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "strategies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "iterations_per_attempt": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         },
-        "wall_time_s": {"$ref": "#/$defs/nullableNumber"},
-        "solver_time_s": {"$ref": "#/$defs/nullableNumber"},
-        "build_time_s": {"$ref": "#/$defs/nullableNumber"},
-        "objective": {"$ref": "#/$defs/nullableNumber"},
-        "verification": {"type": ["object", "null"]},
+        "wall_time_s": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "solver_time_s": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "build_time_s": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "objective": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "verification": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "size": {
-          "type": ["object", "null"],
+          "type": [
+            "object",
+            "null"
+          ],
           "properties": {
-            "n_vars": {"type": ["integer", "null"]},
-            "n_cons": {"type": ["integer", "null"]},
-            "nnz_jac": {"type": ["integer", "null"]}
+            "n_vars": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "n_cons": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "nnz_jac": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
           }
         },
-        "options": {"type": ["object", "null"]},
+        "options": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "options_check": {
-          "type": ["object", "null"],
+          "type": [
+            "object",
+            "null"
+          ],
           "properties": {
-            "ok": {"type": "boolean"},
-            "checked": {"type": "boolean"},
-            "mismatches": {"type": "array", "items": {"type": "string"}}
+            "ok": {
+              "type": "boolean"
+            },
+            "checked": {
+              "type": "boolean"
+            },
+            "mismatches": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
-        "solver_info": {"type": ["object", "null"]},
-        "log_path": {"type": ["string", "null"]},
-        "worker_output_path": {"type": ["string", "null"]},
-        "error": {"type": ["string", "null"]}
+        "solver_info": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "log_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "worker_output_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "case_info": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "how the case was assembled: start state, degrees of freedom, decision variables, step target/value",
+          "properties": {
+            "start": {
+              "enum": [
+                "initialized",
+                "solved",
+                null
+              ]
+            },
+            "dof": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "decision_vars": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "step": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        },
+        "key_outputs": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "scored": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "false when the ground truth did not reach a verified solution for this case; null when the ground truth was not run"
+        },
+        "exclusion_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agreement": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "key outputs and objective compared with the ground-truth solution",
+          "properties": {
+            "reference": {
+              "type": "string"
+            },
+            "rtol": {
+              "type": "number"
+            },
+            "max_rel_diff": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "agrees": {
+              "type": "boolean"
+            },
+            "rel_diff": {
+              "type": "object"
+            }
+          }
+        }
       }
     }
   }

@@ -47,6 +47,11 @@ def base_result(spec: dict) -> dict:
         "solver_info": None,
         "log_path": None,
         "error": None,
+        "case_info": None,
+        "key_outputs": None,
+        "scored": None,
+        "exclusion_reason": None,
+        "agreement": None,
     }
 
 
@@ -59,35 +64,34 @@ def _write(case_dir: Path, result: dict) -> None:
 
 def run_case(spec: dict) -> dict:
     from pse_nlp_benchmarker.metrics import objective_value, verify_solution
-    from pse_nlp_benchmarker.problems.config import BuildError, load_problem
+    from pse_nlp_benchmarker.problems.apply import CaseSetupError, key_outputs
+    from pse_nlp_benchmarker.problems.config import BuildError, ConfigError, load_problem
     from pse_nlp_benchmarker.solvers import get_adapter
     from pse_nlp_benchmarker.solvers.ipopt_log import read_ipopt_log
     from pse_nlp_benchmarker.solvers.options import check_options
-    from pse_nlp_benchmarker.state.cache import restore_model
     from pse_nlp_benchmarker.state.model_state import StateMismatchError
 
     case_dir = Path(spec["case_dir"])
     case_dir.mkdir(parents=True, exist_ok=True)
     result = base_result(spec)
 
-    # ---- build + setup + restore
+    # ---- build + setup + restore + track/step (see problems/apply.py for the recipe)
     try:
         cfg = load_problem(spec["problem"])
-        m, timings = restore_model(cfg, spec["state_path"])
+        m, timings, case_info = prepare_case(cfg, spec)
         result["build_time_s"] = timings["total"]
+        result["case_info"] = case_info
     except BuildError:
         result.update(status="build_failed", error=traceback.format_exc())
         return result
     except (StateMismatchError, FileNotFoundError):
         result.update(status="state_failed", error=traceback.format_exc())
         return result
+    except (CaseSetupError, ConfigError):
+        result.update(status="config_failed", error=traceback.format_exc())
+        return result
     except Exception:
         result.update(status="build_failed", error=traceback.format_exc())
-        return result
-
-    # ---- track (M1: square only; optimize/step arrive in M2)
-    if spec["track"] != "square" or spec["step"] != "base":
-        result.update(status="config_failed", error=f"track {spec['track']}/{spec['step']} not implemented yet")
         return result
 
     # ---- solve
@@ -143,7 +147,59 @@ def run_case(spec: dict) -> dict:
     except Exception:
         result["verification"] = {"error": traceback.format_exc()}
     result["objective"] = objective_value(m)
+    result["key_outputs"] = key_outputs(m, cfg)
     return result
+
+
+def prepare_case(cfg, spec: dict):
+    """Assemble the model for one (track, step) case.
+
+    Returns ``(model, timings, case_info)``. Raises CaseSetupError when the config
+    produces an invalid problem (wrong degrees of freedom, unbounded decision
+    variables, unfixed step target, ...).
+    """
+    from pse_nlp_benchmarker.problems.apply import (
+        apply_section,
+        apply_step,
+        check_optimize,
+        check_square,
+        ensure_benchmark_block,
+    )
+    from pse_nlp_benchmarker.state.cache import restore_model
+
+    track, step = spec["track"], spec["step"]
+    if track not in cfg.tracks():
+        raise CaseSetupError(f"{cfg.id} has no {track!r} section")
+    if step not in cfg.steps_for(track):
+        raise CaseSetupError(f"{cfg.id} defines no steps for track {track!r}")
+    paths = spec["state_paths"]
+    info: dict = {"start": None, "dof": None, "decision_vars": [], "step": None}
+
+    def square_section(m):
+        ensure_benchmark_block(m, cfg)
+        apply_section(m, cfg, cfg.square, "square")
+
+    if not cfg.needs_solved_state(track, step):
+        m, timings = restore_model(cfg, paths["initialized"])
+        square_section(m)
+        info["start"] = "initialized"
+    else:
+        m, timings = restore_model(cfg, paths["solved"], before_restore=square_section)
+        info["start"] = "solved"
+    if track == "optimize":
+        sec = apply_section(m, cfg, cfg.optimize, "optimize")
+        info["decision_vars"] = sec.decision_vars
+    if step != "base":
+        info["step"] = apply_step(m, cfg, track, step)
+    elif track in cfg.step:
+        info["step"] = apply_step(m, cfg, track, "base")  # records base value / mismatch
+    if track == "square":
+        info["dof"] = check_square(m)
+    else:
+        from pse_nlp_benchmarker.problems.apply import SectionInfo
+
+        info["dof"] = check_optimize(m, SectionInfo(decision_vars=info["decision_vars"]))
+    return m, timings, info
 
 
 def main(argv=None) -> int:

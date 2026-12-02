@@ -1,7 +1,10 @@
 """``pse-bench`` command line.
 
-    pse-bench run   [--config benchmarks.yaml] [--problems ...] [--solvers ...] [--out DIR]
+    pse-bench run   [--problems ...] [--solvers ...] [--tracks ...] [--steps ...] [--out DIR]
     pse-bench state build [--problems ...]
+    pse-bench config validate [ids...]       # parse + schema + expression checks, no model
+    pse-bench config check [ids...]          # ground-truth solve of every track and step
+    pse-bench config scaffold <module> --id <package.name> [--run] [--out PATH]
     pse-bench list
 """
 
@@ -9,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import json
 import sys
 from pathlib import Path
 
@@ -37,25 +41,35 @@ def load_benchmarks_yaml(path: str | Path) -> dict:
     return data
 
 
-def _settings(args):
+def _settings(args, problems=None, solvers=None):
+    from pse_nlp_benchmarker.problems.config import STEP_SIZES, TRACKS
     from pse_nlp_benchmarker.runner import RunSettings
 
     cfg = load_benchmarks_yaml(args.config)
     d = cfg.get("defaults", {})
-    problems = _split(args.problems) or cfg.get("problems") or []
-    solvers = _split(args.solvers) or cfg.get("solvers") or []
+    problems = problems or _split(getattr(args, "problems", None)) or cfg.get("problems") or []
+    solvers = solvers or _split(getattr(args, "solvers", None)) or cfg.get("solvers") or []
     if not problems or not solvers:
         raise SystemExit("No problems or solvers given (use --problems/--solvers or benchmarks.yaml)")
+    time_limit = getattr(args, "time_limit", None)
     return RunSettings(
         problems=problems,
         solvers=solvers,
-        tracks=_split(args.tracks) or cfg.get("tracks") or ["square"],
-        time_limit_s=float(args.time_limit if args.time_limit is not None else d.get("time_limit_s", 900)),
+        tracks=_split(getattr(args, "tracks", None)) or cfg.get("tracks") or list(TRACKS),
+        steps=_split(getattr(args, "steps", None)) or cfg.get("steps") or list(STEP_SIZES),
+        time_limit_s=float(time_limit if time_limit is not None else d.get("time_limit_s", 900)),
         timeout_margin_s=float(d.get("timeout_margin_s", 300)),
         state_timeout_s=float(d.get("state_timeout_s", 3600)),
         residual_tol=float(d.get("residual_tol", 1e-6)),
+        agreement_rtol=float(d.get("agreement_rtol", 1e-4)),
         rebuild_state=getattr(args, "rebuild_state", False),
     )
+
+
+def _out_dir(args, prefix=""):
+    if getattr(args, "out", None):
+        return Path(args.out)
+    return Path("results") / "local" / (prefix + _dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
 
 
 def cmd_run(args) -> int:
@@ -65,13 +79,17 @@ def cmd_run(args) -> int:
     settings = _settings(args)
     for s in settings.solvers:
         get_adapter(s)  # fail fast on unknown solver ids
-    out = Path(args.out) if args.out else Path("results") / "local" / _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = _out_dir(args)
     print(f"Running {len(settings.problems)} problem(s) x {len(settings.solvers)} solver(s) -> {out}")
     results = run_benchmark(settings, out, args.state_cache)
-    n = len(results["cases"])
-    solved = sum(c["verified_solved"] for c in results["cases"])
-    mism = sum(1 for c in results["cases"] if c.get("options_check") and not c["options_check"].get("ok", True))
-    print(f"\n{solved}/{n} cases verified solved; {mism} with option mismatches. Results: {out / 'results.json'}")
+    cases = results["cases"]
+    solved = sum(c["verified_solved"] for c in cases)
+    scored = [c for c in cases if c.get("scored")]
+    mism = sum(1 for c in cases if c.get("options_check") and not c["options_check"].get("ok", True))
+    print(
+        f"\n{solved}/{len(cases)} cases verified solved ({sum(c['verified_solved'] for c in scored)}/{len(scored)} scored); "
+        f"{mism} with option mismatches. Results: {out / 'results.json'}"
+    )
     return 0
 
 
@@ -80,17 +98,82 @@ def cmd_state_build(args) -> int:
 
     cfg = load_benchmarks_yaml(args.config)
     problems = _split(args.problems) or cfg.get("problems") or []
+    d = cfg.get("defaults", {})
     settings = RunSettings(problems=problems, solvers=[], rebuild_state=True,
-                           state_timeout_s=float(cfg.get("defaults", {}).get("state_timeout_s", 3600)))
+                           state_timeout_s=float(d.get("state_timeout_s", 3600)),
+                           time_limit_s=float(d.get("time_limit_s", 900)))
     logs = Path("results") / "local" / "state-logs"
     rc = 0
     for p in problems:
-        path, err = ensure_state(p, Path(args.state_cache), logs, settings)
-        print(f"{p}: {'OK -> ' + str(path) if err is None else 'FAILED'}")
+        path, err = ensure_state(p, Path(args.state_cache), logs, settings, "initialized")
+        print(f"{p} [initialized]: {'OK -> ' + str(path) if err is None else 'FAILED'}")
+        if err is None:
+            spath, err = ensure_state(p, Path(args.state_cache), logs, settings, "solved", path)
+            print(f"{p} [solved]: {'OK -> ' + str(spath) if err is None else 'FAILED'}")
         if err:
             print(err)
             rc = 1
     return rc
+
+
+def _config_ids(args):
+    from pse_nlp_benchmarker.problems import list_problems
+
+    return _split(args.ids) or list_problems()
+
+
+def cmd_config_validate(args) -> int:
+    from pse_nlp_benchmarker.problems import ConfigError, load_problem
+
+    rc = 0
+    for pid in _config_ids(args):
+        try:
+            cfg = load_problem(pid)
+            print(f"OK   {pid}: {len(cfg.cases())} cases {cfg.cases()}")
+        except ConfigError as err:
+            print(f"FAIL {pid}: {err}")
+            rc = 1
+    return rc
+
+
+def cmd_config_check(args) -> int:
+    """Solve every track and step of each config with the ground truth."""
+    from pse_nlp_benchmarker.runner import run_benchmark
+    from pse_nlp_benchmarker.state.cache import GROUND_TRUTH
+
+    ids = _config_ids(args)
+    args.rebuild_state = True  # configs under test may have changed their steps
+    settings = _settings(args, problems=ids, solvers=[GROUND_TRUTH])
+    settings.tracks, settings.steps = ["square", "optimize"], ["base", "small", "medium", "large"]
+    out = _out_dir(args, prefix="config-check-")
+    print(f"config check: {len(ids)} problem(s), ground truth {GROUND_TRUTH} -> {out}")
+    results = run_benchmark(settings, out, args.state_cache)
+    failed = [c for c in results["cases"] if not c["verified_solved"]]
+    base_changed = [c for c in results["cases"] if ((c.get("case_info") or {}).get("step") or {}).get("base_mismatch")]
+    print()
+    for c in failed:
+        first = (c.get("error") or c.get("termination_message") or "").strip().splitlines()
+        print(f"FAIL {c['case_id']}: {c['status']} {first[-1] if first else ''}")
+    for c in base_changed:
+        st = c["case_info"]["step"]
+        print(f"WARN {c['case_id']}: step base value {st['base_value']:.6g} != config base {st['base_expected']}")
+    n = len(results["cases"])
+    print(f"\n{n - len(failed)}/{n} cases solved by {GROUND_TRUTH}. Results: {out / 'results.json'}")
+    return 1 if failed else 0
+
+
+def cmd_config_scaffold(args) -> int:
+    from pse_nlp_benchmarker.problems.config import config_root
+    from pse_nlp_benchmarker.problems.scaffold import scaffold, write_scaffold
+
+    cfg = scaffold(args.module, args.id, run=args.run)
+    if args.stdout:
+        print(json.dumps(cfg, indent=2, default=str))
+        return 0
+    package, name = args.id.split(".", 1)
+    out = Path(args.out) if args.out else config_root() / package / f"{name}.json"
+    print(f"wrote {write_scaffold(cfg, out)}")
+    return 0
 
 
 def cmd_list(args) -> int:
@@ -99,7 +182,8 @@ def cmd_list(args) -> int:
 
     print("Problems:")
     for pid in list_problems():
-        print(f"  {pid:<28} {load_problem(pid).description}")
+        cfg = load_problem(pid)
+        print(f"  {pid:<28} {len(cfg.cases()):>2} cases  {cfg.description}")
     print("Solvers:")
     for sid in list_solvers():
         print(f"  {sid:<28} {get_adapter(sid).description}")
@@ -117,17 +201,36 @@ def main(argv=None) -> int:
     p_run = sub.add_parser("run", help="run benchmark cases")
     p_run.add_argument("--problems", action="append", help="problem ids (comma separated, repeatable)")
     p_run.add_argument("--solvers", action="append", help="solver config ids (comma separated, repeatable)")
-    p_run.add_argument("--tracks", action="append", help="tracks (M1: square)")
+    p_run.add_argument("--tracks", action="append", help="square, optimize")
+    p_run.add_argument("--steps", action="append", help="base, small, medium, large")
     p_run.add_argument("--time-limit", type=float, help="solver time limit per case, seconds")
     p_run.add_argument("--out", help="output directory (default: results/local/<timestamp>)")
-    p_run.add_argument("--rebuild-state", action="store_true", help="rebuild initialized states first")
+    p_run.add_argument("--rebuild-state", action="store_true", help="rebuild cached states first")
     p_run.set_defaults(func=cmd_run)
 
-    p_state = sub.add_parser("state", help="initialized-state cache")
+    p_state = sub.add_parser("state", help="state cache")
     state_sub = p_state.add_subparsers(dest="state_command", required=True)
-    p_build = state_sub.add_parser("build", help="(re)build initialized states")
+    p_build = state_sub.add_parser("build", help="(re)build initialized and solved states")
     p_build.add_argument("--problems", action="append")
     p_build.set_defaults(func=cmd_state_build)
+
+    p_cfg = sub.add_parser("config", help="problem configs")
+    cfg_sub = p_cfg.add_subparsers(dest="config_command", required=True)
+    p_val = cfg_sub.add_parser("validate", help="parse and check configs without building models")
+    p_val.add_argument("ids", nargs="*", help="problem ids (default: all)")
+    p_val.set_defaults(func=cmd_config_validate)
+    p_chk = cfg_sub.add_parser("check", help="solve every track and step with the ground truth")
+    p_chk.add_argument("ids", nargs="*", help="problem ids (default: all)")
+    p_chk.add_argument("--time-limit", type=float)
+    p_chk.add_argument("--out")
+    p_chk.set_defaults(func=cmd_config_check)
+    p_sc = cfg_sub.add_parser("scaffold", help="write a starting config for a flowsheet module")
+    p_sc.add_argument("module", help="e.g. watertap.flowsheets.gac.gac")
+    p_sc.add_argument("--id", required=True, help="problem id, e.g. watertap.gac")
+    p_sc.add_argument("--run", action="store_true", help="build + initialize and list candidate decision variables")
+    p_sc.add_argument("--out", help="output path (default: configs/<package>/<name>.json)")
+    p_sc.add_argument("--stdout", action="store_true", help="print instead of writing a file")
+    p_sc.set_defaults(func=cmd_config_scaffold)
 
     p_list = sub.add_parser("list", help="list problems and solvers")
     p_list.set_defaults(func=cmd_list)

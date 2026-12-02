@@ -1,0 +1,60 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.gac",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Granular activated carbon contactor with WaterTAP costing (gac flowsheet, calculated film transfer / surface diffusion, pressure contactor).",
+  "tags": ["adsorption", "steady-state", "costing"],
+  "notes": {
+    "optimize": "The flowsheet has costing and LCOW but no objective or degrees of freedom. Minimize LCOW over the replacement breakthrough ratio and EBCT, subject to an average effluent concentration ratio limit (conc_ratio_avg <= conc_target). Tested 2026-12-01: interior optimum with the limit active for targets 0.20 to 0.02.",
+    "step": "Effluent concentration target, easy to hard (tighter). Square form: swap EBCT (freed) for conc_ratio_avg (fixed), so the step sets the average effluent ratio directly at the fixed replacement ratio."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.gac.gac",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "material_flow_basis": "molar",
+        "film_transfer_coefficient_type": "calculated",
+        "surface_diffusion_coefficient_type": "calculated",
+        "diffusivity_calculation": "HaydukLaudie",
+        "cost_contactor_type": "pressure"
+      }
+    },
+    "steps": [
+      {"function": "initialize", "kind": "initialize"}
+    ]
+  },
+  "params": {
+    "conc_target": {"value": 0.2}
+  },
+  "square": {},
+  "optimize": {
+    "unfix": [
+      {"var": "fs.gac.conc_ratio_replace", "lb": 0.01, "ub": 0.99},
+      {"var": "fs.gac.ebct", "lb": 60, "ub": 3600, "units": "s"}
+    ],
+    "constraints": {
+      "effluent_limit": "{fs.gac.conc_ratio_avg} <= {conc_target}"
+    },
+    "objective": {"expr": "{fs.costing.LCOW}", "sense": "minimize"}
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.gac.ebct", "fix": "fs.gac.conc_ratio_avg"}]},
+      "target": {"var": "fs.gac.conc_ratio_avg"},
+      "values": {"base": 0.182, "small": 0.15, "medium": 0.1, "large": 0.05}
+    },
+    "optimize": {
+      "target": {"param": "conc_target"},
+      "values": {"base": 0.2, "small": 0.15, "medium": 0.08, "large": 0.02}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "conc_ratio_avg": "{fs.gac.conc_ratio_avg}",
+    "conc_ratio_replace": "{fs.gac.conc_ratio_replace}",
+    "ebct": "{fs.gac.ebct}",
+    "bed_volume": "{fs.gac.bed_volume}"
+  }
+}

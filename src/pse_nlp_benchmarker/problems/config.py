@@ -1,31 +1,27 @@
-"""JSON problem configurations.
+"""JSON problem configurations (PLAN.md section 3.1).
 
-M1 supports the ``entry`` section only. That covers how to build a flowsheet and the
-ordered list of steps that bring it to its initialized state. The square / optimize /
-step sections arrive in M2 (PLAN.md section 3.1).
+A config defines:
 
-Steps are ordered and each has a ``kind``:
+* ``entry``: how to build the flowsheet, plus one ordered list of steps that bring it
+  to its initialized state. Each step has a ``kind``:
 
-* ``setup``: structural. Every worker replays it, because IDAES creates some property
-  components on first access, and some flowsheets add costing after initialization.
-* ``initialize``: expensive value-only work. It runs once when the state cache is
-  built, and the restored ModelState replaces it in workers.
+  - ``setup``: structural. Every worker replays it, because IDAES creates some
+    property components on first access, and some flowsheets add costing after
+    initialization.
+  - ``initialize``: expensive value-only work. It runs once when the state cache is
+    built, and the restored ModelState replaces it in workers.
 
-Example::
+* ``params``: mutable Params created on a ``benchmark`` block attached to the model.
+* ``square`` / ``optimize``: sections that turn the initialized model into the square
+  problem and the optimization problem (fix/unfix, swap, constraints, objective,
+  hooks).
+* ``step``: per track, a target (a fixed variable or a config Param) and its small,
+  medium and large values, from easy to hard.
+* ``key_outputs``: numeric expressions recorded per case and compared with the
+  ground truth.
 
-    {
-      "id": "watertap.ro_erd",
-      "schema_version": 1,
-      "package": "watertap",
-      "entry": {
-        "module": "watertap.flowsheets.RO_with_energy_recovery.RO_with_energy_recovery",
-        "build": {"function": "build", "kwargs": {"erd_type": "pressure_exchanger"}},
-        "steps": [
-          {"function": "set_operating_conditions", "kind": "setup"},
-          {"function": "initialize_system", "kind": "initialize"}
-        ]
-      }
-    }
+Files are validated against ``configs/schema.json``, then checked semantically
+(expression syntax, step definitions, hook references).
 
 A ``function`` of the form ``"package.module:name"`` is imported from that module
 instead of from ``entry.module``.
@@ -44,6 +40,8 @@ from typing import Any, Callable
 
 SCHEMA_VERSION = 1
 STEP_KINDS = ("setup", "initialize")
+TRACKS = ("square", "optimize")
+STEP_SIZES = ("base", "small", "medium", "large")
 
 
 def config_root() -> Path:
@@ -76,6 +74,11 @@ class ProblemConfig:
     tags: list[str] = field(default_factory=list)
     distribution: str | None = None
     source: str | None = None
+    params: dict = field(default_factory=dict)
+    square: dict = field(default_factory=dict)
+    optimize: dict | None = None
+    step: dict = field(default_factory=dict)  # track -> step definition
+    key_outputs: dict = field(default_factory=dict)
 
     def package_version(self) -> str:
         """Installed version of the package that provides the flowsheet."""
@@ -96,8 +99,22 @@ class ProblemConfig:
         except AttributeError:
             raise ConfigError(f"{self.id}: {mod_name} has no function {fn_name!r}")
 
+    # -- which cases this problem defines
+    def tracks(self) -> list[str]:
+        return ["square"] + (["optimize"] if self.optimize is not None else [])
 
-def _parse_call(obj: Any, where: str) -> Call:
+    def steps_for(self, track: str) -> list[str]:
+        return ["base"] + (["small", "medium", "large"] if track in self.step else [])
+
+    def cases(self) -> list[tuple[str, str]]:
+        return [(t, s) for t in self.tracks() for s in self.steps_for(t)]
+
+    def needs_solved_state(self, track: str, step: str) -> bool:
+        """Every case except square/base starts from the solved square point."""
+        return not (track == "square" and step == "base")
+
+
+def parse_call(obj: Any, where: str) -> Call:
     if isinstance(obj, str):
         return Call(obj)
     if isinstance(obj, dict) and isinstance(obj.get("function"), str):
@@ -108,25 +125,90 @@ def _parse_call(obj: Any, where: str) -> Call:
     raise ConfigError(f"{where}: expected a function name or {{'function': ..., 'kwargs': ...}}")
 
 
+_SCHEMA = None
+
+
+def config_schema() -> dict:
+    global _SCHEMA
+    if _SCHEMA is None:
+        _SCHEMA = json.loads((config_root() / "schema.json").read_text(encoding="utf-8"))
+    return _SCHEMA
+
+
+def _schema_errors(data: dict) -> list[str]:
+    import jsonschema
+
+    validator = jsonschema.Draft202012Validator(config_schema())
+    out = []
+    for err in sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path)):
+        loc = "/".join(str(p) for p in err.absolute_path) or "<root>"
+        out.append(f"{loc}: {err.message}")
+    return out
+
+
+def _check_section(section: dict, where: str, params: dict) -> None:
+    from .expr import check_syntax
+
+    for i, h in enumerate(section.get("hooks", [])):
+        parse_call(h, f"{where}.hooks[{i}]")
+    for name, text in section.get("constraints", {}).items():
+        refs = check_syntax(text, kind="relational")
+        _check_param_refs(refs, params, f"{where}.constraints.{name}")
+    if "objective" in section:
+        refs = check_syntax(section["objective"]["expr"], kind="numeric")
+        _check_param_refs(refs, params, f"{where}.objective")
+
+
+def _check_param_refs(refs, params, where):
+    for r in refs:
+        if "." not in r and "[" not in r and r not in params:
+            raise ConfigError(f"{where}: {{{r}}} is not a component path or a config param")
+
+
+def _semantic_checks(cfg: ProblemConfig, where: str) -> None:
+    from .expr import check_syntax
+
+    _check_section(cfg.square, f"{where}: square", cfg.params)
+    if cfg.optimize is not None:
+        _check_section(cfg.optimize, f"{where}: optimize", cfg.params)
+        if "objective" not in cfg.optimize and not cfg.optimize.get("hooks"):
+            raise ConfigError(f"{where}: optimize needs an 'objective' (or a hook that adds one)")
+    for track, sdef in cfg.step.items():
+        if track == "optimize" and cfg.optimize is None:
+            raise ConfigError(f"{where}: step.optimize given but there is no optimize section")
+        target = sdef["target"]
+        if "param" in target and target["param"] not in cfg.params:
+            raise ConfigError(f"{where}: step.{track}.target param {target['param']!r} is not in params")
+        if "apply" in sdef:
+            _check_section(sdef["apply"], f"{where}: step.{track}.apply", cfg.params)
+    for name, text in cfg.key_outputs.items():
+        _check_param_refs(check_syntax(text, kind="numeric"), cfg.params, f"{where}: key_outputs.{name}")
+
+
 def parse_problem(data: dict, source: str | None = None) -> ProblemConfig:
     where = source or data.get("id", "<config>")
+    if not isinstance(data, dict):
+        raise ConfigError(f"{where}: config must be a JSON object")
     if data.get("schema_version") != SCHEMA_VERSION:
         raise ConfigError(f"{where}: schema_version must be {SCHEMA_VERSION}")
     for key in ("id", "package", "entry"):
         if key not in data:
             raise ConfigError(f"{where}: missing required key {key!r}")
     entry = data["entry"]
-    if not isinstance(entry.get("module"), str):
+    if not isinstance(entry, dict) or not isinstance(entry.get("module"), str):
         raise ConfigError(f"{where}: entry.module must be a string")
-    build = _parse_call(entry.get("build", "build"), f"{where}: entry.build")
+    build = parse_call(entry.get("build", "build"), f"{where}: entry.build")
     steps = []
     for i, raw in enumerate(entry.get("steps", [])):
-        call = _parse_call(raw, f"{where}: entry.steps[{i}]")
+        call = parse_call(raw, f"{where}: entry.steps[{i}]")
         kind = raw.get("kind", "setup") if isinstance(raw, dict) else "setup"
         if kind not in STEP_KINDS:
             raise ConfigError(f"{where}: entry.steps[{i}].kind must be one of {STEP_KINDS}")
         steps.append(Step(call.function, call.kwargs, kind))
-    return ProblemConfig(
+    errors = _schema_errors(data)
+    if errors:
+        raise ConfigError(f"{where}: invalid config:\n  " + "\n  ".join(errors))
+    cfg = ProblemConfig(
         id=data["id"],
         package=data["package"],
         module=entry["module"],
@@ -136,7 +218,14 @@ def parse_problem(data: dict, source: str | None = None) -> ProblemConfig:
         tags=list(data.get("tags", [])),
         distribution=data.get("distribution"),
         source=source,
+        params=dict(data.get("params", {})),
+        square=dict(data.get("square", {})),
+        optimize=dict(data["optimize"]) if "optimize" in data else None,
+        step=dict(data.get("step", {})),
+        key_outputs=dict(data.get("key_outputs", {})),
     )
+    _semantic_checks(cfg, where)
+    return cfg
 
 
 def _path_for_id(problem_id: str) -> Path:

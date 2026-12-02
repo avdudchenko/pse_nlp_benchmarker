@@ -32,7 +32,8 @@ def test_modelstate_gate(problem, tmp_path):
 @pytest.fixture(scope="module")
 def m1_run(tmp_path_factory):
     root = tmp_path_factory.mktemp("m1")
-    settings = RunSettings(problems=PROBLEMS, solvers=SOLVERS, time_limit_s=300, timeout_margin_s=300)
+    settings = RunSettings(problems=PROBLEMS, solvers=SOLVERS, tracks=["square"], steps=["base"],
+                           time_limit_s=300, timeout_margin_s=300)
     return run_benchmark(settings, root / "out", root / "cache", log=lambda *_: None)
 
 
