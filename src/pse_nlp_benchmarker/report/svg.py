@@ -1,0 +1,184 @@
+"""Inline-SVG chart primitives (no JS chart library: the site works offline and from
+file://, and the output is deterministic for snapshot tests).
+
+Mark specs follow the dataviz method:
+
+* lines are 2px with round joins;
+* markers are >= 8px, with a 2px surface ring;
+* bars are <= 24px thick, with a 4px rounded data end and a square baseline;
+* gridlines and axes are 1px hairlines.
+
+Colors are CSS custom properties (``--series-N``) defined in ``style.css`` for light
+and dark mode. Text always uses text tokens, never a series color. Each chart embeds
+its data as JSON (``data-chart``) for the hover layer in ``app.js``. The same values
+are also printed in a table under the chart, so the tooltip never gates anything.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import math
+
+W, H = 640, 300
+M = {"l": 52, "r": 16, "t": 12, "b": 40}
+
+
+def _esc(s) -> str:
+    return html.escape(str(s), quote=True)
+
+
+def _fmt(v, pct=False):
+    if v is None:
+        return "–"
+    return f"{v * 100:.0f}%" if pct else (f"{v:g}" if isinstance(v, float) else str(v))
+
+
+class _XLog:
+    def __init__(self, lo, hi, x0, x1):
+        self.lo, self.hi, self.x0, self.x1 = math.log10(lo), math.log10(hi), x0, x1
+
+    def __call__(self, v):
+        return self.x0 + (math.log10(v) - self.lo) / (self.hi - self.lo) * (self.x1 - self.x0)
+
+
+class _XCat:
+    def __init__(self, cats, x0, x1):
+        self.cats, self.x0, self.x1 = list(cats), x0, x1
+        self.step = (x1 - x0) / max(1, len(self.cats) - 1) if len(self.cats) > 1 else 0
+
+    def __call__(self, i):
+        return self.x0 + i * self.step if len(self.cats) > 1 else (self.x0 + self.x1) / 2
+
+
+def _y(v, y0, y1):  # v in [0, 1]
+    return y1 - v * (y1 - y0)
+
+
+def _log_ticks(hi):
+    """1, 2, 5, 10, 20, 50, ... up to hi."""
+    out, v = [], 1.0
+    while v <= hi * 1.0001:
+        for mant in (1, 2, 5):
+            t = v * mant
+            if t <= hi * 1.0001:
+                out.append(t)
+        v *= 10
+    return sorted(set(out))
+
+
+def _axes(x_ticks, y_ticks, x0, x1, y0, y1, x_label, y_label):
+    parts = []
+    for yv, txt in y_ticks:
+        y = _y(yv, y0, y1)
+        parts.append(f'<line class="grid" x1="{x0}" x2="{x1}" y1="{y:.1f}" y2="{y:.1f}"/>')
+        parts.append(f'<text class="tick" x="{x0 - 8}" y="{y + 4:.1f}" text-anchor="end">{_esc(txt)}</text>')
+    parts.append(f'<line class="axis" x1="{x0}" x2="{x1}" y1="{y1}" y2="{y1}"/>')
+    for x, txt in x_ticks:
+        parts.append(f'<text class="tick" x="{x:.1f}" y="{y1 + 18}" text-anchor="middle">{_esc(txt)}</text>')
+    parts.append(f'<text class="axis-title" x="{(x0 + x1) / 2:.1f}" y="{H - 4}" text-anchor="middle">{_esc(x_label)}</text>')
+    parts.append(f'<text class="axis-title" x="12" y="{(y0 + y1) / 2:.1f}" text-anchor="middle" '
+                 f'transform="rotate(-90 12 {(y0 + y1) / 2:.1f})">{_esc(y_label)}</text>')
+    return parts
+
+
+def legend(items) -> str:
+    """items: [(label, slot, kind)] with kind 'line' | 'rect'."""
+    out = ['<ul class="legend">']
+    for label, slot, kind in items:
+        key = "key-line" if kind == "line" else "key-rect"
+        out.append(f'<li><span class="{key} s{slot}"></span>{_esc(label)}</li>')
+    out.append("</ul>")
+    return "".join(out)
+
+
+def profile_chart(chart_id: str, profile: dict, labels: dict, slots: dict, x_label: str) -> str:
+    """Step-function performance profile, log-x (tau), y = fraction of cases."""
+    x0, x1, y0, y1 = M["l"], W - M["r"], M["t"], H - M["b"]
+    hi = max(2.0, profile["tau_max"])
+    sx = _XLog(1.0, hi, x0, x1)
+    x_ticks = [(sx(t), f"{t:g}") for t in _log_ticks(hi)]
+    y_ticks = [(v, f"{v * 100:.0f}%") for v in (0, 0.25, 0.5, 0.75, 1.0)]
+    parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="{chart_id}-t">', f'<title id="{chart_id}-t">{_esc(x_label)}</title>']
+    parts += _axes(x_ticks, y_ticks, x0, x1, y0, y1, x_label, "cases solved within τ")
+    series_json = []
+    for s, d in profile["series"].items():
+        slot = slots.get(s, 0)
+        pts = d["points"]
+        path, prev_y = [], None
+        for i, (tau, rho) in enumerate(pts):
+            x, y = sx(min(tau, hi)), _y(rho, y0, y1)
+            if i == 0:
+                path.append(f"M{x:.1f},{y:.1f}")
+            else:
+                path.append(f"H{x:.1f}V{y:.1f}")
+            prev_y = y
+        path.append(f"H{x1:.1f}")
+        parts.append(f'<path class="line s{slot}" d="{" ".join(path)}" data-series="{_esc(s)}"/>')
+        last = pts[-1]
+        parts.append(f'<circle class="dot s{slot}" cx="{x1:.1f}" cy="{_y(last[1], y0, y1):.1f}" r="4"/>')
+        series_json.append({"id": s, "label": labels.get(s, s), "slot": slot, "points": pts, "n": d["n"]})
+    parts.append(f'<line class="crosshair" x1="0" x2="0" y1="{y0}" y2="{y1}" visibility="hidden"/>')
+    parts.append(f'<rect class="hit" x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}"/>')
+    parts.append("</svg>")
+    data = {"type": "profile", "x0": x0, "x1": x1, "logLo": 0.0, "logHi": math.log10(hi), "series": series_json}
+    return (f'<div class="chart" id="{chart_id}" data-chart="{_esc(json.dumps(data))}">' + "".join(parts) +
+            legend([(x["label"], x["slot"], "line") for x in series_json]) + "</div>")
+
+
+def category_lines(chart_id: str, cats: list[str], series: dict, labels: dict, slots: dict,
+                   x_label: str, y_label: str) -> str:
+    """Lines over ordered categories (e.g. step size), y in [0, 1] shown as percent."""
+    x0, x1, y0, y1 = M["l"] + 8, W - M["r"] - 8, M["t"], H - M["b"]
+    sx = _XCat(cats, x0, x1)
+    x_ticks = [(sx(i), c) for i, c in enumerate(cats)]
+    y_ticks = [(v, f"{v * 100:.0f}%") for v in (0, 0.25, 0.5, 0.75, 1.0)]
+    parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="{chart_id}-t">', f'<title id="{chart_id}-t">{_esc(y_label)}</title>']
+    parts += _axes(x_ticks, y_ticks, x0, x1, y0, y1, x_label, y_label)
+    sj = []
+    for s, vals in series.items():
+        slot = slots.get(s, 0)
+        segs, cur = [], []
+        for i, v in enumerate(vals):
+            if v is None:
+                if cur:
+                    segs.append(cur)
+                cur = []
+            else:
+                cur.append((sx(i), _y(v, y0, y1)))
+        if cur:
+            segs.append(cur)
+        for seg in segs:
+            d = " ".join(("M" if j == 0 else "L") + f"{x:.1f},{y:.1f}" for j, (x, y) in enumerate(seg))
+            parts.append(f'<path class="line s{slot}" d="{d}"/>')
+            for x, y in seg:
+                parts.append(f'<circle class="dot s{slot}" cx="{x:.1f}" cy="{y:.1f}" r="4"/>')
+        sj.append({"id": s, "label": labels.get(s, s), "slot": slot, "values": vals})
+    parts.append(f'<line class="crosshair" x1="0" x2="0" y1="{y0}" y2="{y1}" visibility="hidden"/>')
+    parts.append(f'<rect class="hit" x="{M["l"]}" y="{y0}" width="{W - M["r"] - M["l"]}" height="{y1 - y0}"/>')
+    parts.append("</svg>")
+    data = {"type": "category", "xs": [sx(i) for i in range(len(cats))], "cats": cats, "series": sj, "pct": True}
+    return (f'<div class="chart" id="{chart_id}" data-chart="{_esc(json.dumps(data))}">' + "".join(parts) +
+            legend([(x["label"], x["slot"], "line") for x in sj]) + "</div>")
+
+
+def bar_rows(chart_id: str, rows: list[dict], legend_items=None) -> str:
+    """Horizontal bars, one per row: {label, value in [0,1], slot, text, tip}.
+
+    HTML/CSS rather than SVG, so row labels and values stay at body text size at any
+    width. Bars are 16px thick with a 4px rounded data end and a square baseline.
+    """
+    out = [f'<div class="chart bars" id="{chart_id}"><div class="hbars">']
+    for r in rows:
+        w = max(0.0, min(1.0, r["value"] or 0.0)) * 100
+        out.append(
+            f'<div class="hbar-label">{_esc(r["label"])}</div>'
+            f'<div class="hbar-track"><div class="bar hbar" style="width:{w:.2f}%;background:var(--series-{r["slot"]})" tabindex="0" '
+            f'data-tip="{_esc(r.get("tip", r["text"]))}"></div></div>'
+            f'<div class="hbar-value">{_esc(r["text"])}</div>'
+        )
+    out.append("</div>")
+    if legend_items:
+        out.append(legend(legend_items))
+    out.append("</div>")
+    return "".join(out)

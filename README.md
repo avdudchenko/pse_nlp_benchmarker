@@ -82,6 +82,29 @@ config):
 pse-bench state build
 ```
 
+### Report site
+
+Build the static report for a run, then open `site/index.html`. No server is needed,
+and it works from `file://`:
+
+```bash
+pse-bench report results/local/<timestamp> --out site
+```
+
+The site has these pages:
+
+- **Overview:** verified-solved rates and Dolan–Moré performance profiles (iterations
+  and time).
+- **Step robustness:** solved rate by step size.
+- **Presolve & scaling:** paired effects of presolve and of WaterTAP scaling.
+- **Pounce retries.**
+- **Results matrix:** filterable.
+- **Problems:** one page per problem, with solver logs.
+- **Environment.**
+
+Colors identify solver families; presolve and scaling variants are a filter. Every
+chart has a table with the same numbers.
+
 ### Problem configs
 
 Problems are JSON files in `src/pse_nlp_benchmarker/problems/configs/<package>/<name>.json`,
