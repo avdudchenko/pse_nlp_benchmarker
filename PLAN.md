@@ -683,6 +683,11 @@ Every adapter returns the same RunResult. It contains:
     equations whose terms are much smaller than 1. Uno's filterSQP preset passed GAC
     square/large that way, while violating `eq_number_bi` by about 25% of that
     equation's size.
+  - The first CI run (2026-12-02) showed the opposite problem. On trace quantities,
+    such as suspended solids in RO permeate (terms ~0), a 3.5e-13 residual counted as
+    3.5e-5 relative against the floor, so good Ipopt v2 and Pounce presolve solutions
+    of seawater RO failed. Violations at or below `residual_abs_tol` = 1e-10 now count
+    as zero. Genuine violations are well above it (the Uno GAC point: 6.4e-9).
 - **Solution agreement:** key outputs (recovery, LCOW, objective) are compared with the
   ground-truth (`ipopt-watertap`) solution. This flags convergence to a different local solution.
 - **Effort:** iterations, wall time, solver-reported time.

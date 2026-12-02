@@ -56,3 +56,41 @@ def test_pynumero_and_pyomo_agree():
     b = verify_solution(m, method="pyomo")
     assert a["method"] == "pynumero" and a["worst_constraint"] == b["worst_constraint"]
     assert a["max_abs_residual"] == pytest.approx(b["max_abs_residual"])
+
+
+def _small_model(residual, scale):
+    """y = x with terms of size ~scale, perturbed by an absolute residual."""
+    import pyomo.environ as pyo
+
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=scale)
+    m.y = pyo.Var(initialize=scale + residual)
+    m.c = pyo.Constraint(expr=m.y == m.x)
+    return m
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    "residual,scale,passed",
+    [
+        (3.5e-13, 0.0, True),     # trace quantity (e.g. tss in RO permeate): noise, not a violation
+        (3.5e-13, 1e-12, True),
+        (6.4e-9, 2.5e-8, False),  # GAC eq_number_bi on Uno's false point: a real violation
+        (1e-3, 1e5, True),        # 1e-3 on a 1e5 balance: small relative to the terms
+        (1.0, 1e5, False),
+    ],
+)
+def test_verification_abs_tol_and_relative_scale(residual, scale, passed):
+    from pyomo.contrib.pynumero.asl import AmplInterface
+
+    if not AmplInterface.available():
+        pytest.skip("PyNumero ASL library not available")
+    v = verify_solution(_small_model(residual, scale), method="pynumero")
+    assert v["passed"] is passed, v
+
+
+@pytest.mark.unit
+def test_pyomo_fallback_applies_abs_tol():
+    assert verify_solution(_small_model(3.5e-13, 0.0), method="pyomo")["passed"]
+    # the fallback has no Jacobian, so its scale floor is 1: 1e-5 absolute fails tol=1e-6
+    assert not verify_solution(_small_model(1e-5, 0.0), method="pyomo")["passed"]

@@ -9,6 +9,7 @@ defaults:
   state_timeout_s: 3600    # limit for building one problem's initialized or solved state
   residual_tol: 1.0e-6     # relative residual / bound-violation threshold for "verified solved"
   residual_abs_floor: 1.0e-8  # smallest constraint scale in the relative residual (see metrics.py)
+  residual_abs_tol: 1.0e-10   # violations at or below this count as zero (numerical noise)
   agreement_rtol: 1.0e-4   # key outputs vs ground truth: larger relative differences flag a different solution
 
 problems:
