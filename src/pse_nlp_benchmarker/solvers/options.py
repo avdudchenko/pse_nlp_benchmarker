@@ -22,12 +22,35 @@ _COMMON_TOL = {
 
 _V2 = {**_COMMON_TOL, "max_iter": 3000, "linear_solver": "ma27"}
 
+# Pounce: same defaults, FERAL, and the retries set explicitly (retries on)
+_POUNCE_RETRIES = {
+    "mu_strategy_fallback": "yes",
+    "infeasibility_mu_strategy_retry": "yes",
+    "infeasibility_perturbed_start_retry": "yes",
+    "dual_divergence_retry": "yes",
+}
+_POUNCE = {**_COMMON_TOL, "max_iter": 3000, "linear_solver": "feral", **_POUNCE_RETRIES}
+
+# Uno: requested options (unopy has no effective-options report); presets differ only in "preset"
+_UNO = {"primal_tolerance": 1e-8, "dual_tolerance": 1e-8, "max_iterations": 3000, "logger": "INFO"}
+_UNO_FS = {"use_function_scaling": True, "function_scaling_threshold": 100.0, "function_scaling_lower_bound": 1e-8}
+_UNO_INSTRUMENTATION = {"time_limit"}
+
 EXPECTED_SOLVER_OPTIONS: dict[str, dict] = {
     # WaterTAP sets no max_iter / linear_solver: Ipopt defaults (3000, ma27 with HSL)
     "ipopt-watertap": {**_COMMON_TOL, "nlp_scaling_method": "user-scaling"},
     "ipopt_v2": {**_V2, "nlp_scaling_method": "gradient-based"},
     "ipopt_v2_presolve": {**_V2, "nlp_scaling_method": "gradient-based"},
     "ipopt_v2_wtscale": {**_V2, "nlp_scaling_method": "user-scaling"},
+    "pounce_v2": {**_POUNCE, "nlp_scaling_method": "gradient-based"},
+    "pounce_v2_presolve": {**_POUNCE, "nlp_scaling_method": "gradient-based"},
+    "pounce_v2_wtscale": {**_POUNCE, "nlp_scaling_method": "user-scaling"},
+    "uno_ipopt": {"preset": "ipopt", **_UNO, **_UNO_FS},
+    "uno_ipopt_presolve": {"preset": "ipopt", **_UNO, **_UNO_FS},
+    "uno_ipopt_wtscale": {"preset": "ipopt", **_UNO, "use_function_scaling": False},
+    "uno_filtersqp": {"preset": "filtersqp", **_UNO, **_UNO_FS},
+    "uno_filtersqp_presolve": {"preset": "filtersqp", **_UNO, **_UNO_FS},
+    "uno_filtersqp_wtscale": {"preset": "filtersqp", **_UNO, "use_function_scaling": False},
 }
 
 EXPECTED_WRITER_CONFIG: dict[str, dict | None] = {
@@ -35,6 +58,16 @@ EXPECTED_WRITER_CONFIG: dict[str, dict | None] = {
     "ipopt_v2": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
     "ipopt_v2_presolve": {"scale_model": True, "linear_presolve": True, "skip_trivial_constraints": True},
     "ipopt_v2_wtscale": {"scale_model": False, "linear_presolve": False, "skip_trivial_constraints": True},
+    "pounce_v2": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
+    "pounce_v2_presolve": {"scale_model": True, "linear_presolve": True, "skip_trivial_constraints": True},
+    "pounce_v2_wtscale": {"scale_model": False, "linear_presolve": False, "skip_trivial_constraints": True},
+    # Uno: the factors are written into the .nl file (scale_model=True) in every mode
+    "uno_ipopt": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
+    "uno_ipopt_presolve": {"scale_model": True, "linear_presolve": True, "skip_trivial_constraints": True},
+    "uno_ipopt_wtscale": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
+    "uno_filtersqp": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
+    "uno_filtersqp_presolve": {"scale_model": True, "linear_presolve": True, "skip_trivial_constraints": True},
+    "uno_filtersqp_wtscale": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
 }
 
 # linear solver Ipopt reports in its banner ("running with linear solver ma27")
@@ -43,6 +76,9 @@ EXPECTED_LINEAR_SOLVER: dict[str, str] = {
     "ipopt_v2": "ma27",
     "ipopt_v2_presolve": "ma27",
     "ipopt_v2_wtscale": "ma27",
+    "pounce_v2": "feral",
+    "pounce_v2_presolve": "feral",
+    "pounce_v2_wtscale": "feral",
 }
 
 
@@ -71,7 +107,7 @@ def check_options(
 
     mismatches = []
     expected = EXPECTED_SOLVER_OPTIONS[solver_id]
-    eff = {k: v for k, v in effective_options.items() if k not in INSTRUMENTATION_OPTIONS}
+    eff = {k: v for k, v in effective_options.items() if k not in INSTRUMENTATION_OPTIONS | _UNO_INSTRUMENTATION}
     for k, v in expected.items():
         if k not in eff:
             mismatches.append(f"option {k}: expected {v!r}, not set")
@@ -87,7 +123,7 @@ def check_options(
             if k not in writer_config or not _same(writer_config[k], v):
                 mismatches.append(f"writer {k}: expected {v!r}, got {writer_config.get(k)!r}")
 
-    exp_ls = EXPECTED_LINEAR_SOLVER.get(solver_id)
+    exp_ls = EXPECTED_LINEAR_SOLVER.get(solver_id)  # None: not checked (Uno: bundled default)
     if exp_ls is not None and linear_solver is not None and not _same(linear_solver, exp_ls):
         mismatches.append(f"linear solver: expected {exp_ls}, got {linear_solver}")
     elif exp_ls is not None and linear_solver is None:

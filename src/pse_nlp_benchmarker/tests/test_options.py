@@ -30,7 +30,7 @@ def test_every_registered_solver_has_an_options_table():
     for sid in list_solvers():
         assert sid in EXPECTED_SOLVER_OPTIONS
         assert sid in EXPECTED_WRITER_CONFIG
-        assert sid in EXPECTED_LINEAR_SOLVER
+        assert sid in EXPECTED_LINEAR_SOLVER or sid.startswith("uno_")  # Uno: bundled default, not checked
 
 
 @pytest.mark.unit

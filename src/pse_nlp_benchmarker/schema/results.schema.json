@@ -83,6 +83,10 @@
         "agreement_rtol": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "residual_abs_floor": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     },
@@ -173,7 +177,8 @@
             "build_failed",
             "state_failed",
             "config_failed",
-            "unverified_target"
+            "unverified_target",
+            "solver_unavailable"
           ]
         },
         "verified_solved": {
@@ -216,8 +221,29 @@
                 "type": "integer",
                 "minimum": 0
               }
+            },
+            "promoted": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "whether any retry's result replaced the first attempt's"
+            },
+            "records": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "one record per retry that fired (Pounce JSON report)"
+            },
+            "source": {
+              "enum": [
+                "report",
+                "log"
+              ]
             }
-          }
+          },
+          "description": "internal re-solve attempts (Pounce); count = extra attempts beyond the first"
         },
         "wall_time_s": {
           "$ref": "#/$defs/nullableNumber"

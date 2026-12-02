@@ -37,11 +37,24 @@ The design and milestones are in [PLAN.md](PLAN.md).
 
 ## Usage
 
-Install:
+Install the full environment, with WaterTAP, Pounce and Uno:
 
 ```bash
-pip install -e ".[test,watertap]"
-idaes get-extensions          # Ipopt with MA27, plus the PyNumero libraries
+conda env create -f environment.yml
+conda activate pse_nlp_benchmark_env
+```
+
+If IDAES reports no binaries, install Ipopt with MA27 and the PyNumero libraries. They
+live in a per-user folder shared by all environments:
+
+```bash
+idaes get-extensions
+```
+
+You can also install with pip directly, choosing extras:
+
+```bash
+pip install -e ".[test,watertap,pounce,uno]"
 ```
 
 See what's available:

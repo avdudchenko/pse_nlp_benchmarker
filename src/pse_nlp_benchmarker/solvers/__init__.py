@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from .base import SolveOutcome, SolverAdapter
 from .ipopt_v2 import ADAPTERS as _V2
+from .pounce import ADAPTERS as _POUNCE
 from .testing import ADAPTERS as _TEST
+from .uno import ADAPTERS as _UNO
 from .watertap import IpoptWaterTAP
 
-_REGISTRY: dict[str, SolverAdapter] = {a.id: a for a in [IpoptWaterTAP(), *_V2, *_TEST]}
+_REGISTRY: dict[str, SolverAdapter] = {a.id: a for a in [IpoptWaterTAP(), *_V2, *_POUNCE, *_UNO, *_TEST]}
 
 
 def get_adapter(solver_id: str) -> SolverAdapter:

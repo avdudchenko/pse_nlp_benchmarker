@@ -6,14 +6,24 @@ success (PLAN.md section 6).
 
 Relative measures:
 
-* constraint i: ``viol_i / max(1, |finite bound_i|, max_j |J_ij * x_j|)``. The
-  denominator estimates the size of the constraint's terms from the linearization at
-  the solution, so a 1e-3 Pa residual on a 1e5 Pa pressure balance counts as small.
-* variable j: ``viol_j / max(1, |bound_j|)``.
+* **Constraint i:** ``viol_i / max(abs_floor, |finite bound_i|, max_j |J_ij * x_j|)``.
+  The denominator estimates the size of the constraint's terms from the linearization
+  at the solution, so the check works at the constraint's own magnitude:
+
+  - a 1e-3 Pa residual on a 1e5 Pa pressure balance counts as small;
+  - a 6e-9 residual on an equation whose terms are ~1e-10 counts as large.
+
+  ``abs_floor`` (default 1e-8) only protects constraints whose terms are all ~0.
+  An earlier version used a floor of 1, which made the check absolute for
+  small-magnitude equations. M3 found a filterSQP point on GAC that violated
+  ``eq_number_bi`` by 6e-9 against terms far smaller than that, and the floor of 1
+  let it pass.
+* **Variable j:** ``viol_j / max(1, |bound_j|)``.
 
 PyNumero (``PyomoNLP``) evaluates everything in one vectorized pass. If it is
 unavailable (e.g. CI without the IDAES binaries), the code falls back to a
-per-constraint Pyomo evaluation, using ``max(1, |bound|)`` as the denominator.
+per-constraint Pyomo evaluation, which has no Jacobian. It uses
+``max(1, |bound|)`` as the denominator and reports ``method="pyomo"``.
 """
 
 from __future__ import annotations
@@ -25,13 +35,14 @@ import pyomo.environ as pyo
 from pyomo.common.modeling import unique_component_name
 
 DEFAULT_TOL = 1e-6
+DEFAULT_ABS_FLOOR = 1e-8
 
 
 def _finite_or_zero(a):
     return np.where(np.isfinite(a), np.abs(a), 0.0)
 
 
-def _verify_pynumero(m) -> dict:
+def _verify_pynumero(m, abs_floor: float = DEFAULT_ABS_FLOOR) -> dict:
     from pyomo.contrib.pynumero.interfaces.pyomo_nlp import PyomoNLP
 
     dummy = None
@@ -52,7 +63,7 @@ def _verify_pynumero(m) -> dict:
             out["nnz_jac"] = int(jac.nnz)
             term = np.zeros(nlp.n_constraints())
             np.maximum.at(term, jac.row, np.abs(jac.data * x[jac.col]))
-            denom = np.maximum.reduce([np.ones_like(g), _finite_or_zero(gl), _finite_or_zero(gu), term])
+            denom = np.maximum.reduce([np.full_like(g, abs_floor), _finite_or_zero(gl), _finite_or_zero(gu), term])
             rel = viol / denom
             i = int(np.argmax(rel))
             cons = nlp.get_pyomo_constraints()
@@ -60,6 +71,9 @@ def _verify_pynumero(m) -> dict:
                 max_abs_residual=float(np.max(viol)),
                 max_rel_residual=float(rel[i]),
                 worst_constraint=cons[i].name,
+                worst_constraint_abs_residual=float(viol[i]),
+                worst_constraint_scale=float(denom[i]),
+                abs_floor=abs_floor,
             )
         else:
             out.update(nnz_jac=0, max_abs_residual=0.0, max_rel_residual=0.0, worst_constraint=None)
@@ -119,7 +133,7 @@ def _verify_pyomo(m) -> dict:
     }
 
 
-def verify_solution(m, tol: float = DEFAULT_TOL, method: str = "auto") -> dict:
+def verify_solution(m, tol: float = DEFAULT_TOL, method: str = "auto", abs_floor: float = DEFAULT_ABS_FLOOR) -> dict:
     """Measure residuals and bound violations at the model's current point.
 
     Returns a dict with the measures above, plus ``tol`` and ``passed``
@@ -131,7 +145,7 @@ def verify_solution(m, tol: float = DEFAULT_TOL, method: str = "auto") -> dict:
             from pyomo.contrib.pynumero.asl import AmplInterface
 
             if AmplInterface.available():
-                result = _verify_pynumero(m)
+                result = _verify_pynumero(m, abs_floor=abs_floor)
             elif method == "pynumero":
                 raise RuntimeError("PyNumero ASL interface not available")
         except Exception as err:
