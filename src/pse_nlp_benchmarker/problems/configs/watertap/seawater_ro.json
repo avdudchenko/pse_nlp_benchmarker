@@ -1,0 +1,18 @@
+{
+  "id": "watertap.seawater_ro",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Seawater RO desalination train (pretreatment, RO with pressure exchanger, posttreatment) with costing.",
+  "tags": ["RO", "steady-state", "costing", "zero-order"],
+  "entry": {
+    "module": "watertap.flowsheets.seawater_RO_desalination.seawater_RO_desalination",
+    "build": {"function": "build", "kwargs": {"erd_type": "pressure_exchanger"}},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup"},
+      {"function": "initialize_system", "kind": "initialize"},
+      {"function": "solve", "kind": "initialize"},
+      {"function": "add_costing", "kind": "setup"},
+      {"function": "initialize_costing", "kind": "initialize"}
+    ]
+  }
+}

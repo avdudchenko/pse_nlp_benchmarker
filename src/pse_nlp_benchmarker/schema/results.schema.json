@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/avdudchenko/pse_nlp_benchmarker/schema/results.schema.json",
+  "title": "PSE NLP benchmark results",
+  "description": "One benchmark run: settings, environment, and one RunResult per case. Schema version 1.",
+  "type": "object",
+  "required": ["schema_version", "run_id", "started_at", "finished_at", "settings", "environment", "cases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "run_id": {"type": "string"},
+    "started_at": {"type": "string"},
+    "finished_at": {"type": "string"},
+    "settings": {
+      "type": "object",
+      "required": ["problems", "solvers", "tracks", "time_limit_s", "residual_tol"],
+      "properties": {
+        "problems": {"type": "array", "items": {"type": "string"}},
+        "solvers": {"type": "array", "items": {"type": "string"}},
+        "tracks": {"type": "array", "items": {"enum": ["square", "optimize", "step"]}},
+        "time_limit_s": {"type": "number", "exclusiveMinimum": 0},
+        "timeout_margin_s": {"type": "number", "minimum": 0},
+        "residual_tol": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["captured_at", "python", "platform", "packages"],
+      "properties": {
+        "packages": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}
+      }
+    },
+    "cases": {"type": "array", "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "nullableNumber": {"type": ["number", "null"]},
+    "case": {
+      "type": "object",
+      "required": [
+        "case_id", "problem", "track", "step", "solver", "status", "verified_solved",
+        "iterations", "retries", "wall_time_s", "options_check", "error"
+      ],
+      "properties": {
+        "case_id": {"type": "string"},
+        "problem": {"type": "string"},
+        "track": {"enum": ["square", "optimize", "step"]},
+        "step": {"enum": ["base", "small", "medium", "large"]},
+        "solver": {"type": "string"},
+        "status": {
+          "enum": [
+            "optimal", "acceptable", "infeasible", "max_iter", "time_limit",
+            "restoration_failed", "solver_error", "crash",
+            "build_failed", "state_failed", "config_failed", "unverified_target"
+          ]
+        },
+        "verified_solved": {"type": "boolean"},
+        "termination_message": {"type": ["string", "null"]},
+        "iterations": {"type": ["integer", "null"], "minimum": 0},
+        "retries": {
+          "type": "object",
+          "required": ["count", "strategies", "iterations_per_attempt"],
+          "properties": {
+            "count": {"type": "integer", "minimum": 0},
+            "strategies": {"type": "array", "items": {"type": "string"}},
+            "iterations_per_attempt": {"type": "array", "items": {"type": "integer", "minimum": 0}}
+          }
+        },
+        "wall_time_s": {"$ref": "#/$defs/nullableNumber"},
+        "solver_time_s": {"$ref": "#/$defs/nullableNumber"},
+        "build_time_s": {"$ref": "#/$defs/nullableNumber"},
+        "objective": {"$ref": "#/$defs/nullableNumber"},
+        "verification": {"type": ["object", "null"]},
+        "size": {
+          "type": ["object", "null"],
+          "properties": {
+            "n_vars": {"type": ["integer", "null"]},
+            "n_cons": {"type": ["integer", "null"]},
+            "nnz_jac": {"type": ["integer", "null"]}
+          }
+        },
+        "options": {"type": ["object", "null"]},
+        "options_check": {
+          "type": ["object", "null"],
+          "properties": {
+            "ok": {"type": "boolean"},
+            "checked": {"type": "boolean"},
+            "mismatches": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "solver_info": {"type": ["object", "null"]},
+        "log_path": {"type": ["string", "null"]},
+        "worker_output_path": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

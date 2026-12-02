@@ -10,17 +10,27 @@ requires-python = ">=3.10"
 dependencies = [
     "pyomo>=6.10.1",
     "idaes-pse>=2.12",
+    "numpy",
+    "pyyaml",
+    "jsonschema",
 ]
 
 [project.optional-dependencies]
 test = ["pytest"]
+watertap = ["watertap"]
+
+[project.scripts]
+pse-bench = "pse_nlp_benchmarker.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+pse_nlp_benchmarker = ["problems/configs/*/*.json", "schema/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["src"]
 markers = [
     "unit: fast tests with no solver",
-    "component: tests that may build models or call a solver",
+    "component: tests that need Ipopt and the flowsheet packages (WaterTAP)",
 ]
