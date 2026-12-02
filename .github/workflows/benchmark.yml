@@ -1,0 +1,195 @@
+name: benchmark
+
+# The benchmark run (PLAN.md M5).
+#
+# plan -> run (one job per problem) -> merge (+ commit to the `data` branch) -> deploy (Pages)
+#
+# - workflow_dispatch: the real run. Problems and solvers default to benchmarks.yaml.
+#   Results go to data:results/YYYY-MM/; re-running a month replaces it.
+# - pull_request (smoke): the whole pipeline on the toy problem with a few solvers.
+#   It builds the site as an artifact and does not commit or deploy.
+# The monthly cron is added in M9.
+on:
+  workflow_dispatch:
+    inputs:
+      problems:
+        description: "Problem ids, comma separated (default: benchmarks.yaml)"
+        required: false
+        default: ""
+      solvers:
+        description: "Solver configs, comma separated (default: benchmarks.yaml)"
+        required: false
+        default: ""
+      publish:
+        description: "Commit results to the data branch and deploy the site"
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - ".github/workflows/benchmark.yml"
+      - ".github/actions/setup-bench/**"
+      - "src/pse_nlp_benchmarker/merge.py"
+      - "src/pse_nlp_benchmarker/report/**"
+      - "src/pse_nlp_benchmarker/runner.py"
+      - "src/pse_nlp_benchmarker/cli.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      problems: ${{ steps.plan.outputs.problems }}
+      solvers: ${{ steps.plan.outputs.solvers }}
+      month: ${{ steps.plan.outputs.month }}
+      run_id: ${{ steps.plan.outputs.run_id }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_PROBLEMS: ${{ inputs.problems }}
+          IN_SOLVERS: ${{ inputs.solvers }}
+          IN_PUBLISH: ${{ inputs.publish }}
+        run: |
+          args=()
+          if [ "$EVENT" = "pull_request" ]; then
+            args+=(--problems test.toy --solvers ipopt-watertap,ipopt_v2,pounce_v2,uno_ipopt)
+            publish=false
+          else
+            [ -n "$IN_PROBLEMS" ] && args+=(--problems "$IN_PROBLEMS")
+            [ -n "$IN_SOLVERS" ] && args+=(--solvers "$IN_SOLVERS")
+            publish="$IN_PUBLISH"
+          fi
+          plan=$(pse-bench plan "${args[@]}" 2>/dev/null | tail -1)
+          echo "$plan" | python -m json.tool
+          echo "problems=$(echo "$plan" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["problems"]))')" >> "$GITHUB_OUTPUT"
+          echo "solvers=$(echo "$plan" | python -c 'import json,sys; print(json.load(sys.stdin)["solvers_csv"])')" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+          echo "run_id=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        problem: ${{ fromJSON(needs.plan.outputs.problems) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bench
+        with:
+          extras: "watertap,pounce,uno"
+      - name: Run ${{ matrix.problem }}
+        env:
+          PROBLEM: ${{ matrix.problem }}
+          SOLVERS: ${{ needs.plan.outputs.solvers }}
+        run: pse-bench --state-cache state_cache run --problems "$PROBLEM" --solvers "$SOLVERS" --out "shard/$PROBLEM"
+      - name: Record the environment
+        if: always()
+        env:
+          PROBLEM: ${{ matrix.problem }}
+        run: mkdir -p "shard/$PROBLEM" && pip freeze > "shard/$PROBLEM/pip-freeze.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.problem }}
+          path: shard/
+          retention-days: 30
+
+  merge:
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # push to the data branch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - name: Merge shards
+        env:
+          PROBLEMS: ${{ needs.plan.outputs.problems }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+        run: |
+          expect=$(echo "$PROBLEMS" | python -c 'import json,sys; print(",".join(json.load(sys.stdin)))')
+          dirs=$(find shards -mindepth 1 -maxdepth 1 -type d | sort)
+          pse-bench merge $dirs --out merged --expect-problems "$expect" --run-id "$RUN_ID"
+      - name: Build the report site
+        run: pse-bench report merged --out site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: |
+            merged/results.json
+            merged/environment.json
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site/
+          retention-days: 30
+      - name: Commit results to the data branch
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          MONTH: ${{ needs.plan.outputs.month }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch -q origin data
+            git worktree add data-wt origin/data
+            cd data-wt && git checkout -q -B data origin/data
+          else
+            git worktree add --detach data-wt
+            cd data-wt && git checkout -q --orphan data && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          fi
+          rm -rf "results/$MONTH"            # re-running a month replaces it
+          mkdir -p "results/$MONTH"
+          cp ../merged/results.json ../merged/environment.json "results/$MONTH/"
+          [ -d ../merged/pip-freeze ] && cp -r ../merged/pip-freeze "results/$MONTH/"
+          tar -czf "results/$MONTH/logs.tar.gz" -C ../merged cases state
+          printf '{"month": "%s", "run_id": "%s", "results": "results/%s/results.json"}\n' "$MONTH" "$RUN_ID" "$MONTH" > latest.json
+          git add -A
+          git commit -q -m "Benchmark results $MONTH ($RUN_ID)"
+          git push -q origin data
+      - uses: actions/upload-pages-artifact@v3
+        if: needs.plan.outputs.publish == 'true'
+        with:
+          path: site/
+
+  deploy:
+    needs: [plan, merge]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

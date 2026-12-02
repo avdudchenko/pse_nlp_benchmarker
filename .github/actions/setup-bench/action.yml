@@ -1,0 +1,40 @@
+name: Set up the benchmark environment
+description: >
+  Python 3.12, the package with WaterTAP, Pounce and Uno, the system libraries the
+  IDAES binaries need, and the IDAES binaries (Ipopt + MA27, PyNumero). Fails loudly
+  if Ipopt is missing. Run on ubuntu-24.04: the IDAES binaries are built per
+  distribution, and `idaes get-extensions` exits 0 even on an unsupported platform.
+inputs:
+  extras:
+    description: pip extras to install
+    default: "test,watertap,pounce,uno"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        cache: pip
+
+    - name: System libraries the IDAES binaries link against
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q libgfortran5 libgomp1 liblapack3 libblas3
+
+    - name: Install package
+      shell: bash
+      run: pip install -e ".[${{ inputs.extras }}]"
+
+    - name: Install IDAES binaries
+      shell: bash
+      run: |
+        idaes get-extensions --distro ubuntu2404 --verbose
+        test -x "$(idaes bin-directory)/ipopt" || { echo "::error::IDAES binaries not installed"; exit 1; }
+
+    - name: Show environment
+      shell: bash
+      run: |
+        "$(idaes bin-directory)/ipopt" --version
+        python -c "import pyomo.environ, idaes.core; from pyomo.contrib.pynumero.asl import AmplInterface; print('PyNumero ASL available:', AmplInterface.available())"
+        python -c "import pyomo_pounce; pyomo_pounce.check_binary()" || true
+        python -c "import unopy; print('Uno', unopy.VERSION_MAJOR, unopy.VERSION_MINOR, unopy.VERSION_PATCH)" || true
+        pse-bench list
