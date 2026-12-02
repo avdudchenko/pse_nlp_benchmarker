@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 (2026-12-01). M0 and M1 are done; M2 is next.
+Status: draft v3 (2026-12-01). M0–M2 are done; M3 is next.
 
 ## Goal
 
@@ -82,16 +82,23 @@ stored, initialized state.
 
 ### Step track
 
-- Each problem names one key decision parameter, plus three step sizes defined in
-  `benchmarks.yaml`, for example RO water recovery 50% → 52% / 60% / 75%.
+- Each problem names one key decision parameter for each track (`step.square`,
+  `step.optimize` in its config), with small, medium and large values from easy to
+  hard. For example, RO water recovery goes 50% → 54% / 58% / 62% in the optimize form.
 - Steps run in both square and optimize forms.
-  - Square: the parameter is fixed at its new value.
-  - Optimize: the parameter is a fixed specification inside the optimization.
-- **The target must be feasible.** It is verified once with the ground truth
-  (ipopt-watertap). A target that no solver reaches is flagged `unverified_target` and
-  left out of the scoring, so infeasible steps don't penalize any solver.
+  - Square: the target variable is fixed at its new value. If the flowsheet doesn't
+    fix that variable, the step's `apply` section swaps it in, e.g. GAC frees EBCT and
+    fixes `conc_ratio_avg`.
+  - Optimize: the target is a fixed variable, or a config Param used in a constraint
+    (e.g. GAC's `conc_ratio_avg <= {conc_target}`).
+- **The target must be feasible.** In each (problem, track, step) group the ground
+  truth (ipopt-watertap) runs first. If it doesn't reach a verified solution, every
+  case in the group is marked `scored: false`, so infeasible steps don't penalize any
+  solver. `pse-bench config check` runs the ground truth on every case, which is how
+  step values get tuned (RO optimize at 65% recovery was infeasible, so the large step
+  is 62%).
 - Where a flowsheet already has a sweep or a decision variable, we use it. Where it
-  doesn't, we write one in the wrapper.
+  doesn't, we write one in the config.
 
 **Candidate step parameters, to be confirmed for each flowsheet:**
 
@@ -133,13 +140,33 @@ don't open up degrees of freedom or define an objective. GAC, for example, has n
 and no objective. The config describes how to add those, so writing a new optimization
 problem doesn't mean writing new code.
 
-**Order of operations in a worker:**
+**Order of operations.** Two states are cached per problem:
 
 ```
-once per problem:  build -> all steps in order -> capture ModelState -> save
-every worker:      build -> "setup" steps only, in order -> restore ModelState
-                   -> apply "square" or "optimize" section -> apply step (if any) -> solve
+initialized:  build -> all entry steps in order -> capture
+solved:       initialized + square section, solved and verified by ipopt-watertap -> capture
 ```
+
+Each case is assembled from one of them (`problems/apply.py`):
+
+| Case | Assembly |
+|---|---|
+| square / base | setup steps → restore *initialized* → square section |
+| square / step | setup steps → square section → restore *solved* → `step.square.apply` → target value |
+| optimize / base | setup steps → square section → restore *solved* → optimize section |
+| optimize / step | … optimize section → `step.optimize.apply` → target value |
+
+Optimize and step cases start from the solved square point, following the flowsheets'
+own init → solve → optimize order. If the ground truth can't solve the base square
+problem, the solved state isn't written, and those cases are `state_failed`.
+
+The worker checks the assembled problem and reports `config_failed` if any of these
+fail:
+
+- square: 0 degrees of freedom;
+- optimize: more than 0 degrees of freedom, exactly one active objective, and both
+  bounds on every decision variable the config unfixes;
+- steps: the target is fixed.
 
 `entry.steps` is one **ordered** list, and each step is tagged with a `kind`:
 
@@ -153,51 +180,49 @@ seawater RO runs `set_operating_conditions` (setup) → `initialize_system` → 
 `add_costing` (setup) → `initialize_costing`. Implemented in M1
 (`problems/config.py`).
 
-**Example** (`configs/watertap/gac.json`, illustrative only: component names still need
-to be checked against the flowsheet):
+**Example**: `configs/watertap/gac.json`, as implemented (`entry.build.kwargs` and
+`key_outputs` shortened):
 
 ```json
 {
+  "$schema": "../schema.json",
   "id": "watertap.gac",
   "schema_version": 1,
-  "tags": ["adsorption", "steady-state"],
+  "package": "watertap",
   "entry": {
     "module": "watertap.flowsheets.gac.gac",
-    "build": {"function": "build", "kwargs": {}},
-    "steps": [
-      {"function": "set_operating_conditions", "kind": "setup"},
-      {"function": "initialize", "kind": "initialize"}
-    ]
+    "build": {"function": "build", "kwargs": {"cost_contactor_type": "pressure"}},
+    "steps": [{"function": "initialize", "kind": "initialize"}]
   },
-  "params": {
-    "conc_out_target": {"value": 0.05, "units": "mg/L"}
-  },
-  "square": {
-    "hooks": []
-  },
+  "params": {"conc_target": {"value": 0.2}},
+  "square": {},
   "optimize": {
-    "hooks": ["pse_nlp_benchmarker.problems.hooks.watertap:gac_add_costing"],
     "unfix": [
-      {"var": "fs.gac.bed_length", "lb": 0.5, "ub": 20, "units": "m"},
-      {"var": "fs.gac.velocity_sup", "lb": 1e-4, "ub": 1e-2, "units": "m/s"}
+      {"var": "fs.gac.conc_ratio_replace", "lb": 0.01, "ub": 0.99},
+      {"var": "fs.gac.ebct", "lb": 60, "ub": 3600, "units": "s"}
     ],
-    "fix": [],
-    "constraints": {
-      "effluent_limit": "{fs.gac.process_flow.properties_out[0].conc_mass_phase_comp['Liq','solute']} <= {conc_out_target}"
-    },
+    "constraints": {"effluent_limit": "{fs.gac.conc_ratio_avg} <= {conc_target}"},
     "objective": {"expr": "{fs.costing.LCOW}", "sense": "minimize"}
   },
   "step": {
-    "target": "conc_out_target",
-    "applies_to": ["optimize"],
-    "base": 0.05,
-    "small": 0.045,
-    "medium": 0.03,
-    "large": 0.01,
-    "units": "mg/L"
-  }
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.gac.ebct", "fix": "fs.gac.conc_ratio_avg"}]},
+      "target": {"var": "fs.gac.conc_ratio_avg"},
+      "values": {"base": 0.182, "small": 0.15, "medium": 0.1, "large": 0.05}
+    },
+    "optimize": {
+      "target": {"param": "conc_target"},
+      "values": {"base": 0.2, "small": 0.15, "medium": 0.08, "large": 0.02}
+    }
+  },
+  "key_outputs": {"LCOW": "{fs.costing.LCOW}", "conc_ratio_avg": "{fs.gac.conc_ratio_avg}"}
 }
 ```
+
+In watertap 1.5–1.8 GAC already builds costing and LCOW, but it has no objective and no
+degrees of freedom; its `optimize()` re-solves the square problem. The config therefore
+adds the whole optimization formulation, with no hook needed. RO_with_energy_recovery
+instead reuses the flowsheet's own `optimize_set_up` as an optimize hook.
 
 **Supported operations:**
 
@@ -205,12 +230,13 @@ to be checked against the flowsheet):
 |---|---|
 | `params` | Creates mutable Params on a `benchmark` block attached to the model. Step targets and constraints can refer to them by name. |
 | `fix` / `unfix` | Fixes variables (optionally at a value) or unfixes them, with optional `lb`/`ub`. Optimization decision variables **must** have bounds; the validator rejects configs that don't. |
-| `swap` | Square track only. Unfixes one variable and fixes another at its current value. For example, fix recovery and free the pump pressure, so the step can then move recovery. |
+| `swap` | Unfixes one variable and fixes another at its current value. Usually used in a step's `apply` section, so the step target becomes a fixed variable (GAC: free EBCT, fix `conc_ratio_avg`). |
 | `constraints` | Adds named constraints to the `benchmark` block. |
 | `objective` | Deactivates any existing objectives, then adds the configured one with its `sense`. |
 | `activate` / `deactivate` | Switches existing constraints or objectives on or off by name. |
-| `hooks` | Dotted paths to `fn(m, cfg) -> None` functions in `problems/hooks/`. Used for things JSON can't express, such as adding a costing package and LCOW to GAC. Hooks run before the rest of their section. |
-| `step` | Names the target, which is either a fixed variable (`"var": ...`) or a config Param, plus the base value, the small, medium, and large values, the tracks it applies to, and units. |
+| `hooks` | Function names, resolved in `entry.module` or as `"package.module:function"`, called as `fn(m, **kwargs)`. Used for what JSON can't express: a flowsheet's own `optimize_set_up`, or `problems/hooks/` functions that absorb API differences between releases. Hooks run before the rest of their section. |
+| `step` | Per track (`square`, `optimize`): a target (`{"var": ...}` or `{"param": ...}`), `values` (small, medium, large, plus an optional expected `base`, which is checked and flagged if it changes), optional `units`, and an optional `apply` section run before the value is set. |
+| `key_outputs` | Name → numeric expression, recorded for every case and compared with the ground truth (`agreement`, default rtol 1e-4). |
 | `units` | Wherever it appears, the value is converted to the component's units with Pyomo's units conversion, so configs can use engineering units. |
 
 **Expressions.**
@@ -218,8 +244,10 @@ to be checked against the flowsheet):
 - Written as strings, with component references in braces: `{fs.unit.var[idx]}`
   resolves through `find_component`, and `{name}` resolves to a config Param.
 - Parsed with a restricted Python `ast` walker that allows only numbers, component
-  references, arithmetic (`+ - * / **`), comparisons, and a short whitelist of functions
-  (`log`, `exp`, `sqrt`).
+  references, arithmetic (`+ - * / **`), comparisons (including ranged `a <= x <= b`),
+  and a short whitelist of functions (`log`, `log10`, `exp`, `sqrt`).
+- Names that `find_component` can't parse (e.g. `[None]` indices) fall back to a lookup
+  map built from the model's own component names.
 - There's no `eval`, so a config can only express math, never run code. Anything
   more complex goes in a hook.
 
@@ -253,10 +281,9 @@ toward the harder operating regime:
 
 Small, medium, and large are increasingly hard targets in that same direction.
 
-**Step semantics.** Every step solve starts from the restored base state, not from the
-previous step. Small, medium, and large are therefore independent distances from the
-same starting point. A step whose `applies_to` includes `square` needs a `swap` in the
-square section, so that the step target is a fixed variable.
+**Step semantics.** Every step solve starts from the restored solved base point, not
+from the previous step. Small, medium, and large are therefore independent distances
+from the same starting point.
 
 **Initial problem sets:**
 
@@ -587,8 +614,11 @@ Every adapter returns the same RunResult. It contains:
 
 **Recorded per case:**
 
-- **Status:** optimal / acceptable / infeasible / max_iter / time_limit / crash /
-  build_failed / unverified_target.
+- **Status:** optimal / acceptable / infeasible / max_iter / time_limit /
+  restoration_failed / solver_error / crash / build_failed / state_failed /
+  config_failed.
+- **Scored:** false when the ground truth didn't reach a verified solution for that
+  (problem, track, step); `exclusion_reason` says why.
 - **Verified solved:** after the solution is loaded, the maximum *unscaled* constraint
   residual and bound violation are checked independently in Pyomo. A solver's own claim
   of success isn't counted without this check.
@@ -839,10 +869,51 @@ section 4).
 
 ---
 
-### M2 — Config tool, optimize and step tracks
+### M2 — Config tool, optimize and step tracks (done, 2026-12-01)
 
 **Goal:** the full JSON problem configuration, plus the optimize and step tracks,
 working on two problems that exercise every config feature.
+
+**Outcome:**
+
+- **Local run** (Windows, watertap 1.5, Ipopt 3.13.2 + MA27): 3 problems × all tracks
+  and steps × 4 Ipopt configs = **68/68 cases verified solved and scored**.
+  - No option mismatches.
+  - The largest key-output difference against the ground truth is 1.7e-7.
+- **GAC LCOW rises as the effluent limit tightens:** 0.503 → 0.543 → 0.610 → 0.707
+  $/m³ for `conc_ratio_avg` ≤ 0.20 → 0.15 → 0.08 → 0.02. These match a hand-written
+  version of the formulation.
+- **CI** (`config-check`, ubuntu-24.04, watertap 1.8.0, idaes-pse 2.13.0, pyomo
+  6.11.0): every ground-truth case passes, and so do the component tests.
+- **Tests:** 98 unit tests (CI `tests`) and 17 component tests (CI `config-check`).
+
+**Changes from the original M2 plan:**
+
+- **Solved-state stage:** optimize and step cases start from the base square
+  solution, solved once by the ground truth (section 3.1, "Order of operations").
+- **Steps are defined per track** (`step.square`, `step.optimize`), and each has its
+  own target. GAC's square step targets `conc_ratio_avg` through a swap, while its
+  optimize step moves the `conc_target` Param.
+- **Infeasible steps** are marked `scored: false` with an `exclusion_reason`, rather
+  than given a separate `unverified_target` status. The solver's real status is kept.
+- **GAC needed no costing hook,** because watertap ≥ 1.5 already builds costing and
+  LCOW. The hook path is tested on the toy problem instead. RO uses the flowsheet's
+  own `optimize_set_up` as its hook.
+- **First version-drift hook.** watertap 1.8 removed
+  `seawater_RO_desalination.initialize_costing`, and CI caught it as `build_failed`.
+  `hooks/watertap.py:initialize_flowsheet_costing` handles both the 1.5 and the 1.8
+  costing layout.
+- **CI environment findings:**
+  - `ubuntu-latest` is now Ubuntu 26.04, which `idaes get-extensions` doesn't support.
+    It prints "Unsupported platform" and still exits 0. The job is pinned to
+    `ubuntu-24.04` with `--distro ubuntu2404` and fails if Ipopt is missing.
+  - The IDAES binaries also need `libgfortran5 libgomp1 liblapack3 libblas3`.
+  - CI's Ipopt is also 3.13.2, so the `max_cpu_time` fallback applies there too.
+- **Version sensitivity is visible already.** RO optimize/base takes 16 iterations on
+  watertap 1.5 locally and 18 on watertap 1.8 in CI. Local results are not
+  comparable to CI results unless the versions match.
+- **Run overhead:** each case pays about 3–4 s of interpreter + IDAES import + build.
+  That's small next to the solves at monthly scale, but relevant for M5 shard sizing.
 
 **Deliverables:**
 - `problems/config.py` (full specification from section 3.1)
@@ -870,8 +941,8 @@ working on two problems that exercise every config feature.
    - step targets that are not fixed variables or config Params
 4. Tracks: `square` and `optimize` sections, and `step` (small/medium/large, easy to
    hard). Each step case restores the base state before it runs.
-5. Step feasibility: verify each target with `ipopt-watertap`. A target that fails is marked
-   `unverified_target` and left out of scoring.
+5. Step feasibility: verify each target with `ipopt-watertap`. A target that fails is
+   left out of scoring (`scored: false`).
 6. Solution agreement: compare each solver's key outputs (listed per config under
    `key_outputs`) with the `ipopt-watertap` solution, and flag a different local optimum.
 7. `config scaffold`: builds and initializes the flowsheet, then writes a starting JSON
