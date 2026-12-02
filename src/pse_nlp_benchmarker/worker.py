@@ -164,7 +164,8 @@ def run_case(spec: dict) -> dict:
     # ---- independent verification at the returned point
     try:
         ver = verify_solution(m, tol=float(spec.get("residual_tol", 1e-6)),
-                              abs_floor=float(spec.get("residual_abs_floor", 1e-8)))
+                              abs_floor=float(spec.get("residual_abs_floor", 1e-8)),
+                              abs_tol=float(spec.get("residual_abs_tol", 1e-10)))
         result["verification"] = ver
         result["size"] = {k: ver.get(k) for k in ("n_vars", "n_cons", "nnz_jac")}
         result["verified_solved"] = status in ("optimal", "acceptable") and ver["passed"]

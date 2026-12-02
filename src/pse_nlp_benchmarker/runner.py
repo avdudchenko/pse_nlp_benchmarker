@@ -51,6 +51,7 @@ class RunSettings:
     state_timeout_s: float = 3600.0
     residual_tol: float = 1e-6
     residual_abs_floor: float = 1e-8
+    residual_abs_tol: float = 1e-10
     agreement_rtol: float = 1e-4
     rebuild_state: bool = False
 
@@ -130,6 +131,7 @@ def ensure_state(problem: str, cache_dir: Path, out_dir: Path, settings: RunSett
         args += ["--initialized", str(initialized), "--time-limit", str(settings.time_limit_s),
                  "--residual-tol", str(settings.residual_tol),
                  "--residual-abs-floor", str(settings.residual_abs_floor),
+                 "--residual-abs-tol", str(settings.residual_abs_tol),
                  "--log", str(out_dir / "state" / f"{_safe(problem)}.solved.solver.log")]
     path.unlink(missing_ok=True)
     rc, timed_out, elapsed = run_subprocess(args, log, settings.state_timeout_s)
@@ -274,6 +276,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                     "time_limit_s": settings.time_limit_s,
                     "residual_tol": settings.residual_tol,
                     "residual_abs_floor": settings.residual_abs_floor,
+                    "residual_abs_tol": settings.residual_abs_tol,
                 }
                 needs_solved = cfg.needs_solved_state(track, step)
                 if init_err is not None:
@@ -304,6 +307,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             "timeout_margin_s": settings.timeout_margin_s,
             "residual_tol": settings.residual_tol,
             "residual_abs_floor": settings.residual_abs_floor,
+            "residual_abs_tol": settings.residual_abs_tol,
             "agreement_rtol": settings.agreement_rtol,
         },
         "environment": env,

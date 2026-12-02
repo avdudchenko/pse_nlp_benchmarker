@@ -96,7 +96,7 @@ class GroundTruthError(RuntimeError):
 
 
 def build_solved_state(cfg: ProblemConfig, initialized_path, path, time_limit_s: float = 900.0,
-                       log_path=None, residual_tol: float = 1e-6, residual_abs_floor: float = 1e-8) -> ModelState:
+                       log_path=None, residual_tol: float = 1e-6, residual_abs_floor: float = 1e-8, residual_abs_tol: float = 1e-10) -> ModelState:
     """Initialized state + square section, solved and verified with the ground truth."""
     from pse_nlp_benchmarker.metrics import verify_solution
     from pse_nlp_benchmarker.problems.apply import apply_section, check_square, ensure_benchmark_block
@@ -111,7 +111,7 @@ def build_solved_state(cfg: ProblemConfig, initialized_path, path, time_limit_s:
     log_path = str(log_path or Path(path).with_suffix(".log"))
     outcome = get_adapter(GROUND_TRUTH).solve(m, log_path, time_limit_s)
     log = read_ipopt_log(log_path)
-    ver = verify_solution(m, tol=residual_tol, abs_floor=residual_abs_floor)
+    ver = verify_solution(m, tol=residual_tol, abs_floor=residual_abs_floor, abs_tol=residual_abs_tol)
     if outcome.exception or log.status not in ("optimal", "acceptable") or not ver["passed"]:
         raise GroundTruthError(
             f"{cfg.id}: {GROUND_TRUTH} did not solve the base square problem "
@@ -145,6 +145,7 @@ def main(argv=None) -> int:
     parser.add_argument("--log", help="solver log path (stage solved)")
     parser.add_argument("--residual-tol", type=float, default=1e-6)
     parser.add_argument("--residual-abs-floor", type=float, default=1e-8)
+    parser.add_argument("--residual-abs-tol", type=float, default=1e-10)
     args = parser.parse_args(argv)
     cfg = load_problem(args.problem)
     if args.stage == "initialized":
@@ -153,7 +154,7 @@ def main(argv=None) -> int:
         if not args.initialized:
             parser.error("--initialized is required for --stage solved")
         state = build_solved_state(cfg, args.initialized, args.out, args.time_limit, args.log, args.residual_tol,
-                                   args.residual_abs_floor)
+                                   args.residual_abs_floor, args.residual_abs_tol)
     meta = state.data["metadata"]
     print(f"[state:{args.stage}] {cfg.id}: {len(state.data['vars'])} vars, built in {meta['total_time_s']:.1f} s -> {args.out}")
     return 0

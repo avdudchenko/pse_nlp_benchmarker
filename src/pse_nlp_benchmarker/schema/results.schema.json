@@ -87,6 +87,10 @@
         "residual_abs_floor": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "residual_abs_tol": {
+          "type": "number",
+          "minimum": 0
         }
       }
     },
