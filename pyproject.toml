@@ -18,6 +18,9 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest"]
 watertap = ["watertap"]
+pounce = ["pounce-solver", "pyomo-pounce[pyomo-v2]"]
+# note: the unopy wheel installs top-level `bin`, `lib` and `include` packages
+uno = ["unopy"]
 
 [project.scripts]
 pse-bench = "pse_nlp_benchmarker.cli:main"
@@ -26,7 +29,7 @@ pse-bench = "pse_nlp_benchmarker.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pse_nlp_benchmarker = ["problems/configs/*/*.json", "schema/*.json"]
+pse_nlp_benchmarker = ["problems/configs/*.json", "problems/configs/*/*.json", "schema/*.json", "tests/data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["src"]

@@ -32,6 +32,7 @@ Scaling modes:
 
 from __future__ import annotations
 
+import contextlib
 import traceback
 
 import numpy as np
@@ -94,34 +95,46 @@ class JacobianScaledSolver:
         return getattr(self._solver, attr)
 
     def solve(self, blk, *args, **kwds):
-        from pyomo.contrib.pynumero.interfaces.pyomo_nlp import PyomoNLP
-        from idaes.core.util.scaling import set_scaling_factor, unset_scaling_factor
-
         options = dict(self._solver.options)
-        max_grad = options.get("nlp_scaling_max_gradient", 100)
-        min_scale = options.get("nlp_scaling_min_value", 1e-8)
-        dummy = None
-        if next(blk.component_data_objects(pyo.Objective, active=True), None) is None:
-            dummy = pyo.Objective(expr=0)  # PyomoNLP needs an objective
-            blk.add_component(unique_component_name(blk, "objective"), dummy)
-        added = []
-        try:
-            for c, factor in jacobian_constraint_scaling(PyomoNLP(blk), max_grad=max_grad, min_scale=min_scale):
-                set_scaling_factor(c, factor)
-                added.append(c)
-            if dummy is not None:
-                blk.del_component(dummy)
-                dummy = None
+        with watertap_jacobian_scaling(
+            blk,
+            max_grad=options.get("nlp_scaling_max_gradient", 100),
+            min_scale=options.get("nlp_scaling_min_value", 1e-8),
+        ):
             return self._solver.solve(blk, *args, **kwds)
-        finally:
-            for c in added:
-                unset_scaling_factor(c)
-            if dummy is not None:
-                blk.del_component(dummy)
 
 
-def get_v2_solver(solver="ipopt_v2", solver_options=None, writer_config=None, scaling="gradient-based"):
-    """Return an ``ipopt_v2`` or ``pounce_v2`` solver with the benchmark defaults.
+@contextlib.contextmanager
+def watertap_jacobian_scaling(blk, max_grad=100, min_scale=1e-8):
+    """Within the block, constraints without a scaling factor carry the
+    ipopt-watertap Jacobian factor, computed at the current point. The added
+    factors are removed on exit. Usable with any solver that reads scaling_factor
+    suffixes (``nlp_scaling_method=user-scaling``)."""
+    from pyomo.contrib.pynumero.interfaces.pyomo_nlp import PyomoNLP
+    from idaes.core.util.scaling import set_scaling_factor, unset_scaling_factor
+
+    dummy = None
+    if next(blk.component_data_objects(pyo.Objective, active=True), None) is None:
+        dummy = pyo.Objective(expr=0)  # PyomoNLP needs an objective
+        blk.add_component(unique_component_name(blk, "objective"), dummy)
+    added = []
+    try:
+        for c, factor in jacobian_constraint_scaling(PyomoNLP(blk), max_grad=max_grad, min_scale=min_scale):
+            set_scaling_factor(c, factor)
+            added.append(c)
+        if dummy is not None:
+            blk.del_component(dummy)
+            dummy = None
+        yield added
+    finally:
+        for c in added:
+            unset_scaling_factor(c)
+        if dummy is not None:
+            blk.del_component(dummy)
+
+
+def v2_defaults(solver: str, solver_options: dict, writer_config: dict, scaling: str = "gradient-based"):
+    """Fill in the benchmark defaults for an ``ipopt_v2`` / ``pounce`` solve, in place.
 
     Defaults (only where the caller has not set them):
     ``tol``, ``constr_viol_tol``, ``acceptable_constr_viol_tol`` = 1e-8;
@@ -129,20 +142,13 @@ def get_v2_solver(solver="ipopt_v2", solver_options=None, writer_config=None, sc
     ``linear_solver`` = "ma27" (ipopt) or "feral" (pounce); writer
     ``linear_presolve`` = True and ``skip_trivial_constraints`` = True. Pounce retry
     options default to "yes". ``nlp_scaling_method`` and ``scale_model`` follow
-    ``scaling``. The passed dictionaries are updated in place, so the caller can
-    record exactly what was used.
+    ``scaling``.
     """
     if solver not in SOLVERS:
         raise ValueError(f"solver must be one of {sorted(SOLVERS)}, got {solver!r}")
     if scaling not in SCALING_MODES:
         raise ValueError(f"scaling must be one of {SCALING_MODES}, got {scaling!r}")
     pyomo_name = SOLVERS[solver]
-    if pyomo_name == "pounce_v2":
-        import pyomo_pounce  # noqa: F401  (registers pounce_v2 with the SolverFactory)
-
-    solver_options = {} if solver_options is None else solver_options
-    writer_config = {} if writer_config is None else writer_config
-
     user_jacobian = scaling == "user-jacobian"
     solver_options["nlp_scaling_method"] = "user-scaling" if user_jacobian else "gradient-based"
     solver_options.setdefault("tol", 1e-08)
@@ -162,6 +168,20 @@ def get_v2_solver(solver="ipopt_v2", solver_options=None, writer_config=None, sc
     writer_config.setdefault("skip_trivial_constraints", True)
     if user_jacobian and writer_config["linear_presolve"]:
         raise ValueError("user-jacobian scaling requires linear_presolve=False")
+    return solver_options, writer_config
+
+
+def get_v2_solver(solver="ipopt_v2", solver_options=None, writer_config=None, scaling="gradient-based"):
+    """Return an ``ipopt_v2`` or ``pounce_v2`` solver (legacy API) with the benchmark
+    defaults from :func:`v2_defaults`. The passed dictionaries are updated in place,
+    so the caller can record exactly what was used."""
+    solver_options = {} if solver_options is None else solver_options
+    writer_config = {} if writer_config is None else writer_config
+    v2_defaults(solver, solver_options, writer_config, scaling)
+    pyomo_name = SOLVERS[solver]
+    user_jacobian = scaling == "user-jacobian"
+    if pyomo_name == "pounce_v2":
+        import pyomo_pounce  # noqa: F401  (registers pounce_v2 with the SolverFactory)
 
     from idaes.core.solvers import get_solver as idaes_get_solver
 
@@ -172,14 +192,16 @@ def get_v2_solver(solver="ipopt_v2", solver_options=None, writer_config=None, sc
 class IpoptV2(SolverAdapter):
     """``ipopt_v2`` through the v2 factory, for one (presolve, scaling) combination."""
 
-    def __init__(self, id: str, presolve: bool, scaling: str, description: str):
+    def __init__(self, id: str, presolve: bool, scaling: str, description: str, options: dict | None = None):
         self.id = id
         self.presolve = presolve
         self.scaling = scaling
         self.description = description
+        self.options = dict(options or {})  # extra solver options (options variants, tests)
 
     def solve(self, model, log_path, time_limit_s):
         options, time_opt = ipopt_instrumentation(log_path, time_limit_s)
+        options = {**self.options, **options}
         writer_config = {"linear_presolve": self.presolve}
         out = SolveOutcome(time_limit_option=time_opt, scaling_mode=self.scaling)
         try:

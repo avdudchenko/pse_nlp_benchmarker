@@ -50,6 +50,7 @@ class RunSettings:
     timeout_margin_s: float = 300.0  # build + restore + verify, on top of the solver limit
     state_timeout_s: float = 3600.0
     residual_tol: float = 1e-6
+    residual_abs_floor: float = 1e-8
     agreement_rtol: float = 1e-4
     rebuild_state: bool = False
 
@@ -128,6 +129,7 @@ def ensure_state(problem: str, cache_dir: Path, out_dir: Path, settings: RunSett
     if stage == "solved":
         args += ["--initialized", str(initialized), "--time-limit", str(settings.time_limit_s),
                  "--residual-tol", str(settings.residual_tol),
+                 "--residual-abs-floor", str(settings.residual_abs_floor),
                  "--log", str(out_dir / "state" / f"{_safe(problem)}.solved.solver.log")]
     path.unlink(missing_ok=True)
     rc, timed_out, elapsed = run_subprocess(args, log, settings.state_timeout_s)
@@ -174,6 +176,9 @@ def run_case_subprocess(spec: dict, settings: RunSettings) -> dict:
 def _relativize(result: dict, case_dir: Path, out_dir: Path) -> None:
     if result.get("log_path"):
         result["log_path"] = (case_dir / result["log_path"]).relative_to(out_dir).as_posix()
+    info = result.get("solver_info") or {}
+    if info.get("report_path"):
+        info["report_path"] = (case_dir / info["report_path"]).relative_to(out_dir).as_posix()
     worker_out = case_dir / "worker.out"
     result["worker_output_path"] = worker_out.relative_to(out_dir).as_posix() if worker_out.exists() else None
 
@@ -268,6 +273,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                     "case_dir": str(case_dir.resolve()),
                     "time_limit_s": settings.time_limit_s,
                     "residual_tol": settings.residual_tol,
+                    "residual_abs_floor": settings.residual_abs_floor,
                 }
                 needs_solved = cfg.needs_solved_state(track, step)
                 if init_err is not None:
@@ -297,6 +303,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             "time_limit_s": settings.time_limit_s,
             "timeout_margin_s": settings.timeout_margin_s,
             "residual_tol": settings.residual_tol,
+            "residual_abs_floor": settings.residual_abs_floor,
             "agreement_rtol": settings.agreement_rtol,
         },
         "environment": env,

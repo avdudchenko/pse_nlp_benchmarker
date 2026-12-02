@@ -1,7 +1,21 @@
-"""Parse Ipopt output files (``output_file`` with ``print_user_options=yes``).
+"""Parse Ipopt-family solver logs (Ipopt and Pounce).
 
-The log is the one source of iteration counts, timings, effective options, and exit
-status that works the same way for the legacy and the v2 Pyomo interfaces.
+For Ipopt, the log is Ipopt's ``output_file`` written with ``print_user_options=yes``.
+For Pounce, it is the captured stdout; Pounce doesn't write ``output_file``. Either
+way, the log is the one source of iteration counts, timings, effective options, and
+exit status that works the same way for the legacy and the v2 Pyomo interfaces.
+
+Formats handled:
+
+* Banner. Ipopt prints ``This is Ipopt version 3.13.2, running with linear solver
+  ma27.``. Pounce prints ``This is POUNCE version 0.19.0, running with linear solver
+  FERAL.``.
+* User options. Ipopt prints rows as ``name = value  yes``; Pounce prints them as
+  ``name value (used)``.
+* Attempts. A Pounce solve that retries internally prints one statistics block,
+  with its own ``Number of Iterations....:`` line, per attempt, followed by a single
+  final ``EXIT:``. ``iterations_per_attempt`` lists them, and ``iterations`` is the
+  total.
 """
 
 from __future__ import annotations
@@ -11,17 +25,20 @@ from dataclasses import dataclass, field
 
 # "This is Ipopt version 3.13.2, running with linear solver ma27."
 # "This is Ipopt version 3.14.17, running with linear solver MUMPS 5.7.3."
-_BANNER = re.compile(r"This is Ipopt version ([\w.]+), running with linear solver ([A-Za-z0-9_]+)")
+# "This is POUNCE version 0.19.0, running with linear solver FERAL."
+_BANNER = re.compile(r"This is (Ipopt|POUNCE) version ([\w.]+), running with linear solver ([A-Za-z0-9_]+)")
 _ITERS = re.compile(r"Number of Iterations\.+:\s*(\d+)")
 _ITER_ROW = re.compile(r"^\s*(\d+)r?\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+", re.M)
 _EXIT = re.compile(r"^EXIT:\s*(.+?)\s*$", re.M)
-_OPT_ROW = re.compile(r"^\s*(\S+)\s+=\s+(.+?)\s+(yes|no)\s*$")
+_OPT_ROW_IPOPT = re.compile(r"^\s*(\S+)\s+=\s+(.+?)\s+(yes|no)\s*$")
+_OPT_ROW_POUNCE = re.compile(r"^\s*([a-z][a-z0-9_]*)\s+(.+?)\s+\((used|notused|not used|unused)\)\s*$")
 # Ipopt 3.13: "Total CPU secs in IPOPT (w/o function evaluations)   =      0.001"
 # Ipopt 3.14: "Total seconds in IPOPT (w/o function evaluations)    =      0.001"
 #             "Total seconds in IPOPT                               = 0.123"
+# Pounce:     "Total seconds in POUNCE                              = 0.015"
 _T_NOFUNC = re.compile(r"Total (?:CPU secs|seconds) in IPOPT \(w/o function evaluations\)\s*=\s*([\d.eE+-]+)")
 _T_FUNC = re.compile(r"Total (?:CPU secs|seconds) in NLP function evaluations\s*=\s*([\d.eE+-]+)")
-_T_TOTAL = re.compile(r"Total seconds in IPOPT\s*=\s*([\d.eE+-]+)")
+_T_TOTAL = re.compile(r"Total seconds in (?:IPOPT|POUNCE)\s*=\s*([\d.eE+-]+)")
 
 # EXIT message prefix -> benchmark status
 _EXIT_STATUS = [
@@ -33,6 +50,7 @@ _EXIT_STATUS = [
     ("Maximum Number of Iterations Exceeded", "max_iter"),
     ("Maximum CPU time exceeded", "time_limit"),
     ("Maximum wallclock time exceeded", "time_limit"),
+    ("Maximum Wall Time Exceeded", "time_limit"),
     ("Restoration Failed", "restoration_failed"),
 ]
 
@@ -40,8 +58,9 @@ _EXIT_STATUS = [
 def exit_status(message: str | None) -> str | None:
     if not message:
         return None
+    low = message.lower()
     for prefix, status in _EXIT_STATUS:
-        if message.startswith(prefix):
+        if low.startswith(prefix.lower()):
             return status
     return "solver_error"  # e.g. "Invalid number in NLP function...", "Search Direction..."
 
@@ -56,13 +75,16 @@ def _num(s: str):
 
 @dataclass
 class IpoptLog:
+    solver: str | None = None  # "Ipopt" or "POUNCE"
     version: str | None = None
     linear_solver: str | None = None
-    user_options: dict = field(default_factory=dict)  # name -> value (as Ipopt reports it)
-    iterations: int | None = None
+    user_options: dict = field(default_factory=dict)  # name -> value (as the solver reports it)
+    unused_options: list = field(default_factory=list)  # set by the user but not used in this solve
+    iterations: int | None = None  # total over all attempts
+    iterations_per_attempt: list = field(default_factory=list)
     exit_message: str | None = None
     status: str | None = None
-    time_ipopt_s: float | None = None  # w/o function evaluations
+    time_ipopt_s: float | None = None  # w/o function evaluations (or total, if not split)
     time_func_s: float | None = None
     found: bool = False
 
@@ -72,43 +94,62 @@ class IpoptLog:
             return None
         return (self.time_ipopt_s or 0.0) + (self.time_func_s or 0.0)
 
+    @property
+    def attempts(self) -> int:
+        return max(1, len(self.iterations_per_attempt)) if self.found else 0
+
+
+def _user_options(lines: list[str]) -> tuple[dict, list]:
+    out, unused = {}, []
+    for i, line in enumerate(lines):
+        if not line.strip().startswith("List of user-set options"):
+            continue
+        started = False
+        for row in lines[i + 1 :]:
+            s = row.strip()
+            if s.startswith("*") or s.startswith("This is") or s.startswith("Number of"):
+                break
+            if not s:
+                if started:
+                    break
+                continue
+            m = _OPT_ROW_IPOPT.match(row) or _OPT_ROW_POUNCE.match(row)
+            if m and m.group(1) != "Name":
+                out[m.group(1)] = _num(m.group(2))
+                if m.group(3) in ("no", "notused", "not used", "unused"):
+                    unused.append(m.group(1))
+                started = True
+        break
+    return out, unused
+
 
 def parse_ipopt_log(text: str) -> IpoptLog:
     log = IpoptLog(found=bool(text))
     m = _BANNER.search(text)
     if m:
-        log.version, log.linear_solver = m.group(1), m.group(2)
-    # user-set options table
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if line.strip().startswith("List of user-set options"):
-            for row in lines[i + 1 :]:
-                if row.startswith("*") or row.startswith("This is Ipopt"):
-                    break
-                om = _OPT_ROW.match(row)
-                if om and om.group(1) != "Name":
-                    log.user_options[om.group(1)] = _num(om.group(2))
-            break
-    m = _ITERS.search(text)
-    if m:
-        log.iterations = int(m.group(1))
+        log.solver, log.version, log.linear_solver = m.group(1), m.group(2), m.group(3)
+    log.user_options, log.unused_options = _user_options(text.splitlines())
+    per_attempt = [int(x) for x in _ITERS.findall(text)]
+    if per_attempt:
+        log.iterations_per_attempt = per_attempt
+        log.iterations = sum(per_attempt)
     else:  # aborted run: fall back to the last iteration row printed
         rows = [int(r) for r in _ITER_ROW.findall(text)]
         log.iterations = max(rows) if rows else None
+        log.iterations_per_attempt = [log.iterations] if log.iterations is not None else []
     exits = _EXIT.findall(text)
     if exits:
         log.exit_message = exits[-1]
         log.status = exit_status(log.exit_message)
-    m = _T_NOFUNC.search(text)
-    if m:
-        log.time_ipopt_s = float(m.group(1))
-    m = _T_FUNC.search(text)
-    if m:
-        log.time_func_s = float(m.group(1))
-    if log.time_ipopt_s is None and log.time_func_s is None:
-        m = _T_TOTAL.search(text)
-        if m:
-            log.time_ipopt_s = float(m.group(1))
+    nofunc = [float(x) for x in _T_NOFUNC.findall(text)]
+    func = [float(x) for x in _T_FUNC.findall(text)]
+    if nofunc or func:
+        log.time_ipopt_s = sum(nofunc) if nofunc else None
+        log.time_func_s = sum(func) if func else None
+    else:
+        total = [float(x) for x in _T_TOTAL.findall(text)]
+        if total:
+            log.time_ipopt_s = sum(total)
     return log
 
 

@@ -8,6 +8,7 @@ defaults:
   timeout_margin_s: 300    # extra time for build + restore + verify before the runner kills a worker
   state_timeout_s: 3600    # limit for building one problem's initialized or solved state
   residual_tol: 1.0e-6     # relative residual / bound-violation threshold for "verified solved"
+  residual_abs_floor: 1.0e-8  # smallest constraint scale in the relative residual (see metrics.py)
   agreement_rtol: 1.0e-4   # key outputs vs ground truth: larger relative differences flag a different solution
 
 problems:
@@ -23,3 +24,12 @@ solvers:
   - ipopt_v2
   - ipopt_v2_presolve
   - ipopt_v2_wtscale
+  - pounce_v2              # pip install ".[pounce]"; retries on (Pounce defaults)
+  - pounce_v2_presolve
+  - pounce_v2_wtscale
+  - uno_ipopt              # pip install ".[uno]"; Uno via unopy + PyNumero
+  - uno_ipopt_presolve
+  - uno_ipopt_wtscale
+  - uno_filtersqp
+  - uno_filtersqp_presolve
+  - uno_filtersqp_wtscale

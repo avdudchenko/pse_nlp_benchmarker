@@ -61,6 +61,7 @@ def _settings(args, problems=None, solvers=None):
         timeout_margin_s=float(d.get("timeout_margin_s", 300)),
         state_timeout_s=float(d.get("state_timeout_s", 3600)),
         residual_tol=float(d.get("residual_tol", 1e-6)),
+        residual_abs_floor=float(d.get("residual_abs_floor", 1e-8)),
         agreement_rtol=float(d.get("agreement_rtol", 1e-4)),
         rebuild_state=getattr(args, "rebuild_state", False),
     )

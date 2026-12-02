@@ -19,6 +19,7 @@ class SolveOutcome:
     writer_config: dict | None = None  # NL writer config (v2 routes)
     scaling_mode: str | None = None
     time_limit_option: str | None = None  # e.g. "max_cpu_time"
+    report: dict | None = None  # solver-specific machine-readable data (e.g. Pounce's JSON report summary)
 
 
 class SolverAdapter(abc.ABC):
@@ -41,7 +42,7 @@ class SolverAdapter(abc.ABC):
 
 # --------------------------------------------------------------------- Ipopt helpers
 INSTRUMENTATION_OPTIONS = frozenset(
-    {"output_file", "print_user_options", "max_cpu_time", "max_wall_time", "file_print_level"}
+    {"output_file", "print_user_options", "max_cpu_time", "max_wall_time", "file_print_level", "option_file_name"}
 )
 """Options the benchmark adds for logging and time limits. They are excluded from
 the options check (section 4 of PLAN.md)."""

@@ -1,0 +1,16 @@
+# Development / benchmark environment with every solver the benchmark runs.
+#
+#   conda env create -f environment.yml
+#   conda activate pse_nlp_benchmark_env
+#   idaes get-extensions      # only if `idaes` reports no binaries (they are shared per user)
+#
+# Installs the latest WaterTAP / IDAES / Pyomo releases, plus Pounce (pounce-solver,
+# pyomo-pounce) and Uno (unopy), the same set CI uses. The unopy wheel installs
+# top-level `bin`, `lib` and `include` packages, so keep this environment separate
+# from others.
+name: pse_nlp_benchmark_env
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -e .[test,watertap,pounce,uno]

@@ -96,6 +96,9 @@ def run_case(spec: dict) -> dict:
 
     # ---- solve
     adapter = get_adapter(spec["solver"])
+    if not adapter.available():
+        result.update(status="solver_unavailable", error=f"solver {adapter.id} is not installed or not runnable here")
+        return result
     log_path = case_dir / LOG_FILE
     t = time.perf_counter()
     outcome = adapter.solve(m, str(log_path), float(spec["time_limit_s"]))
@@ -103,19 +106,38 @@ def run_case(spec: dict) -> dict:
 
     # ---- parse what the solver reported
     status = None
+    unused_options: list = []
     if adapter.log_family == "ipopt":
         log = read_ipopt_log(log_path)
         result["log_path"] = LOG_FILE if log.found else None
-        result["iterations"] = log.iterations
-        result["retries"]["iterations_per_attempt"] = [log.iterations] if log.iterations is not None else []
+        result["iterations"] = log.iterations  # total over all attempts
+        result["retries"] = _retries(log, outcome.report)
         result["solver_time_s"] = log.solver_time_s
         result["termination_message"] = log.exit_message
-        result["solver_info"] = {"name": "ipopt", "version": log.version, "linear_solver": log.linear_solver}
+        result["solver_info"] = {
+            "name": (log.solver or "ipopt").lower(),
+            "version": log.version,
+            "linear_solver": log.linear_solver,
+            "report_path": (outcome.report or {}).get("path"),
+        }
         status = log.status
         effective = log.user_options
+        unused_options = log.unused_options
         result["options_check"] = check_options(
             adapter.id, effective, writer_config=outcome.writer_config, linear_solver=log.linear_solver
         )
+    elif adapter.log_family == "report":
+        # in-process solvers (Uno via unopy): the adapter reports results directly
+        rep = outcome.report or {}
+        result["log_path"] = LOG_FILE if log_path.exists() else None
+        result["iterations"] = rep.get("iterations")
+        result["retries"]["iterations_per_attempt"] = [rep["iterations"]] if rep.get("iterations") is not None else []
+        result["solver_time_s"] = rep.get("solver_time_s")
+        result["termination_message"] = rep.get("message")
+        result["solver_info"] = {**(rep.get("solver_info") or {}), "report": {k: v for k, v in rep.items() if k != "solver_info"}}
+        status = rep.get("status")
+        effective = outcome.requested_options
+        result["options_check"] = check_options(adapter.id, effective, writer_config=outcome.writer_config)
     else:
         effective = outcome.requested_options
         result["options_check"] = check_options(adapter.id, effective, writer_config=outcome.writer_config)
@@ -128,6 +150,7 @@ def run_case(spec: dict) -> dict:
         "writer_config": outcome.writer_config,
         "scaling_mode": outcome.scaling_mode,
         "time_limit_option": outcome.time_limit_option,
+        "unused": unused_options,
     }
     if outcome.exception:
         result["error"] = outcome.exception
@@ -140,7 +163,8 @@ def run_case(spec: dict) -> dict:
 
     # ---- independent verification at the returned point
     try:
-        ver = verify_solution(m, tol=float(spec.get("residual_tol", 1e-6)))
+        ver = verify_solution(m, tol=float(spec.get("residual_tol", 1e-6)),
+                              abs_floor=float(spec.get("residual_abs_floor", 1e-8)))
         result["verification"] = ver
         result["size"] = {k: ver.get(k) for k in ("n_vars", "n_cons", "nnz_jac")}
         result["verified_solved"] = status in ("optimal", "acceptable") and ver["passed"]
@@ -149,6 +173,25 @@ def run_case(spec: dict) -> dict:
     result["objective"] = objective_value(m)
     result["key_outputs"] = key_outputs(m, cfg)
     return result
+
+
+def _retries(log, report) -> dict:
+    """Internal retry attempts (Pounce), from the JSON report if present, else the log.
+
+    ``count`` is the number of extra attempts. ``iterations_per_attempt`` comes from
+    the log, which prints one statistics block per attempt.
+    """
+    records = (report or {}).get("retries") or []
+    attempts = log.iterations_per_attempt
+    count = len(records) if report is not None else max(0, len(attempts) - 1)
+    return {
+        "count": count,
+        "strategies": [r["strategy"] for r in records],
+        "iterations_per_attempt": list(attempts),
+        "promoted": any(r.get("promoted") for r in records) if records else None,
+        "records": records,
+        "source": "report" if report is not None else "log",
+    }
 
 
 def prepare_case(cfg, spec: dict):

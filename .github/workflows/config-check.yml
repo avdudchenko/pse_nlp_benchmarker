@@ -37,8 +37,8 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install package with WaterTAP
-        run: pip install -e ".[test,watertap]"
+      - name: Install package with WaterTAP, Pounce and Uno
+        run: pip install -e ".[test,watertap,pounce,uno]"
 
       - name: System libraries the IDAES binaries link against
         run: sudo apt-get update -q && sudo apt-get install -y -q libgfortran5 libgomp1 liblapack3 libblas3
@@ -53,6 +53,8 @@ jobs:
         run: |
           "$(idaes bin-directory)/ipopt" --version
           python -c "from pyomo.contrib.pynumero.asl import AmplInterface; print('PyNumero ASL available:', AmplInterface.available())"
+          python -c "import pyomo_pounce; pyomo_pounce.check_binary()"
+          python -c "import unopy; print('Uno', unopy.VERSION_MAJOR, unopy.VERSION_MINOR, unopy.VERSION_PATCH)"
           pse-bench list
 
       - name: Validate configs (no solves)

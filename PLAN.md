@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 (2026-12-01). M0–M2 are done; M3 is next.
+Status: draft v3 (2026-12-02). M0–M2 are done; M3 is implemented, with CI pending.
 
 ## Goal
 
@@ -536,21 +536,40 @@ the `pyomo-pounce` v2 route turns out not to fit.
 
 ### Uno specifics ([cvanaret/Uno](https://github.com/cvanaret/Uno), MIT)
 
-- **Install:** use the released `uno_ampl` binaries (GitHub releases or `Uno_jll`). If
-  the `unopy` Python package is usable by then, it can be used instead.
-- **Scaling, to be decided in M3:**
-  - If Uno offers Ipopt-style gradient-based scaling, its main rows use that, the same
-    as the v2 rows.
-  - If it also accepts user scaling, add `uno_ipopt_wtscale` and `uno_filtersqp_wtscale`
-    rows (WaterTAP Jacobian factors, presolve off).
-  - If it has no gradient-based scaling, the WaterTAP Jacobian factors are its only
-    option. They're written into the `.nl` file with `scale_model=True`, and the presolve
-    rows are flagged as using mismatched scaling.
-- **Also to verify in M3:**
-  - option names that correspond to the table above
-  - which linear solvers the released binaries include
-  - the exact preset names
-  - whether it supports AMPL external functions, which some property packages need
+Implemented in M3 (`solvers/uno.py`).
+
+- **Install.** `pip install unopy` (`.[uno]`). The wheel ships `libuno` (Uno 2.9.3
+  with MUMPS 5.9.1) but **no `uno_ampl` executable**, so Uno is not run through the
+  `.nl` executable route.
+- **Route.** Uno is driven in process:
+  1. Pyomo's NL writer writes the problem, with the same `writer_config` as the v2
+     rows.
+  2. PyNumero's `AmplNLP` evaluates that `.nl` file through the ASL, so derivatives
+     are identical to the AMPL solvers' and AMPL external functions are supported.
+  3. `unopy` solves it, through callbacks into `AmplNLP`.
+  4. The primal solution is loaded back through Pyomo's `ASLSolFileSolutionLoader`,
+     the loader `ipopt_v2` uses, which undoes the scaling and back-substitutes
+     presolve-eliminated variables.
+
+  Conventions: `AmplNLP` always presents a minimization, its Lagrangian is
+  `σf + yᵀg` (`MULTIPLIER_POSITIVE`), and the lower triangle of the Hessian is passed
+  to Uno.
+- **Scaling.** Uno has Ipopt-style gradient-based function scaling
+  (`use_function_scaling`, `function_scaling_threshold` = 100,
+  `function_scaling_lower_bound` = 1e-8), so:
+  - main rows use it on top of `scale_model=True`;
+  - `_wtscale` rows write the WaterTAP Jacobian factors into the `.nl` file
+    (`scale_model=True`) with Uno's scaling off and presolve off.
+- **Options.** `preset` (`ipopt` or `filtersqp`), `primal_tolerance` and
+  `dual_tolerance` = 1e-8, `max_iterations` = 3000, `time_limit`, `logger=INFO` (log
+  captured to `solver.log`). The linear solver is the bundled default (MUMPS) and is
+  recorded from the log. `unopy` has no effective-options report, so the options
+  check compares the options requested.
+- **Results.** Status, iterations, CPU time, residuals, evaluation counts and
+  subproblem count come from `unopy.Result`. The Uno version, method description and
+  linear solver come from the log.
+- **Packaging caveat.** The `unopy` wheel installs top-level `bin`, `lib` and
+  `include` packages into site-packages. Keep it in a dedicated environment.
 - **Context:** published results are on small CUTE problems. How it performs on large
   flowsheets is unknown, which is part of the reason to include it.
 
@@ -565,19 +584,53 @@ the `pyomo-pounce` v2 route turns out not to fit.
 
 ### Pounce specifics ([jkitchin/pounce](https://github.com/jkitchin/pounce), EPL-2.0)
 
-- **Install:** `pip install pounce-solver pyomo-pounce[pyomo-v2]`. This needs
-  Pyomo >= 6.10.1.
-- **Registration:** `import pyomo_pounce` registers `pounce_v2` with the Pyomo
-  SolverFactory. It must be imported before `get_solver`.
-- **Version check:** `pyomo_pounce.check_binary()` is logged for every run, so the
-  benchmarked binary and commit are known.
-- **Scaling suffixes:** variable `scaling_factor` suffixes used to raise an error
-  ([issue #483](https://github.com/jkitchin/pounce/issues/483)). That is fixed and merged
-  upstream, so `pounce_v2_wtscale` exports suffixes with `user-scaling` the same way
-  `ipopt_v2_wtscale` does. The main rows use `scale_model=True` and never send suffixes.
-  The minimum pounce-solver version that includes the fix is pinned as a lower bound in M3.
-- **FERAL banner check:** confirm FERAL in the solver banner. A build asked for `ma57`
-  silently falls back to FERAL.
+Implemented in M3 (`solvers/pounce.py`), tested with pounce-solver and pyomo-pounce
+0.19.0 (FERAL only; MA57 not compiled).
+
+- **Install.** `pip install pounce-solver "pyomo-pounce[pyomo-v2]"` (`.[pounce]`).
+- **Interface.** The adapters use `pyomo_pounce.v2.Pounce` directly. It is a
+  subclass of Pyomo's `Ipopt` v2 class, so the NL writer, `writer_config`, option
+  passing (command line plus `.opt` file) and `.sol` loading are the same as
+  `ipopt_v2`. Defaults come from the shared `v2_defaults`.
+- **Retries on.** Every whole-solve retry in 0.19.0 defaults to `yes`:
+  - `mu_strategy_fallback`
+  - `infeasibility_mu_strategy_retry`, `infeasibility_perturbed_start_retry`,
+    `infeasibility_presolve_retry`, `infeasibility_saddle_escape_retry`
+  - `feral_infeasibility_scaling_retry`, `feral_increase_quality_retry`
+  - `dual_divergence_retry`
+  - `filter_theta_roundoff_retry`
+
+  The only exception is `l1_fallback_on_restoration_failure`, which defaults to `no`.
+  The four retries in `ipoptv2.POUNCE_RETRY_OPTIONS` are also set explicitly, so the
+  options check covers them.
+- **Log.** Pounce ignores `output_file`, so its stdout is captured through the v2
+  `tee` into `solver.log`. The format follows Ipopt's, with these differences:
+  - the banner reads `This is POUNCE version …`;
+  - user options are printed as `name value (used|notused)`;
+  - timing is `Total seconds in POUNCE`;
+  - each attempt prints its own statistics block.
+
+  `notused` options are recorded (`options.unused`). For example,
+  `honor_original_bounds` is unused when `bound_relax_factor` = 0, and retry options
+  are unused when no retry fires.
+- **JSON report and retry tracking.** `--json-output` is a CLI flag, not a
+  `key=value` option, so the adapter subclass appends it in
+  `Ipopt._process_options`. The report (`pounce.solve-report/v1`) records each retry
+  that fired as `statistics.<retry>`, with base and retry status, iteration counts,
+  and whether the retry was promoted. Each case records:
+  - `retries.count`, `strategies`, `promoted`, and per-retry `records`;
+  - `iterations_per_attempt`, from the log;
+  - `iterations`, the **total** over all attempts.
+
+  Tested by forcing `max_iter=5`, which makes `mu_strategy_fallback` fire: 2 attempts
+  of 5 iterations, 10 in total, and the retry not promoted. If a future Pyomo stops
+  calling `_process_options`, the report is missing and retries are counted from the
+  log (`retries.source = "log"`).
+- **Version check.** `pyomo_pounce.check_binary()` is recorded in the environment:
+  bundled vs PATH binary, and build id.
+- **Scaling suffixes.** Issue [#483](https://github.com/jkitchin/pounce/issues/483) is
+  fixed, and `pounce_v2_wtscale` exports suffixes with `user-scaling` in 0.19.0
+  without error.
 
 ### RunResult
 
@@ -620,8 +673,16 @@ Every adapter returns the same RunResult. It contains:
 - **Scored:** false when the ground truth didn't reach a verified solution for that
   (problem, track, step); `exclusion_reason` says why.
 - **Verified solved:** after the solution is loaded, the maximum *unscaled* constraint
-  residual and bound violation are checked independently in Pyomo. A solver's own claim
-  of success isn't counted without this check.
+  residual and bound violation are checked independently (PyNumero, `metrics.py`). A
+  solver's own claim of success isn't counted without this check.
+  - Each constraint's violation is divided by the size of its own terms at the solution:
+    `max(residual_abs_floor, |bound|, max_j |J_ij x_j|)`, with a floor of 1e-8.
+  - The case is verified if that relative residual, and the relative bound violation,
+    are both at most `residual_tol` = 1e-6.
+  - M3 lowered the floor from 1 to 1e-8. With a floor of 1, the check was absolute for
+    equations whose terms are much smaller than 1. Uno's filterSQP preset passed GAC
+    square/large that way, while violating `eq_number_bi` by about 25% of that
+    equation's size.
 - **Solution agreement:** key outputs (recovery, LCOW, objective) are compared with the
   ground-truth (`ipopt-watertap`) solution. This flags convergence to a different local solution.
 - **Effort:** iterations, wall time, solver-reported time.
@@ -972,9 +1033,50 @@ working on two problems that exercise every config feature.
 
 ---
 
-### M3 — Pounce and Uno
+### M3 — Pounce and Uno (implemented, 2026-12-02; CI pending)
 
-**Goal:** all 9 configs in the open-source matrix run on the M2 problems.
+**Goal:** all open-source configs run on the M2 problems.
+
+**Outcome** (local, `pse_nlp_benchmark_env`: watertap 1.8.0, idaes-pse 2.13.0, pyomo
+6.11.0, pounce 0.19.0, unopy 0.4.17 / Uno 2.9.3):
+
+- **Matrix:** 13 configs. That is `ipopt-watertap`; Ipopt v2 ×3; Pounce v2 ×3 (presolve
+  off/on, `_wtscale`); and Uno ×6 (`ipopt` and `filtersqp` presets × presolve off/on ×
+  `_wtscale`).
+- **Pounce** solves and verifies every toy, RO and GAC case (72/72). Every case agrees
+  with the ground truth to within 1e-12.
+- **Retry tracking** works end to end. A forced test (`max_iter=5`) shows
+  `mu_strategy_fallback` firing once: 2 attempts of 5 iterations, 10 in total, retry
+  not promoted.
+- **Uno** solves the toy problem in every config. On the flowsheets it shows real
+  robustness differences, which are benchmark data rather than test expectations:
+  - `uno_ipopt` stops with `ALGORITHMIC_ERROR` on GAC square/base. The point is
+    feasible, but complementarity stalls at about 3e-3. The presolve and `_wtscale`
+    variants solve it.
+  - The `filtersqp` variants claim success on GAC square/large at points that fail
+    verification (`eq_number_bi`). Uno's feasibility tolerance of 1e-8 is absolute.
+  - `uno_filtersqp_presolve` hits the iteration limit on GAC optimize/large, and some
+    filterSQP RO optimize cases hit it too.
+- **Agreement check:** every case that passes verification agrees with the ground
+  truth. Before the verification fix, the agreement check was what caught the
+  filterSQP point.
+
+**Changes from the original M3 plan:**
+
+- **No generic `.nl`-executable adapter.** Pounce goes through pyomo-pounce's v2
+  interface. The `unopy` wheel ships no `uno_ampl` executable, so Uno runs in process
+  over PyNumero's `AmplNLP` on the same `.nl` file (section 4, "Uno specifics").
+- **Uno gets `_wtscale` rows,** because it has Ipopt-style function scaling
+  (`use_function_scaling` with threshold 100 and lower bound 1e-8).
+- **Pounce retries are left at Pounce's own defaults,** apart from the four set
+  explicitly, which are already `yes` by default. `l1_fallback_on_restoration_failure`
+  stays off (default).
+- **`solver_unavailable` status:** a case gets it when the solver package isn't
+  installed.
+- **Verification floor:** lowered from 1 to `residual_abs_floor` = 1e-8 (section 6).
+- **Environment:** `environment.yml` creates `pse_nlp_benchmark_env` with every
+  solver. The `unopy` wheel installs top-level `bin`, `lib` and `include` packages,
+  so it is kept out of shared environments.
 
 **Deliverables:**
 - `solvers/pounce.py`

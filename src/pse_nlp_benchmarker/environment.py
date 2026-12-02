@@ -19,6 +19,7 @@ TRACKED_DISTRIBUTIONS = (
     "prommis",
     "pounce-solver",
     "pyomo-pounce",
+    "unopy",
     "numpy",
     "scipy",
 )
@@ -59,6 +60,19 @@ def _executable_info(name: str) -> dict | None:
     return info
 
 
+def _pounce_info() -> dict | None:
+    """The Pounce binary pyomo-pounce will run (bundled vs PATH), if installed."""
+    try:
+        import pyomo_pounce
+    except ImportError:
+        return None
+    try:
+        info = pyomo_pounce.check_binary()
+    except Exception as err:  # pragma: no cover
+        return {"error": repr(err)}
+    return {k: info.get(k) for k in ("resolved_executable", "resolved_build_id", "using_bundled", "shadowing_path_binaries")}
+
+
 def capture_environment() -> dict:
     return {
         "captured_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
@@ -70,5 +84,5 @@ def capture_environment() -> dict:
         "cpu_count": os.cpu_count(),
         "git_sha": _git_sha(),
         "packages": {d: _version(d) for d in TRACKED_DISTRIBUTIONS},
-        "executables": {"ipopt": _executable_info("ipopt")},
+        "executables": {"ipopt": _executable_info("ipopt"), "pounce": _pounce_info()},
     }
