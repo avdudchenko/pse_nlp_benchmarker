@@ -1,9 +1,14 @@
 {
+  "$schema": "../schema.json",
   "id": "watertap.ro_erd",
   "schema_version": 1,
   "package": "watertap",
   "description": "Single-stage seawater RO with a pressure exchanger (RO_with_energy_recovery).",
   "tags": ["RO", "steady-state", "costing"],
+  "notes": {
+    "optimize": "Uses the flowsheet's own optimize_set_up: minimize LCOW over P1 outlet pressure and RO area, with product salinity <= 500 ppm and minimum water flux; 1 DOF at fixed recovery.",
+    "step": "Water recovery (mass, H2O), easy to hard. The square form keeps the P1 pressure fixed and frees the RO area, so high recoveries also test feasibility at fixed pressure."
+  },
   "entry": {
     "module": "watertap.flowsheets.RO_with_energy_recovery.RO_with_energy_recovery",
     "build": {"function": "build", "kwargs": {"erd_type": "pressure_exchanger"}},
@@ -11,5 +16,26 @@
       {"function": "set_operating_conditions", "kind": "setup"},
       {"function": "initialize_system", "kind": "initialize"}
     ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["optimize_set_up"]
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.RO.recovery_mass_phase_comp[0.0,Liq,H2O]"},
+      "values": {"base": 0.5, "small": 0.52, "medium": 0.55, "large": 0.6}
+    },
+    "optimize": {
+      "target": {"var": "fs.RO.recovery_mass_phase_comp[0.0,Liq,H2O]"},
+      "values": {"base": 0.5, "small": 0.54, "medium": 0.58, "large": 0.62}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.RO.recovery_mass_phase_comp[0.0,Liq,H2O]}",
+    "RO_area": "{fs.RO.area}",
+    "P1_outlet_pressure": "{fs.P1.control_volume.properties_out[0.0].pressure}"
   }
 }

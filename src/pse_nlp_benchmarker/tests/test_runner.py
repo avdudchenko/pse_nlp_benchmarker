@@ -13,6 +13,8 @@ def toy_run(tmp_path_factory):
     settings = RunSettings(
         problems=["test.toy"],
         solvers=["_test_noop", "_test_crash", "_test_hang"],
+        tracks=["square"],
+        steps=["base"],  # the solved state needs the ground truth (WaterTAP), not available in CI
         time_limit_s=1,
         timeout_margin_s=20,  # covers interpreter + idaes import before the hang starts
     )
@@ -52,11 +54,28 @@ def test_hang_is_killed_and_recorded_as_time_limit(toy_run):
 
 
 @pytest.mark.unit
+def test_cases_needing_solved_state(tmp_path):
+    """optimize/step cases start from the solved state. Without WaterTAP (CI) the
+    ground truth can't build it, and the cases are state_failed, not crashes."""
+    settings = RunSettings(problems=["test.toy"], solvers=["_test_noop"], tracks=["optimize"], steps=["base"],
+                           time_limit_s=60, timeout_margin_s=60)
+    results = run_benchmark(settings, tmp_path / "out", tmp_path / "cache", log=lambda *_: None)
+    (c,) = results["cases"]
+    try:
+        import watertap  # noqa: F401
+    except ImportError:
+        assert c["status"] == "state_failed" and "solved base state unavailable" in c["error"]
+    else:  # with WaterTAP installed the solved state builds, and the noop "solver" claims optimal
+        assert c["status"] == "optimal" and c["case_info"]["start"] == "solved"
+
+
+@pytest.mark.unit
 def test_state_cache_is_reused(toy_run, tmp_path):
     root, _ = toy_run
     cached = list((root / "cache" / "test.toy").rglob("initialized.json"))
     assert len(cached) == 1
-    settings = RunSettings(problems=["test.toy"], solvers=["_test_noop"], time_limit_s=1, timeout_margin_s=60)
+    settings = RunSettings(problems=["test.toy"], solvers=["_test_noop"], tracks=["square"], steps=["base"],
+                           time_limit_s=1, timeout_margin_s=60)
     results = run_benchmark(settings, tmp_path / "out2", root / "cache", log=lambda *_: None)
     assert results["cases"][0]["status"] == "optimal"
     assert not (tmp_path / "out2" / "state").exists()  # no rebuild happened

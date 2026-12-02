@@ -27,8 +27,13 @@ Results are meant to be published as a website that a monthly GitHub workflow up
 
 ## Status
 
-Milestone M1 is done: the run loop with the square track and the Ipopt family of
-solvers. The design and milestones are in [PLAN.md](PLAN.md).
+Milestones M0–M2 are done. The benchmark currently has:
+
+- the run loop
+- JSON problem configs with square, optimize and step tracks
+- the Ipopt family of solvers
+
+The design and milestones are in [PLAN.md](PLAN.md).
 
 ## Usage
 
@@ -57,26 +62,61 @@ Run a subset:
 pse-bench run --problems watertap.ro_erd --solvers ipopt-watertap,ipopt_v2_presolve
 ```
 
-Rebuild the cached initialized states (for example, after editing a problem config):
+Rebuild the cached initialized and solved states (for example, after editing a problem
+config):
 
 ```bash
 pse-bench state build
 ```
 
+### Problem configs
+
+Problems are JSON files in `src/pse_nlp_benchmarker/problems/configs/<package>/<name>.json`,
+validated against `configs/schema.json` (PLAN.md section 3.1).
+
+Start a config from a flowsheet module:
+
+```bash
+pse-bench config scaffold watertap.flowsheets.gac.gac --id watertap.gac --run
+```
+
+Parse and schema-check every config, without building models:
+
+```bash
+pse-bench config validate
+```
+
+Solve every track and step with the ground truth:
+
+```bash
+pse-bench config check watertap.gac
+```
+
+`config check` must pass before a config is merged. CI runs it on every PR that touches
+problems, solvers or the runner (`.github/workflows/config-check.yml`).
+
 `python -m pse_nlp_benchmarker ...` works the same way without installing the script.
 
 ### How a run works
 
-1. **Initialized state, once per problem.** For each problem, the runner builds the
-   flowsheet and runs its configured steps (`problems/configs/<package>/<name>.json`).
-   It then caches the initialized model with `ModelState` in `state_cache/`.
+1. **Cached states, once per problem.** For each problem, the runner builds the
+   flowsheet, runs its configured steps (`problems/configs/<package>/<name>.json`), and
+   caches the initialized model with `ModelState` in `state_cache/`. It then solves the
+   base square problem once with the ground truth (`ipopt-watertap`) and caches that
+   solved point. Square/base cases start from the initialized state, and optimize and
+   step cases start from the solved state.
 2. **One subprocess per case.** Each (problem, track, solver) case runs in its own
    subprocess with a hard timeout. The worker rebuilds the model with only the `setup`
    steps, restores the cached state, solves, and verifies the solution independently
    (unscaled residuals and bound violations). It then compares the options the solver
    actually used, read from its log, with the expected table in `solvers/options.py`.
-3. **Merged results.** All cases are merged into `results.json`, which is validated
-   against `schema/results.schema.json`.
+3. **Scoring and merged results.**
+   - In each (problem, track, step) group the ground truth runs first.
+   - If it doesn't reach a verified solution, the group is unscored.
+   - Every other solver's `key_outputs` are compared with the ground truth's, which
+     flags a different local solution.
+   - Everything is merged into `results.json`, which is validated against
+     `schema/results.schema.json`.
 
 The output includes each case's solver log and worker output.
 
@@ -95,7 +135,8 @@ pytest -m component                # needs Ipopt and WaterTAP
 benchmarks.yaml                  # problems x tracks x solvers + limits
 src/pse_nlp_benchmarker/
 ├── cli.py, runner.py, worker.py # pse-bench, case orchestration, one-case execution
-├── problems/                    # JSON problem configs + loader (configs/<package>/*.json)
+├── problems/                    # JSON configs, schema, loader, expression parser,
+│   │                            # section/step application, scaffold, hooks/
 ├── solvers/                     # adapters, Ipopt log parser, expected options table
 ├── state/                       # ModelState + initialized-state cache
 ├── metrics.py                   # independent residual / bound verification

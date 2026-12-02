@@ -1,0 +1,73 @@
+name: config-check
+
+# Ground-truth check of the problem configs: every track and step of every config must
+# be solved by ipopt-watertap (PLAN.md section 3.1), plus the component tests that need
+# Ipopt and WaterTAP.
+on:
+  pull_request:
+    paths:
+      - "src/pse_nlp_benchmarker/problems/**"
+      - "src/pse_nlp_benchmarker/state/**"
+      - "src/pse_nlp_benchmarker/solvers/**"
+      - "src/pse_nlp_benchmarker/worker.py"
+      - "src/pse_nlp_benchmarker/runner.py"
+      - "benchmarks.yaml"
+      - "pyproject.toml"
+      - ".github/workflows/config-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: config-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  config-check:
+    # Pinned: the IDAES binaries are built per distribution, and ubuntu-latest moved to
+    # 26.04, which `idaes get-extensions` doesn't support yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package with WaterTAP
+        run: pip install -e ".[test,watertap]"
+
+      - name: System libraries the IDAES binaries link against
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgfortran5 libgomp1 liblapack3 libblas3
+
+      - name: Install IDAES binaries (Ipopt + MA27, PyNumero)
+        # get-extensions exits 0 even on "Unsupported platform", so check the result
+        run: |
+          idaes get-extensions --distro ubuntu2404 --verbose
+          test -x "$(idaes bin-directory)/ipopt" || { echo "::error::IDAES binaries not installed"; exit 1; }
+
+      - name: Show environment
+        run: |
+          "$(idaes bin-directory)/ipopt" --version
+          python -c "from pyomo.contrib.pynumero.asl import AmplInterface; print('PyNumero ASL available:', AmplInterface.available())"
+          pse-bench list
+
+      - name: Validate configs (no solves)
+        run: pse-bench config validate
+
+      - name: Ground-truth check of every track and step
+        run: pse-bench config check --out results/local/config-check
+
+      - name: Component tests
+        run: pytest -m component -v
+
+      - name: Upload results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: config-check-results
+          path: results/local/
+          retention-days: 14

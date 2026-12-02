@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/avdudchenko/pse_nlp_benchmarker/problems/configs/schema.json",
+  "title": "PSE NLP benchmark problem config",
+  "description": "One benchmark problem: how to build and initialize a flowsheet, and how to turn it into square, optimization and step cases (PLAN.md section 3.1).",
+  "type": "object",
+  "required": ["id", "schema_version", "package", "entry"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {"type": "string", "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$", "description": "<package>.<name>; must match the file location configs/<package>/<name>.json"},
+    "schema_version": {"const": 1},
+    "package": {"type": "string"},
+    "distribution": {"type": "string", "description": "pip distribution name if it differs from package"},
+    "description": {"type": "string"},
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "notes": {"description": "free-form documentation (decisions, scaffold candidates); ignored by the loader"},
+    "entry": {
+      "type": "object",
+      "required": ["module"],
+      "additionalProperties": false,
+      "properties": {
+        "module": {"type": "string"},
+        "build": {"$ref": "#/$defs/call"},
+        "steps": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {"type": "string"},
+              {
+                "type": "object",
+                "required": ["function"],
+                "additionalProperties": false,
+                "properties": {
+                  "function": {"type": "string"},
+                  "kwargs": {"type": "object"},
+                  "kind": {"enum": ["setup", "initialize"]}
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "description": "mutable Params created on the model's 'benchmark' block; usable as {name} in expressions and as step targets",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value"],
+        "additionalProperties": false,
+        "properties": {"value": {"type": "number"}, "units": {"type": "string"}}
+      }
+    },
+    "square": {"$ref": "#/$defs/section"},
+    "optimize": {"$ref": "#/$defs/section"},
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "square": {"$ref": "#/$defs/step"},
+        "optimize": {"$ref": "#/$defs/step"}
+      }
+    },
+    "key_outputs": {
+      "type": "object",
+      "description": "name -> numeric expression; recorded per case and compared with the ground truth",
+      "additionalProperties": {"type": "string"}
+    }
+  },
+  "$defs": {
+    "call": {
+      "anyOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "required": ["function"],
+          "additionalProperties": false,
+          "properties": {"function": {"type": "string"}, "kwargs": {"type": "object"}}
+        }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hooks": {"type": "array", "items": {"$ref": "#/$defs/call"}},
+        "deactivate": {"type": "array", "items": {"type": "string"}},
+        "activate": {"type": "array", "items": {"type": "string"}},
+        "unfix": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["var"],
+            "additionalProperties": false,
+            "properties": {
+              "var": {"type": "string"},
+              "lb": {"type": ["number", "null"]},
+              "ub": {"type": ["number", "null"]},
+              "units": {"type": "string"}
+            }
+          }
+        },
+        "fix": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["var"],
+            "additionalProperties": false,
+            "properties": {"var": {"type": "string"}, "value": {"type": "number"}, "units": {"type": "string"}}
+          }
+        },
+        "swap": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["unfix", "fix"],
+            "additionalProperties": false,
+            "properties": {"unfix": {"type": "string"}, "fix": {"type": "string"}}
+          }
+        },
+        "constraints": {"type": "object", "additionalProperties": {"type": "string"}},
+        "objective": {
+          "type": "object",
+          "required": ["expr"],
+          "additionalProperties": false,
+          "properties": {"expr": {"type": "string"}, "sense": {"enum": ["minimize", "maximize"]}}
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["target", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "oneOf": [
+            {"type": "object", "required": ["var"], "additionalProperties": false, "properties": {"var": {"type": "string"}}},
+            {"type": "object", "required": ["param"], "additionalProperties": false, "properties": {"param": {"type": "string"}}}
+          ]
+        },
+        "units": {"type": "string"},
+        "values": {
+          "type": "object",
+          "required": ["small", "medium", "large"],
+          "additionalProperties": false,
+          "properties": {
+            "base": {"type": "number", "description": "expected value at the solved base point; checked, not applied"},
+            "small": {"type": "number"},
+            "medium": {"type": "number"},
+            "large": {"type": "number"}
+          }
+        },
+        "apply": {"$ref": "#/$defs/section", "description": "applied before the target value is set (e.g. a swap)"}
+      }
+    }
+  }
+}

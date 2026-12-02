@@ -1,9 +1,10 @@
 {
+  "$schema": "../schema.json",
   "id": "test.toy",
   "schema_version": 1,
   "package": "test",
   "distribution": "pse-nlp-benchmarker",
-  "description": "Two-variable test model used by the unit tests; not part of the benchmark.",
+  "description": "Two-variable test model used by the tests; not part of the benchmark.",
   "tags": ["test"],
   "entry": {
     "module": "pse_nlp_benchmarker.problems.toy",
@@ -12,5 +13,30 @@
       {"function": "set_operating_conditions", "kind": "setup", "kwargs": {"feed": 4.0}},
       {"function": "initialize", "kind": "initialize"}
     ]
+  },
+  "params": {
+    "x_max": {"value": 1.8}
+  },
+  "square": {},
+  "optimize": {
+    "hooks": [{"function": "add_value", "kwargs": {"weight": 1.0}}],
+    "unfix": [{"var": "fs.feed", "lb": 1.0, "ub": 9.0}],
+    "constraints": {"x_limit": "{fs.x} <= {x_max}"},
+    "objective": {"expr": "{fs.value}", "sense": "maximize"}
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.feed"},
+      "values": {"base": 4.0, "small": 5.0, "medium": 6.0, "large": 8.0}
+    },
+    "optimize": {
+      "target": {"param": "x_max"},
+      "values": {"base": 1.8, "small": 2.0, "medium": 2.2, "large": 2.5}
+    }
+  },
+  "key_outputs": {
+    "x": "{fs.x}",
+    "feed": "{fs.feed}",
+    "product": "{fs.product}"
   }
 }

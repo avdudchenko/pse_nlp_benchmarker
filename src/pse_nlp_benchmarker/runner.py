@@ -1,11 +1,19 @@
-"""Run a list of benchmark cases, each in its own subprocess, and merge the results.
+"""Run benchmark cases, each in its own subprocess, and merge the results.
 
 For each problem the runner:
 
-1. ensures the initialized state exists, building it in a subprocess if needed;
-2. runs every (problem, track, step, solver) case in a worker subprocess with a hard
-   timeout, so a crash or hang only loses that one case;
-3. merges the cases into ``<out_dir>/results.json`` and validates it against the
+1. ensures the initialized state exists, plus the solved state when any optimize or
+   step case is requested, building each in its own subprocess if needed;
+2. runs every (track, step) case for every solver in a worker subprocess with a hard
+   timeout, so a crash or hang only loses that one case. In each (problem, track,
+   step) group the ground truth (``ipopt-watertap``) runs first;
+3. scores each group against the ground truth:
+
+   - if the ground truth did not reach a verified solution, the case doesn't count
+     against the other solvers (``scored=false``, PLAN.md section 4);
+   - each solver's ``key_outputs`` are compared with the ground truth's to flag a
+     different local solution (``agreement``);
+4. merges the cases into ``<out_dir>/results.json`` and validates it against the
    results schema.
 """
 
@@ -13,6 +21,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import math
 import os
 import signal
 import subprocess
@@ -23,8 +32,8 @@ from importlib import resources
 from pathlib import Path
 
 from pse_nlp_benchmarker.environment import capture_environment
-from pse_nlp_benchmarker.problems.config import load_problem
-from pse_nlp_benchmarker.state.cache import state_path
+from pse_nlp_benchmarker.problems.config import STEP_SIZES, TRACKS, load_problem
+from pse_nlp_benchmarker.state.cache import GROUND_TRUTH, state_path
 from pse_nlp_benchmarker.state.model_state import ModelState, StateMismatchError
 from pse_nlp_benchmarker.worker import RESULT_FILE, base_result
 
@@ -35,11 +44,13 @@ RESULTS_SCHEMA_VERSION = 1
 class RunSettings:
     problems: list[str]
     solvers: list[str]
-    tracks: list[str] = field(default_factory=lambda: ["square"])
+    tracks: list[str] = field(default_factory=lambda: list(TRACKS))
+    steps: list[str] = field(default_factory=lambda: list(STEP_SIZES))
     time_limit_s: float = 900.0
     timeout_margin_s: float = 300.0  # build + restore + verify, on top of the solver limit
     state_timeout_s: float = 3600.0
     residual_tol: float = 1e-6
+    agreement_rtol: float = 1e-4
     rebuild_state: bool = False
 
 
@@ -95,26 +106,35 @@ def _safe(name: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name)
 
 
-def ensure_state(problem: str, cache_dir: Path, out_dir: Path, settings: RunSettings) -> tuple[Path, str | None]:
-    """Make sure the initialized state exists. Returns ``(path, error or None)``."""
+def _cached_ok(path: Path, settings: RunSettings) -> bool:
+    if not path.exists() or settings.rebuild_state:
+        return False
+    try:
+        ModelState.load(path)  # rejects files from an older state schema
+        return True
+    except (StateMismatchError, ValueError):
+        return False  # stale or corrupt cache entry: rebuild it
+
+
+def ensure_state(problem: str, cache_dir: Path, out_dir: Path, settings: RunSettings,
+                 stage: str = "initialized", initialized: Path | None = None) -> tuple[Path, str | None]:
+    """Make sure a cached state exists. Returns ``(path, error or None)``."""
     cfg = load_problem(problem)
-    path = state_path(cfg, cache_dir)
-    if path.exists() and not settings.rebuild_state:
-        try:
-            ModelState.load(path)  # rejects files from an older state schema
-            return path, None
-        except (StateMismatchError, ValueError):
-            pass  # stale or corrupt cache entry: rebuild it
-    log = out_dir / "state" / f"{_safe(problem)}.out"
-    rc, timed_out, elapsed = run_subprocess(
-        [sys.executable, "-m", "pse_nlp_benchmarker.state.cache", problem, str(path)],
-        log,
-        settings.state_timeout_s,
-    )
+    path = state_path(cfg, cache_dir, stage)
+    if _cached_ok(path, settings):
+        return path, None
+    log = out_dir / "state" / f"{_safe(problem)}.{stage}.out"
+    args = [sys.executable, "-m", "pse_nlp_benchmarker.state.cache", problem, str(path), "--stage", stage]
+    if stage == "solved":
+        args += ["--initialized", str(initialized), "--time-limit", str(settings.time_limit_s),
+                 "--residual-tol", str(settings.residual_tol),
+                 "--log", str(out_dir / "state" / f"{_safe(problem)}.solved.solver.log")]
+    path.unlink(missing_ok=True)
+    rc, timed_out, elapsed = run_subprocess(args, log, settings.state_timeout_s)
     if timed_out:
-        return path, f"state build timed out after {elapsed:.0f} s\n{_tail(log)}"
+        return path, f"{stage} state build timed out after {elapsed:.0f} s\n{_tail(log)}"
     if rc != 0 or not path.exists():
-        return path, f"state build failed (exit code {rc})\n{_tail(log)}"
+        return path, f"{stage} state build failed (exit code {rc})\n{_tail(log)}"
     return path, None
 
 
@@ -158,6 +178,42 @@ def _relativize(result: dict, case_dir: Path, out_dir: Path) -> None:
     result["worker_output_path"] = worker_out.relative_to(out_dir).as_posix() if worker_out.exists() else None
 
 
+def _rel_diff(a, b) -> float:
+    if a is None or b is None:
+        return math.inf
+    return abs(a - b) / (abs(b) if b != 0 else 1.0)
+
+
+def score_group(cases: list[dict], rtol: float) -> None:
+    """Mark scoring and solution agreement for one (problem, track, step) group."""
+    gt = next((c for c in cases if c["solver"] == GROUND_TRUTH), None)
+    for c in cases:
+        if gt is None:
+            c["scored"], c["exclusion_reason"] = None, f"ground truth ({GROUND_TRUTH}) not in this run"
+            continue
+        if not gt["verified_solved"]:
+            c["scored"] = False
+            c["exclusion_reason"] = f"ground truth ({GROUND_TRUTH}) did not reach a verified solution (status {gt['status']})"
+            continue
+        c["scored"], c["exclusion_reason"] = True, None
+        if c is gt or not c["verified_solved"]:
+            continue
+        ref, mine = gt.get("key_outputs") or {}, c.get("key_outputs") or {}
+        outputs = {}
+        for name, ref_val in ref.items():
+            outputs[name] = _rel_diff(mine.get(name), ref_val)
+        if gt.get("objective") is not None:
+            outputs["objective"] = _rel_diff(c.get("objective"), gt["objective"])
+        worst = max(outputs.values(), default=0.0)
+        c["agreement"] = {
+            "reference": GROUND_TRUTH,
+            "rtol": rtol,
+            "max_rel_diff": worst if math.isfinite(worst) else None,
+            "agrees": bool(worst <= rtol),
+            "rel_diff": {k: (v if math.isfinite(v) else None) for k, v in outputs.items()},
+        }
+
+
 def load_schema() -> dict:
     path = resources.files("pse_nlp_benchmarker") / "schema" / "results.schema.json"
     return json.loads(path.read_text(encoding="utf-8"))
@@ -169,6 +225,10 @@ def validate_results(results: dict) -> None:
     jsonschema.validate(results, load_schema())
 
 
+def _ordered_solvers(solvers: list[str]) -> list[str]:
+    return ([GROUND_TRUTH] if GROUND_TRUTH in solvers else []) + [s for s in solvers if s != GROUND_TRUTH]
+
+
 def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: str | os.PathLike,
                   log=print) -> dict:
     out_dir = Path(out_dir)
@@ -176,34 +236,54 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
     out_dir.mkdir(parents=True, exist_ok=True)
     started = _dt.datetime.now(_dt.timezone.utc)
     env = capture_environment()
-    cases = []
+    cases: list[dict] = []
     for problem in settings.problems:
+        cfg = load_problem(problem)
+        wanted = [(t, s) for (t, s) in cfg.cases() if t in settings.tracks and s in settings.steps]
         log(f"[state] {problem} ...")
-        spath, state_error = ensure_state(problem, cache_dir, out_dir, settings)
-        for track in settings.tracks:
-            for step in ["base"]:  # step sizes arrive in M2
-                for solver in settings.solvers:
-                    case_id = f"{problem}/{track}/{step}/{solver}"
-                    case_dir = out_dir / "cases" / _safe(problem) / track / step / _safe(solver)
-                    spec = {
-                        "case_id": case_id,
-                        "problem": problem,
-                        "track": track,
-                        "step": step,
-                        "solver": solver,
-                        "state_path": str(spath.resolve()),
-                        "case_dir": str(case_dir.resolve()),
-                        "time_limit_s": settings.time_limit_s,
-                        "residual_tol": settings.residual_tol,
-                    }
-                    if state_error is not None:
-                        result = base_result(spec)
-                        result.update(status="build_failed", error=state_error)
-                    else:
-                        result = run_case_subprocess(spec, settings)
-                    _relativize(result, case_dir, out_dir)
-                    cases.append(result)
-                    log(_summary_line(result))
+        init_path, init_err = ensure_state(problem, cache_dir, out_dir, settings, "initialized")
+        solved_path, solved_err = None, None
+        if any(cfg.needs_solved_state(t, s) for t, s in wanted):
+            if init_err is None:
+                solved_path, solved_err = ensure_state(problem, cache_dir, out_dir, settings, "solved", init_path)
+            else:
+                solved_err = "initialized state failed"
+            if solved_err:
+                log(f"[state] {problem}: solved state unavailable ({solved_err.splitlines()[0]})")
+        for track, step in wanted:
+            group = []
+            for solver in _ordered_solvers(settings.solvers):
+                case_id = f"{problem}/{track}/{step}/{solver}"
+                case_dir = out_dir / "cases" / _safe(problem) / track / step / _safe(solver)
+                spec = {
+                    "case_id": case_id,
+                    "problem": problem,
+                    "track": track,
+                    "step": step,
+                    "solver": solver,
+                    "state_paths": {
+                        "initialized": str(init_path.resolve()),
+                        "solved": str(solved_path.resolve()) if solved_path else None,
+                    },
+                    "case_dir": str(case_dir.resolve()),
+                    "time_limit_s": settings.time_limit_s,
+                    "residual_tol": settings.residual_tol,
+                }
+                needs_solved = cfg.needs_solved_state(track, step)
+                if init_err is not None:
+                    result = base_result(spec)
+                    result.update(status="build_failed", error=init_err)
+                elif needs_solved and solved_err is not None:
+                    result = base_result(spec)
+                    result.update(status="state_failed", error=f"solved base state unavailable: {solved_err}")
+                else:
+                    result = run_case_subprocess(spec, settings)
+                _relativize(result, case_dir, out_dir)
+                group.append(result)
+            score_group(group, settings.agreement_rtol)
+            for result in group:
+                log(_summary_line(result))
+            cases.extend(group)
     results = {
         "schema_version": RESULTS_SCHEMA_VERSION,
         "run_id": started.strftime("%Y%m%dT%H%M%SZ"),
@@ -213,9 +293,11 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             "problems": settings.problems,
             "solvers": settings.solvers,
             "tracks": settings.tracks,
+            "steps": settings.steps,
             "time_limit_s": settings.time_limit_s,
             "timeout_margin_s": settings.timeout_margin_s,
             "residual_tol": settings.residual_tol,
+            "agreement_rtol": settings.agreement_rtol,
         },
         "environment": env,
         "cases": cases,
@@ -235,8 +317,18 @@ def _fmt(x, spec):
 def _summary_line(r: dict) -> str:
     ok = "yes" if r["verified_solved"] else "no"
     opts = r.get("options_check") or {}
-    opt_flag = "" if opts.get("ok", True) else "  OPTIONS-MISMATCH"
+    flags = []
+    if not opts.get("ok", True):
+        flags.append("OPTIONS-MISMATCH")
+    if r.get("scored") is False:
+        flags.append("unscored")
+    agr = r.get("agreement")
+    if agr and not agr["agrees"]:
+        flags.append(f"DIFFERENT-SOLUTION({_fmt(agr['max_rel_diff'], '.1e')})")
+    step = (r.get("case_info") or {}).get("step") or {}
+    if step.get("base_mismatch"):
+        flags.append("BASE-VALUE-CHANGED")
     return (
-        f"  {r['case_id']:<55} {r['status'] or '-':<18} verified={ok:<3} "
-        f"iters={_fmt(r['iterations'], 'd'):>5} wall={_fmt(r['wall_time_s'], '.2f'):>8}s{opt_flag}"
-    )
+        f"  {r['case_id']:<58} {r['status'] or '-':<18} verified={ok:<3} "
+        f"iters={_fmt(r['iterations'], 'd'):>5} wall={_fmt(r['wall_time_s'], '.2f'):>8}s  {' '.join(flags)}"
+    ).rstrip()

@@ -12,7 +12,7 @@
       {"function": "initialize_system", "kind": "initialize"},
       {"function": "solve", "kind": "initialize"},
       {"function": "add_costing", "kind": "setup"},
-      {"function": "initialize_costing", "kind": "initialize"}
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap:initialize_flowsheet_costing", "kind": "initialize"}
     ]
   }
 }
