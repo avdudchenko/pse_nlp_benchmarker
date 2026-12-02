@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 for review (2026-12-01). M0 is partly implemented (ModelState and package skeleton).
+Status: draft v3 (2026-12-01). M0 is done; M1 is next.
 
 ## Goal
 
@@ -674,7 +674,7 @@ Later: L1 solver options · L2 dependency attribution · L3 cold start · L4 lic
 
 ---
 
-### M0 — Foundations (mostly done, 2026-12-01)
+### M0 — Foundations (done, 2026-12-01)
 
 **Goal:** a repository skeleton and a reliable model-state cache.
 
@@ -695,10 +695,11 @@ Later: L1 solver options · L2 dependency attribution · L3 cold start · L4 lic
       how to run the tests.
 - [x] `.gitignore` covering state caches, local results, logs, and the generated site.
 - [x] First commit (branch `m0-foundations`).
-- [ ] Add a GitHub remote, push, and confirm the workflow passes on a PR.
+- [x] Add a GitHub remote, push, and confirm the workflow passes on a PR (PR #1,
+      `pytest` passed in 51 s).
 
 **Exit criteria:**
-- `pytest` passes locally (done) and in GitHub Actions on a PR (pending a remote).
+- `pytest` passes locally and in GitHub Actions on a PR. Met.
 
 ---
 
