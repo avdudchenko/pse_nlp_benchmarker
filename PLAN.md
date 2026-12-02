@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 (2026-12-01). M0 is done; M1 is next.
+Status: draft v3 (2026-12-01). M0 and M1 are done; M2 is next.
 
 ## Goal
 
@@ -136,14 +136,22 @@ problem doesn't mean writing new code.
 **Order of operations in a worker:**
 
 ```
-once per problem:  build -> setup steps -> initialize -> capture ModelState -> save
-every worker:      build -> setup steps -> restore ModelState
+once per problem:  build -> all steps in order -> capture ModelState -> save
+every worker:      build -> "setup" steps only, in order -> restore ModelState
                    -> apply "square" or "optimize" section -> apply step (if any) -> solve
 ```
 
-`setup` holds the structural steps that must be replayed, because they create
-on-demand property components. `initialize` holds the expensive steps that the restored
-state replaces.
+`entry.steps` is one **ordered** list, and each step is tagged with a `kind`:
+
+- `setup` steps are structural and are replayed in every worker. They create on-demand
+  property components, or add costing.
+- `initialize` steps are expensive value-only work, and the restored state replaces
+  them.
+
+The list is ordered because setup and initialization can interleave. For example,
+seawater RO runs `set_operating_conditions` (setup) → `initialize_system` → `solve` →
+`add_costing` (setup) → `initialize_costing`. Implemented in M1
+(`problems/config.py`).
 
 **Example** (`configs/watertap/gac.json`, illustrative only: component names still need
 to be checked against the flowsheet):
@@ -155,10 +163,11 @@ to be checked against the flowsheet):
   "tags": ["adsorption", "steady-state"],
   "entry": {
     "module": "watertap.flowsheets.gac.gac",
-    "build": "build",
-    "build_kwargs": {},
-    "setup": ["set_operating_conditions"],
-    "initialize": "initialize"
+    "build": {"function": "build", "kwargs": {}},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup"},
+      {"function": "initialize", "kind": "initialize"}
+    ]
   },
   "params": {
     "conc_out_target": {"value": 0.05, "units": "mg/L"}
@@ -309,8 +318,19 @@ creates four feed-property variables and four constraints that don't exist after
    `set_operating_conditions`), which are cheap,
 2. then restores the state, which replaces the expensive `initialize`.
 
-The config's `entry` section lists these steps separately (section 3.1). The structure
-hash catches a setup that's missing steps.
+The config's `entry.steps` list tags each step as `setup` or `initialize` (section
+3.1). The structure hash catches a setup that's missing steps.
+
+**Found in M1 (seawater RO):**
+
+- **Names that can't be parsed back.** Zero-order costing uses Vars indexed by `None`
+  (`...capital_a_parameter[None]`), which `find_component` can't resolve from the name
+  string. Restore therefore resolves names through maps built from the target model
+  with the same naming that capture uses. This is also faster on large models.
+- **Lazily built Param entries.** Mutable indexed Params create entries on first
+  access, which can happen during an `initialize` step. Params are therefore stored as
+  `[value, parent, index]`, and restore recreates any missing entry through its parent
+  (state schema 2).
 
 **First gate result (RO_with_energy_recovery, local, 2026-12-01):**
 
@@ -703,16 +723,47 @@ Later: L1 solver options · L2 dependency attribution · L3 cold start · L4 lic
 
 ---
 
-### M1 — Core run loop: square track, Ipopt family
+### M1 — Core run loop: square track, Ipopt family (done, 2026-12-01)
 
 **Goal:** one command runs (problem × solver) cases in isolated subprocesses and writes
-a results JSON. Covers 2 problems, the square track, and the three Ipopt configs.
+a results JSON. Covers 2 problems, the square track, and the four Ipopt configs.
+
+**Outcome (local, Windows, Ipopt 3.13.2 + MA27 from the IDAES binaries):**
+
+| Problem | ipopt-watertap | ipopt_v2 | ipopt_v2_presolve | ipopt_v2_wtscale |
+|---|---|---|---|---|
+| watertap.ro_erd (265 vars) | 3 it, verified | 3 it, verified | 5 it, verified | 3 it, verified |
+| watertap.seawater_ro (393 vars) | 7 it, verified | 7 it, verified | 4 it, verified | 7 it, verified |
+
+- All 8 cases are verified solved, with no option mismatches.
+- `ipopt_v2_wtscale` matches `ipopt-watertap` iteration for iteration, as expected.
+- Tests: 44 unit tests (run in CI, no solver needed) and 7 component tests (local:
+  ModelState gate for both problems, the exit run, ground truth, the options check).
+
+**Changes from the original M1 plan:**
+
+- **Config steps:** `entry` uses one ordered `steps` list, each step tagged `setup` or
+  `initialize`, instead of separate `setup` and `initialize` keys. Seawater RO
+  interleaves the two (section 3.1).
+- **Time limit option:** the IDAES binaries installed locally ship **Ipopt 3.13.2**,
+  which has no `max_wall_time`. Adapters detect the Ipopt version and use
+  `max_wall_time` on 3.14+ and `max_cpu_time` otherwise; the option used is recorded on
+  every case. The runner's subprocess timeout is the hard limit either way.
+- **Where results come from:** effective options, iterations, timings and exit status
+  are read from Ipopt's own `output_file` (with `print_user_options=yes`). That works
+  the same way for the legacy and v2 interfaces; `ipopt_v2` results objects carry no
+  iteration count.
+- **ModelState fixes:** name resolution that works for `None`-indexed components, and
+  lazily built Param entries (section 3, "Found in M1").
+- **Test fixtures:** a toy problem (`test.toy`) and fake solvers (`_test_noop`,
+  `_test_crash`, `_test_hang`) test the runner's failure handling without Ipopt, so it
+  runs in CI.
 
 **Deliverables:**
 
 | File | Purpose |
 |---|---|
-| `problems/config.py` | minimal config loader: the `entry` section only (`module`, `build`, `build_kwargs`, `setup`, `initialize`) |
+| `problems/config.py` | minimal config loader: the `entry` section only (`module`, `build`, ordered `steps` tagged `setup`/`initialize`) |
 | `configs/watertap/ro_erd.json` | RO_with_energy_recovery config |
 | `configs/watertap/seawater_ro.json` | seawater_RO_desalination config |
 | `state/cache.py` | build state once per problem, then load it; cache key = problem id + package version + structure hash |

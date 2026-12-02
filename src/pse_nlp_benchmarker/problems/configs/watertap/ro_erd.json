@@ -1,0 +1,15 @@
+{
+  "id": "watertap.ro_erd",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Single-stage seawater RO with a pressure exchanger (RO_with_energy_recovery).",
+  "tags": ["RO", "steady-state", "costing"],
+  "entry": {
+    "module": "watertap.flowsheets.RO_with_energy_recovery.RO_with_energy_recovery",
+    "build": {"function": "build", "kwargs": {"erd_type": "pressure_exchanger"}},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup"},
+      {"function": "initialize_system", "kind": "initialize"}
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+"""Solver registry: config id -> adapter."""
+
+from __future__ import annotations
+
+from .base import SolveOutcome, SolverAdapter
+from .ipopt_v2 import ADAPTERS as _V2
+from .testing import ADAPTERS as _TEST
+from .watertap import IpoptWaterTAP
+
+_REGISTRY: dict[str, SolverAdapter] = {a.id: a for a in [IpoptWaterTAP(), *_V2, *_TEST]}
+
+
+def get_adapter(solver_id: str) -> SolverAdapter:
+    try:
+        return _REGISTRY[solver_id]
+    except KeyError:
+        raise KeyError(f"Unknown solver {solver_id!r}; known: {', '.join(list_solvers())}") from None
+
+
+def list_solvers(include_test: bool = False) -> list[str]:
+    return [k for k in _REGISTRY if include_test or not k.startswith("_test")]
+
+
+__all__ = ["SolveOutcome", "SolverAdapter", "get_adapter", "list_solvers"]

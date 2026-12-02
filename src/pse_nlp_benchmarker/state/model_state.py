@@ -31,11 +31,24 @@ from typing import Any
 from pyomo.environ import Block, Constraint, Objective, Param, Var
 import idaes.core.util.scaling as iscale
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: params stored as [value, parent name, index]
 
 
 class StateMismatchError(RuntimeError):
     """Raised when a stored state does not match the target model."""
+
+
+def _to_json_index(idx):
+    """Component index -> JSON value (tuples become lists, recursively)."""
+    if isinstance(idx, tuple):
+        return [_to_json_index(i) for i in idx]
+    return idx
+
+
+def _from_json_index(idx):
+    if isinstance(idx, list):
+        return tuple(_from_json_index(i) for i in idx)
+    return idx
 
 
 def _name(comp, model) -> str:
@@ -112,8 +125,11 @@ class ModelState:
 
         params = {}
         for p in model.component_data_objects(Param):
-            if p.parent_component().mutable:
-                params[_name(p, model)] = p.value
+            parent = p.parent_component()
+            if parent.mutable:
+                # parent + index let restore() recreate entries of indexed Params that
+                # Pyomo builds lazily on first access (e.g. during an initialize step)
+                params[_name(p, model)] = [p.value, _name(parent, model), _to_json_index(p.index())]
 
         objs = {
             _name(o, model): o.active
@@ -159,42 +175,51 @@ class ModelState:
 
         missing: list[str] = []
 
-        def find(n):
-            c = model.find_component(n) if n else model
-            if c is None:
-                missing.append(n)
-            return c
+        # Resolve names through maps built from the target itself, using the same
+        # naming as capture(). find_component() can't parse every index back from
+        # its string form (e.g. "p[None]"), and is slow on large models.
+        def lookup(ctype):
+            return {_name(c, model): c for c in model.component_data_objects(ctype)}
 
-        # Block and constraint activity first: deactivating a block does not
-        # change its children's own flags, so order only matters for clarity.
-        for n, active in d["blocks"].items():
-            b = find(n)
-            if b is not None:
-                b.activate() if active else b.deactivate()
+        def apply(section, ctype, fn):
+            comps = lookup(ctype)
+            for n, val in d[section].items():
+                c = comps.get(n)
+                if c is None:
+                    missing.append(n)
+                else:
+                    fn(c, val)
 
-        for n, (val, lb, ub, fixed) in d["vars"].items():
-            v = find(n)
-            if v is None:
-                continue
+        # Deactivating a block does not change its children's own flags, so the
+        # order of the activity sections doesn't matter.
+        apply("blocks", Block, lambda b, active: b.activate() if active else b.deactivate())
+
+        def set_var(v, rec):
+            val, lb, ub, fixed = rec
             v.setlb(lb)
             v.setub(ub)
             v.set_value(val, skip_validation=True)
             v.fixed = fixed
 
-        for n, val in d["params"].items():
-            p = find(n)
+        apply("vars", Var, set_var)
+
+        params = lookup(Param)
+        param_parents = None
+        for n, (val, parent_name, index) in d["params"].items():
+            p = params.get(n)
             if p is not None:
                 p.set_value(val)
+                continue
+            if param_parents is None:
+                param_parents = {_name(c, model): c for c in model.component_objects(Param)}
+            parent = param_parents.get(parent_name)
+            if parent is not None and parent.mutable and parent.is_indexed():
+                parent[_from_json_index(index)] = val  # creates the lazily built entry
+            else:
+                missing.append(n)
 
-        for n, active in d["constraints"].items():
-            c = find(n)
-            if c is not None:
-                c.activate() if active else c.deactivate()
-
-        for n, active in d["objectives"].items():
-            o = find(n)
-            if o is not None:
-                o.activate() if active else o.deactivate()
+        apply("constraints", Constraint, lambda c, active: c.activate() if active else c.deactivate())
+        apply("objectives", Objective, lambda o, active: o.activate() if active else o.deactivate())
 
         # Scaling: the stored state is authoritative, so factors absent from it
         # are removed from the target.
@@ -276,7 +301,10 @@ def diff_states(
         diffs = []
         for k in sorted(set(da) | set(db)):
             va, vb = da.get(k), db.get(k)
-            if isinstance(va, list) and isinstance(vb, list):
+            if section == "params" and isinstance(va, list) and isinstance(vb, list):
+                # [value, parent, index]: tolerance on the value, exact on the rest
+                same = _close(va[0], vb[0], rtol, atol) and va[1:] == vb[1:]
+            elif isinstance(va, list) and isinstance(vb, list):
                 same = len(va) == len(vb) and all(
                     _close(x, y, rtol, atol) for x, y in zip(va, vb)
                 )

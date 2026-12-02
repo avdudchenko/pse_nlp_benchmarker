@@ -1,0 +1,168 @@
+"""Run ONE benchmark case in this process and write its RunResult JSON.
+
+The runner starts one worker subprocess per case, so a crash or hang only loses that
+case::
+
+    python -m pse_nlp_benchmarker.worker <case spec JSON>
+
+The case spec holds: ``problem``, ``track``, ``step``, ``solver``, ``state_path``,
+``case_dir``, ``time_limit_s``, ``residual_tol``, ``case_id``. The worker writes
+``result.json`` and ``solver.log`` into ``case_dir``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+RESULT_FILE = "result.json"
+LOG_FILE = "solver.log"
+
+
+def base_result(spec: dict) -> dict:
+    """Skeleton RunResult. The runner also uses it for cases whose worker died."""
+    return {
+        "case_id": spec["case_id"],
+        "problem": spec["problem"],
+        "track": spec["track"],
+        "step": spec["step"],
+        "solver": spec["solver"],
+        "status": None,
+        "verified_solved": False,
+        "termination_message": None,
+        "iterations": None,
+        "retries": {"count": 0, "strategies": [], "iterations_per_attempt": []},
+        "wall_time_s": None,
+        "solver_time_s": None,
+        "build_time_s": None,
+        "objective": None,
+        "verification": None,
+        "size": None,
+        "options": None,
+        "options_check": None,
+        "solver_info": None,
+        "log_path": None,
+        "error": None,
+    }
+
+
+def _write(case_dir: Path, result: dict) -> None:
+    tmp = case_dir / (RESULT_FILE + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, default=str)
+    os.replace(tmp, case_dir / RESULT_FILE)
+
+
+def run_case(spec: dict) -> dict:
+    from pse_nlp_benchmarker.metrics import objective_value, verify_solution
+    from pse_nlp_benchmarker.problems.config import BuildError, load_problem
+    from pse_nlp_benchmarker.solvers import get_adapter
+    from pse_nlp_benchmarker.solvers.ipopt_log import read_ipopt_log
+    from pse_nlp_benchmarker.solvers.options import check_options
+    from pse_nlp_benchmarker.state.cache import restore_model
+    from pse_nlp_benchmarker.state.model_state import StateMismatchError
+
+    case_dir = Path(spec["case_dir"])
+    case_dir.mkdir(parents=True, exist_ok=True)
+    result = base_result(spec)
+
+    # ---- build + setup + restore
+    try:
+        cfg = load_problem(spec["problem"])
+        m, timings = restore_model(cfg, spec["state_path"])
+        result["build_time_s"] = timings["total"]
+    except BuildError:
+        result.update(status="build_failed", error=traceback.format_exc())
+        return result
+    except (StateMismatchError, FileNotFoundError):
+        result.update(status="state_failed", error=traceback.format_exc())
+        return result
+    except Exception:
+        result.update(status="build_failed", error=traceback.format_exc())
+        return result
+
+    # ---- track (M1: square only; optimize/step arrive in M2)
+    if spec["track"] != "square" or spec["step"] != "base":
+        result.update(status="config_failed", error=f"track {spec['track']}/{spec['step']} not implemented yet")
+        return result
+
+    # ---- solve
+    adapter = get_adapter(spec["solver"])
+    log_path = case_dir / LOG_FILE
+    t = time.perf_counter()
+    outcome = adapter.solve(m, str(log_path), float(spec["time_limit_s"]))
+    result["wall_time_s"] = time.perf_counter() - t
+
+    # ---- parse what the solver reported
+    status = None
+    if adapter.log_family == "ipopt":
+        log = read_ipopt_log(log_path)
+        result["log_path"] = LOG_FILE if log.found else None
+        result["iterations"] = log.iterations
+        result["retries"]["iterations_per_attempt"] = [log.iterations] if log.iterations is not None else []
+        result["solver_time_s"] = log.solver_time_s
+        result["termination_message"] = log.exit_message
+        result["solver_info"] = {"name": "ipopt", "version": log.version, "linear_solver": log.linear_solver}
+        status = log.status
+        effective = log.user_options
+        result["options_check"] = check_options(
+            adapter.id, effective, writer_config=outcome.writer_config, linear_solver=log.linear_solver
+        )
+    else:
+        effective = outcome.requested_options
+        result["options_check"] = check_options(adapter.id, effective, writer_config=outcome.writer_config)
+        result["termination_message"] = outcome.termination
+        status = outcome.termination if outcome.termination in ("optimal",) else None
+
+    result["options"] = {
+        "effective": effective,
+        "requested": outcome.requested_options,
+        "writer_config": outcome.writer_config,
+        "scaling_mode": outcome.scaling_mode,
+        "time_limit_option": outcome.time_limit_option,
+    }
+    if outcome.exception:
+        result["error"] = outcome.exception
+        if status is None:
+            status = "solver_error"
+    if status is None:
+        status = "solver_error"
+        result["error"] = result["error"] or f"no exit status found (termination={outcome.termination!r})"
+    result["status"] = status
+
+    # ---- independent verification at the returned point
+    try:
+        ver = verify_solution(m, tol=float(spec.get("residual_tol", 1e-6)))
+        result["verification"] = ver
+        result["size"] = {k: ver.get(k) for k in ("n_vars", "n_cons", "nnz_jac")}
+        result["verified_solved"] = status in ("optimal", "acceptable") and ver["passed"]
+    except Exception:
+        result["verification"] = {"error": traceback.format_exc()}
+    result["objective"] = objective_value(m)
+    return result
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) != 1:
+        print("usage: python -m pse_nlp_benchmarker.worker <case spec JSON>", file=sys.stderr)
+        return 2
+    with open(argv[0], encoding="utf-8") as f:
+        spec = json.load(f)
+    case_dir = Path(spec["case_dir"])
+    case_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        result = run_case(spec)
+    except Exception:
+        result = base_result(spec)
+        result.update(status="crash", error=traceback.format_exc())
+    _write(case_dir, result)
+    return 0
+
+
+if __name__ == "__main__":  # required on Windows: Pyomo spawns helper processes
+    sys.exit(main())

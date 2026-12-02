@@ -104,6 +104,46 @@ def test_missing_component_raises():
 
 
 @pytest.mark.unit
+def test_none_indexed_components_restore():
+    """IDAES zero-order costing uses Vars indexed by None: 'p[None]' can't be parsed
+    back by find_component, so restore must resolve names without parsing them."""
+
+    def make():
+        m = ConcreteModel()
+        m.a = Var([None], initialize=1.0)
+        return m
+
+    m = make()
+    m.a[None].fix(42.0)
+    state = ModelState.capture(m)
+    assert "a[None]" in state.data["vars"]
+    m2 = make()
+    state.restore(m2)
+    assert m2.a[None].fixed and value(m2.a[None]) == 42.0
+
+
+@pytest.mark.unit
+def test_lazily_built_param_entries_are_recreated():
+    """Mutable indexed Params build entries on first access; an entry created during
+    an initialize step doesn't exist on a model rebuilt with setup steps only."""
+
+    def make():
+        m = ConcreteModel()
+        m.p = Param(["a", "b"], mutable=True, default=1.0)
+        m.x = Var(initialize=0.0)
+        return m
+
+    m = make()
+    m.p["b"] = 5.0  # creates the entry, like an initialize step would
+    state = ModelState.capture(m)
+    m2 = make()
+    assert "b" not in m2.p._data
+    state.restore(m2)
+    assert value(m2.p["b"]) == 5.0
+    assert diff_states(state, ModelState.capture(m2)) == {}
+
+
+@pytest.mark.unit
 def test_diff_reports_value_change():
     m = build()
     a = ModelState.capture(m)

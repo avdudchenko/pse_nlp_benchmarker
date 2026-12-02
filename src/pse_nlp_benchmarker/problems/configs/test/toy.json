@@ -1,0 +1,16 @@
+{
+  "id": "test.toy",
+  "schema_version": 1,
+  "package": "test",
+  "distribution": "pse-nlp-benchmarker",
+  "description": "Two-variable test model used by the unit tests; not part of the benchmark.",
+  "tags": ["test"],
+  "entry": {
+    "module": "pse_nlp_benchmarker.problems.toy",
+    "build": "build",
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup", "kwargs": {"feed": 4.0}},
+      {"function": "initialize", "kind": "initialize"}
+    ]
+  }
+}
