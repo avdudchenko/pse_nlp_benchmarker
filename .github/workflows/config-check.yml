@@ -25,7 +25,9 @@ concurrency:
 
 jobs:
   config-check:
-    runs-on: ubuntu-latest
+    # Pinned: the IDAES binaries are built per distribution, and ubuntu-latest moved to
+    # 26.04, which `idaes get-extensions` doesn't support yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -39,12 +41,15 @@ jobs:
         run: pip install -e ".[test,watertap]"
 
       - name: Install IDAES binaries (Ipopt + MA27, PyNumero)
-        run: idaes get-extensions --verbose
+        # get-extensions exits 0 even on "Unsupported platform", so check the result
+        run: |
+          idaes get-extensions --distro ubuntu2404 --verbose
+          test -x "$(idaes bin-directory)/ipopt" || { echo "::error::IDAES binaries not installed"; exit 1; }
 
       - name: Show environment
         run: |
-          idaes bin-directory
-          ipopt --version || "$(idaes bin-directory)/ipopt" --version
+          "$(idaes bin-directory)/ipopt" --version
+          python -c "from pyomo.contrib.pynumero.asl import AmplInterface; print('PyNumero ASL available:', AmplInterface.available())"
           pse-bench list
 
       - name: Validate configs (no solves)
