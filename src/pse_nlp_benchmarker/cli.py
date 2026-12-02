@@ -5,6 +5,7 @@
     pse-bench config validate [ids...]       # parse + schema + expression checks, no model
     pse-bench config check [ids...]          # ground-truth solve of every track and step
     pse-bench config scaffold <module> --id <package.name> [--run] [--out PATH]
+    pse-bench report <results dir> [--out site]
     pse-bench list
 """
 
@@ -177,6 +178,14 @@ def cmd_config_scaffold(args) -> int:
     return 0
 
 
+def cmd_report(args) -> int:
+    from pse_nlp_benchmarker.report import build_site
+
+    index = build_site(args.results, args.out)
+    print(f"report written to {index.parent} (open {index})")
+    return 0
+
+
 def cmd_list(args) -> int:
     from pse_nlp_benchmarker.problems import list_problems, load_problem
     from pse_nlp_benchmarker.solvers import get_adapter, list_solvers
@@ -232,6 +241,11 @@ def main(argv=None) -> int:
     p_sc.add_argument("--out", help="output path (default: configs/<package>/<name>.json)")
     p_sc.add_argument("--stdout", action="store_true", help="print instead of writing a file")
     p_sc.set_defaults(func=cmd_config_scaffold)
+
+    p_rep = sub.add_parser("report", help="build the static report site from a results directory")
+    p_rep.add_argument("results", help="results directory (containing results.json) or results.json")
+    p_rep.add_argument("--out", default="site", help="output directory (default: %(default)s)")
+    p_rep.set_defaults(func=cmd_report)
 
     p_list = sub.add_parser("list", help="list problems and solvers")
     p_list.set_defaults(func=cmd_list)

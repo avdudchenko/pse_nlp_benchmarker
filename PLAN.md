@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 (2026-12-02). M0–M2 are done; M3 is implemented, with CI pending.
+Status: draft v3 (2026-12-02). M0–M2 are done; M3 (PR #4) and M4 are implemented; M5 is next.
 
 ## Goal
 
@@ -1135,7 +1135,48 @@ working on two problems that exercise every config feature.
 
 ---
 
-### M4 — Report v1 (local)
+### M4 — Report v1 (local) (implemented, 2026-12-02)
+
+**Outcome:**
+
+- **Command:** `pse-bench report <results dir> --out site` builds a static site that
+  needs no server and works from `file://`. It has these pages:
+  - Overview: summary numbers, the timing caveat, verified-solved bars, and Dolan–Moré
+    profiles for iterations and for time (time ties under 1.5×).
+  - Step robustness.
+  - Presolve & scaling: paired effects.
+  - Pounce retries: solved on first attempt, strategies, promoted retries, extra
+    iterations.
+  - Results matrix: filterable, with icon and label states and log links.
+  - One page per problem.
+  - Environment.
+- **First full run** (13 configs × 3 problems × all tracks and steps = 221 cases,
+  local `pse_nlp_benchmark_env`): 186 cases verified solved.
+  - The Ipopt and Pounce families are at 94–100%; Uno is at 59–76%.
+  - Presolve raises iterations slightly for Ipopt and Pounce (median ratio 1.06 and
+    1.10), costs Pounce one case, and helps Uno filterSQP (0.88).
+  - The `_wtscale` rows match their main configs iteration for iteration.
+
+**Changes from the original M4 plan:**
+
+- **No JS chart library.** Charts are inline SVG generated in Python, with about 150
+  lines of vanilla JS for crosshair tooltips, the variant selector and the matrix
+  filters. The site works offline and from `file://`, and the output is
+  deterministic, so tests can check it.
+- **Colors identify solver families** (5 categorical slots, palette-validated for
+  light and dark mode on adjacent pairs). Presolve and WaterTAP-scaling variants are
+  a filter rather than more hues, so a view never shows more than 5 lines. Unknown
+  families take free slots in order, and anything past 8 is neutral gray.
+- **Every chart has a table with the same numbers.** Four of the five hues are below
+  3:1 contrast on white, so the values must be readable without the colors.
+- **Problem states** use the reserved status colors and always carry an icon and a
+  label.
+- **Visual check:** headless Edge screenshots in light and dark mode caught bar text
+  scaling with card width and bars with no color in light mode. Both are fixed: bars
+  are HTML/CSS, and SVGs are capped at their design width.
+- **Tests:** 10 report tests on a hand-built fixture: profile values checked by hand,
+  the time tie threshold, unscored exclusion, paired effects, retry summary, escaping
+  of untrusted labels on every page, valid embedded chart JSON, and the CLI.
 
 **Goal:** `pse-bench report` turns a results directory into a static site that can be
 viewed locally.

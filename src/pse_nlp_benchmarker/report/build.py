@@ -1,0 +1,415 @@
+"""Build the static report site from a results directory (``pse-bench report``).
+
+    site/
+      index.html          overview: solved counts, performance profiles, timing caveat
+      steps.html          step robustness: solved rate vs step size
+      presolve.html       paired effect of presolve and of WaterTAP scaling, per family
+      retries.html        Pounce internal retries
+      matrix.html         problem x case x solver states, with filters
+      problems/<id>.html  per-problem detail tables with log links
+      environment.html    versions, settings, executables
+      logs/...            solver logs copied from the run
+      assets/             style.css, app.js
+      data/results.json   the results file the site was built from
+
+Every chart has a table with the same numbers (the hover layer never gates a value).
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import shutil
+from importlib import resources
+from pathlib import Path
+
+from . import svg
+from .data import (
+    GROUND_TRUTH,
+    STEP_ORDER,
+    VARIANT_LABELS,
+    VARIANTS,
+    Report,
+    cell_state,
+    family_and_variant,
+    family_label,
+    family_slots,
+    load_results,
+)
+
+NAV = [
+    ("index.html", "Overview"),
+    ("steps.html", "Step robustness"),
+    ("presolve.html", "Presolve & scaling"),
+    ("retries.html", "Pounce retries"),
+    ("matrix.html", "Results matrix"),
+    ("environment.html", "Environment"),
+]
+STATE_LABELS = {
+    "verified": "verified solved",
+    "unverified": "claimed success, failed verification",
+    "failed": "failed",
+    "setup": "build / state / config failed",
+    "unscored": "unscored (ground truth failed)",
+    "unavailable": "solver not installed",
+}
+SHORT_LABELS = {"setup": "setup", "unscored": "unscored", "unavailable": "n/a"}
+TIMING_CAVEAT = (
+    "<strong>Wall-clock times can be inaccurate.</strong> Runs on shared CI runners vary by tens of percent "
+    "between runs. Read reliability (verified-solved rates) and iteration counts first; read time only where "
+    "differences are large. Time profiles count ratios under 1.5× as ties."
+)
+
+
+def e(s) -> str:
+    return html.escape("" if s is None else str(s), quote=True)
+
+
+def pct(v):
+    return "–" if v is None else f"{v * 100:.0f}%"
+
+
+def num(v, fmt="{:g}"):
+    if v is None:
+        return "–"
+    if isinstance(v, float):
+        return fmt.format(v) if fmt != "{:g}" else f"{v:.3g}"
+    return str(v)
+
+
+def solver_label(s: str) -> str:
+    fam, var = family_and_variant(s)
+    base = family_label(fam)
+    return base if var == "main" else f"{base} · {var}"
+
+
+class SiteBuilder:
+    def __init__(self, report: Report, out_dir: Path, results_dir: Path | None):
+        self.r = report
+        self.out = Path(out_dir)
+        self.results_dir = Path(results_dir) if results_dir else None
+        self.slots_fam = family_slots(report.solvers)
+        self.slots = {s: self.slots_fam[family_and_variant(s)[0]] for s in report.solvers}
+        self.labels = {s: solver_label(s) for s in report.solvers}
+
+    # ---------------------------------------------------------------- frame
+    def page(self, filename: str, title: str, body: str, depth: int = 0) -> None:
+        up = "../" * depth
+        nav = "".join(
+            f'<a href="{up}{href}"{" aria-current=page" if href == filename else ""}>{e(label)}</a>' for href, label in NAV
+        )
+        run = self.r.results
+        doc = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)} · PSE NLP Benchmark</title>
+<link rel="stylesheet" href="{up}assets/style.css"></head>
+<body>
+<header class="site"><h1>PSE NLP Benchmark</h1><nav>{nav}</nav>
+<span class="sub">run {e(run.get("run_id"))} · {e(run.get("started_at"))}</span></header>
+<main>
+<h2>{e(title)}</h2>
+{body}
+</main>
+<script src="{up}assets/app.js"></script>
+</body></html>
+"""
+        path = self.out / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(doc, encoding="utf-8")
+
+    def variant_select(self) -> str:
+        opts = "".join(f'<option value="{v}">{e(VARIANT_LABELS[v])}</option>' for v in VARIANTS
+                       if self.r.variant_solvers(v) != [GROUND_TRUTH] or v == "main")
+        return (f'<div class="filters"><label>Solver variant <select data-variant-select>{opts}</select></label>'
+                f'<span class="sub">ipopt-watertap (ground truth) appears in every variant.</span></div>')
+
+    # ---------------------------------------------------------------- pages
+    def build(self) -> Path:
+        self.out.mkdir(parents=True, exist_ok=True)
+        assets = self.out / "assets"
+        assets.mkdir(exist_ok=True)
+        for name in ("style.css", "app.js"):
+            src = resources.files("pse_nlp_benchmarker") / "report" / "assets" / name
+            (assets / name).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        (self.out / "data").mkdir(exist_ok=True)
+        (self.out / "data" / "results.json").write_text(json.dumps(self.r.results, indent=1, default=str), encoding="utf-8")
+        self.log_links = self.copy_logs()
+        self.overview()
+        self.steps()
+        self.presolve()
+        self.retries()
+        self.matrix()
+        self.problem_pages()
+        self.environment()
+        return self.out / "index.html"
+
+    def copy_logs(self) -> dict:
+        links = {}
+        if self.results_dir is None:
+            return links
+        for c in self.r.cases:
+            for key in ("log_path", "worker_output_path"):
+                rel = c.get(key)
+                if not rel:
+                    continue
+                src = self.results_dir / rel
+                if src.is_file():
+                    dst = self.out / "logs" / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(src, dst)
+                    links[(c["case_id"], key)] = f"logs/{rel}"
+        return links
+
+    def overview(self):
+        r = self.r
+        keys = r.case_keys()
+        scored = [c for c in r.cases if c.get("scored") is not False]
+        tiles = [
+            ("Problems", len(r.problems)),
+            ("Cases (problem × track × step)", len(keys)),
+            ("Solver configs", len(r.solvers)),
+            ("Verified solved (scored solves)", f"{sum(c['verified_solved'] for c in scored)} / {len(scored)}"),
+            ("Unscored cases", len(r.unscored_keys())),
+        ]
+        body = ['<div class="tiles">' + "".join(
+            f'<div class="tile"><div class="label">{e(k)}</div><div class="value">{e(v)}</div></div>' for k, v in tiles) + "</div>"]
+        body.append(f'<div class="caveat">{TIMING_CAVEAT}</div>')
+
+        # solved-rate bars, all configs, grouped by family order
+        summary = r.solved_summary()
+        order = sorted(summary, key=lambda x: (self.slots.get(x["solver"], 99), x["variant"] != "main", x["variant"]))
+        rows = [{"label": self.labels[x["solver"]], "value": x["rate"], "slot": self.slots.get(x["solver"], 0),
+                 "text": f"{x['verified']}/{x['n']} ({pct(x['rate'])})",
+                 "tip": f"{self.labels[x['solver']]}: {x['verified']} of {x['n']} scored solves verified"} for x in order]
+        fams = []
+        for x in order:
+            fam = x["family"]
+            if (family_label(fam), self.slots_fam[fam], "rect") not in fams:
+                fams.append((family_label(fam), self.slots_fam[fam], "rect"))
+        body.append('<div class="card"><h3>Verified-solved rate per solver config</h3>'
+                    '<p class="sub">Scored solves only: cases where the ground truth reached a verified solution.</p>'
+                    + svg.bar_rows("solved-bars", rows, fams) + self.solved_table(order) + "</div>")
+
+        # performance profiles per variant
+        body.append("<h2>Performance profiles</h2><p class=sub>Dolan–Moré profiles: the share of cases each solver "
+                    "solves (verified) within τ times the best solver's iterations or time on that case. Higher and "
+                    "further left is better; the right end is the solver's overall solved fraction. Solvers with "
+                    "identical results draw on top of each other; the tables list every solver.</p>")
+        body.append(self.variant_select())
+        for v in VARIANTS:
+            solvers = r.variant_solvers(v)
+            if v != "main" and solvers == [GROUND_TRUTH]:
+                continue
+            it = r.profile(solvers, "iterations")
+            tm = r.profile(solvers, "time", tie=1.5)
+            body.append(f'<div data-variant="{v}"><div class="grid-2">'
+                        f'<div class="card"><h3>Iterations</h3>{svg.profile_chart(f"prof-it-{v}", it, self.labels, self.slots, "τ (iterations ÷ best)")}'
+                        f'{self.profile_table(it)}</div>'
+                        f'<div class="card"><h3>Wall time</h3>{svg.profile_chart(f"prof-tm-{v}", tm, self.labels, self.slots, "τ (time ÷ best, ties < 1.5×)")}'
+                        f'{self.profile_table(tm)}</div></div></div>')
+        self.page("index.html", "Overview", "\n".join(body))
+
+    def solved_table(self, order) -> str:
+        rows = []
+        for x in order:
+            fails = ", ".join(f"{k} {v}" for k, v in x["failures"].items()) or "–"
+            rows.append(f"<tr><td>{e(self.labels[x['solver']])}</td><td><code>{e(x['solver'])}</code></td>"
+                        f"<td class=num>{x['verified']}</td><td class=num>{x['n']}</td><td class=num>{pct(x['rate'])}</td>"
+                        f"<td class=num>{x['claimed_but_unverified']}</td><td class=num>{num(x['median_iterations'])}</td>"
+                        f"<td>{e(fails)}</td></tr>")
+        return ("<details><summary>Table</summary><div class=table-wrap><table><thead><tr><th>Solver</th><th>Config</th>"
+                "<th class=num>Verified</th><th class=num>Scored</th><th class=num>Rate</th>"
+                "<th class=num>Claimed, failed check</th><th class=num>Median iterations (verified)</th>"
+                "<th>Not verified, by status</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></details>")
+
+    def profile_table(self, prof) -> str:
+        rows = "".join(
+            f"<tr><td><span class='key-line s{self.slots.get(s, 0)}'></span> {e(self.labels.get(s, s))}</td>"
+            f"<td class=num>{pct(d['rho_at_1'])}</td><td class=num>{d['solved']}/{d['n']}</td></tr>"
+            for s, d in prof["series"].items())
+        return ("<details><summary>Table</summary><table><thead><tr><th>Solver</th><th class=num>Best (τ = 1)</th>"
+                "<th class=num>Solved</th></tr></thead><tbody>" + rows + "</tbody></table></details>")
+
+    def steps(self):
+        r = self.r
+        body = ['<p class="sub">Verified-solved rate at each step size, from easy (base) to hard (large). '
+                'Every step starts from the same solved base point. Solvers with identical rates draw on top of '
+                'each other; the table under each chart lists every solver.</p>', self.variant_select()]
+        for v in VARIANTS:
+            if v != "main" and r.variant_solvers(v) == [GROUND_TRUTH]:
+                continue
+            cards = []
+            for track in ("square", "optimize"):
+                series = r.step_robustness(v, track)
+                if not any(x is not None for vals in series.values() for x in vals):
+                    continue
+                chart = svg.category_lines(f"steps-{v}-{track}", list(STEP_ORDER), series, self.labels, self.slots,
+                                           "step size", "verified solved")
+                rows = "".join(f"<tr><td>{e(self.labels[s])}</td>" + "".join(f"<td class=num>{pct(x)}</td>" for x in vals) + "</tr>"
+                               for s, vals in series.items())
+                table = ("<details><summary>Table</summary><table><thead><tr><th>Solver</th>" +
+                         "".join(f"<th class=num>{s}</th>" for s in STEP_ORDER) + "</tr></thead><tbody>" + rows + "</tbody></table></details>")
+                cards.append(f'<div class="card"><h3>{track.capitalize()} track</h3>{chart}{table}</div>')
+            body.append(f'<div data-variant="{v}"><div class="grid-2">{"".join(cards)}</div></div>')
+        self.page("steps.html", "Step robustness", "\n".join(body))
+
+    def presolve(self):
+        r = self.r
+        rows = []
+        for fam in dict.fromkeys(family_and_variant(s)[0] for s in r.solvers):
+            for variant in ("presolve", "wtscale"):
+                p = r.pair_effect(fam, variant)
+                if p is None:
+                    continue
+                rows.append(
+                    f"<tr><td><span class='key-rect s{self.slots_fam.get(fam, 0)}'></span> {e(family_label(fam))}</td>"
+                    f"<td>{e(VARIANT_LABELS[variant])}</td><td class=num>{p['both']}</td><td class=num>{p['only_main']}</td>"
+                    f"<td class=num>{p['only_variant']}</td><td class=num>{p['neither']}</td>"
+                    f"<td class=num>{num(p['median_iteration_ratio'], '{:.2f}')}</td>"
+                    f"<td class=num>{p['fewer_iterations']} / {p['same_iterations']} / {p['more_iterations']}</td></tr>")
+        body = ('<p class="sub">Each variant against the same solver\'s main config on the same cases. '
+                '"Only main" means the main config solved a case the variant did not, and the reverse for '
+                '"only variant". The iteration ratio is variant ÷ main, over cases both solved; below 1 means the '
+                'variant needed fewer iterations. WaterTAP-scaling rows are expected to track ipopt-watertap '
+                'closely (PLAN.md section 4).</p>'
+                '<div class="card table-wrap"><table><thead><tr><th>Solver</th><th>Variant</th><th class=num>Both solved</th>'
+                '<th class=num>Only main</th><th class=num>Only variant</th><th class=num>Neither</th>'
+                '<th class=num>Median iteration ratio</th><th class=num>Fewer / same / more iterations</th></tr></thead><tbody>'
+                + ("".join(rows) or "<tr><td colspan=8>No paired variants in this run.</td></tr>") + "</tbody></table></div>")
+        self.page("presolve.html", "Presolve & scaling effects", body)
+
+    def retries(self):
+        r = self.r
+        summ = r.retry_summary()
+        rows = "".join(
+            f"<tr><td>{e(self.labels[x['solver']])}</td><td class=num>{x['verified']}/{x['n']}</td>"
+            f"<td class=num>{x['first_attempt_verified']}/{x['n']}</td><td class=num>{x['with_retries']}</td>"
+            f"<td class=num>{x['promoted']}</td><td class=num>{x['extra_iterations']}</td>"
+            f"<td>{e(', '.join(f'{k} ({v})' for k, v in x['strategies'].items()) or '–')}</td></tr>" for x in summ)
+        cases = "".join(
+            f"<tr><td>{self.case_link(x['case'])}</td><td>{e(self.labels.get(x['case']['solver'], x['case']['solver']))}</td>"
+            f"<td>{self.state_html(x['case'])}</td><td class=num>{x['count']}</td><td>{e(', '.join(x['strategies']))}</td>"
+            f"<td>{'yes' if x['promoted'] else 'no'}</td><td class=num>{e(' + '.join(map(str, x['per_attempt'])))}</td></tr>"
+            for x in r.retries())
+        body = ('<p class="sub">Pounce runs with its internal retries on, as shipped. "Solved on first attempt" (no '
+                'retry) is the number to compare with Ipopt\'s single attempt. The headline iteration counts '
+                'elsewhere are totals over all attempts.</p>'
+                '<div class="card table-wrap"><table><thead><tr><th>Config</th><th class=num>Verified (with retries)</th>'
+                '<th class=num>Verified on first attempt</th><th class=num>Cases with retries</th>'
+                '<th class=num>Retries promoted</th><th class=num>Extra iterations spent</th><th>Strategies fired</th>'
+                '</tr></thead><tbody>' + (rows or "<tr><td colspan=7>No Pounce configs in this run.</td></tr>") +
+                '</tbody></table></div><h3>Cases with retries</h3><div class="card table-wrap"><table><thead><tr><th>Case</th>'
+                '<th>Config</th><th>Result</th><th class=num>Retries</th><th>Strategies</th><th>Promoted</th>'
+                '<th class=num>Iterations per attempt</th></tr></thead><tbody>' +
+                (cases or "<tr><td colspan=7>No retries fired.</td></tr>") + "</tbody></table></div>")
+        self.page("retries.html", "Pounce internal retries", body)
+
+    def state_html(self, c, depth=0) -> str:
+        st = cell_state(c)
+        it = c.get("iterations")
+        text = f"{it}" if it is not None and st in ("verified", "unverified", "failed") else ""
+        tip = (f"{self.labels.get(c['solver'], c['solver'])}: {STATE_LABELS[st]} · status {c.get('status')}"
+               f" · iterations {it if it is not None else '–'} · wall {num(c.get('wall_time_s'), '{:.2f}')} s")
+        agr = c.get("agreement") or {}
+        if agr and not agr.get("agrees"):
+            tip += f" · differs from ground truth (max rel diff {num(agr.get('max_rel_diff'), '{:.1e}')})"
+        link = self.log_links.get((c["case_id"], "log_path"))
+        text = text or SHORT_LABELS.get(st, "")
+        inner = f'<span class="state {st}" title="{e(tip)}">{e(text)}</span>'
+        if link:
+            inner = f'<a href="{"../" * depth}{e(link)}">{inner}</a>'
+        return inner
+
+    def case_link(self, c, depth=0) -> str:
+        pid = c["problem"]
+        return f'<a href="{"../" * depth}problems/{e(pid)}.html">{e(pid)}</a> · {e(c["track"])} · {e(c["step"])}'
+
+    def state_key(self) -> str:
+        return '<div class="key">' + "".join(f'<span class="state {k}">{e(v)}</span>' for k, v in STATE_LABELS.items()) + "</div>"
+
+    def matrix(self):
+        r = self.r
+        bk = r.by_key()
+        solvers = sorted(r.solvers, key=lambda s: (self.slots.get(s, 99), family_and_variant(s)[1] != "main", s))
+        packages = sorted({p.split(".", 1)[0] for p in r.problems})
+        filt = ('<div class="filters">'
+                f'<label>Package <select data-filter="package"><option value="">all</option>{"".join(f"<option>{e(p)}</option>" for p in packages)}</select></label>'
+                f'<label>Problem <select data-filter="problem"><option value="">all</option>{"".join(f"<option>{e(p)}</option>" for p in r.problems)}</select></label>'
+                '<label>Track <select data-filter="track"><option value="">all</option><option>square</option><option>optimize</option></select></label>'
+                f'<label>Step <select data-filter="step"><option value="">all</option>{"".join(f"<option>{s}</option>" for s in STEP_ORDER)}</select></label>'
+                '</div>')
+        head = "<tr><th>Case</th>" + "".join(
+            f'<th class=num title="{e(self.labels[s])}"><span class="key-rect s{self.slots.get(s, 0)}"></span> <code>{e(s)}</code></th>'
+            for s in solvers) + "</tr>"
+        rows = []
+        for k in r.case_keys():
+            p, t, st = k
+            cells = "".join(f'<td class="cell num">{self.state_html(bk[k][s]) if s in bk[k] else ""}</td>' for s in solvers)
+            rows.append(f'<tr data-row data-package="{e(p.split(".", 1)[0])}" data-problem="{e(p)}" data-track="{e(t)}" '
+                        f'data-step="{e(st)}"><td><a href="problems/{e(p)}.html">{e(p)}</a> · {e(t)} · {e(st)}</td>{cells}</tr>')
+        body = ('<p class="sub">Every case × solver config. The number is iterations (total over attempts); hover a '
+                'cell for status and time, and click it for the solver log.</p>' + filt + self.state_key() +
+                '<div class="card table-wrap"><table class="matrix"><thead>' + head + "</thead><tbody>" +
+                "".join(rows) + "</tbody></table></div>")
+        self.page("matrix.html", "Results matrix", body)
+
+    def problem_pages(self):
+        r = self.r
+        bk = r.by_key()
+        for pid in r.problems:
+            keys = [k for k in r.case_keys() if k[0] == pid]
+            sizes = [c.get("size") for k in keys for c in bk[k].values() if c.get("size")]
+            size = sizes[0] if sizes else {}
+            parts = [f'<p class="sub">{e(pid)} · {len(keys)} cases · model size {e(size.get("n_vars"))} variables, '
+                     f'{e(size.get("n_cons"))} constraints, {e(size.get("nnz_jac"))} Jacobian nonzeros '
+                     f'(square base problem)</p>', self.state_key()]
+            for k in keys:
+                _, t, st = k
+                gt = bk[k].get(GROUND_TRUTH)
+                step_info = ((gt or next(iter(bk[k].values()))).get("case_info") or {}).get("step") or {}
+                target = f" · target {e(step_info.get('target'))} = {num(step_info.get('value'))}" if step_info.get("value") is not None else ""
+                rows = []
+                for s in sorted(bk[k], key=lambda s: (self.slots.get(s, 99), family_and_variant(s)[1] != "main", s)):
+                    c = bk[k][s]
+                    agr = c.get("agreement") or {}
+                    v = c.get("verification") or {}
+                    links = " ".join(f'<a href="../{e(self.log_links[(c["case_id"], key)])}">{lbl}</a>'
+                                     for key, lbl in (("log_path", "log"), ("worker_output_path", "worker"))
+                                     if (c["case_id"], key) in self.log_links)
+                    rows.append(
+                        f"<tr><td>{e(self.labels.get(s, s))}</td><td>{self.state_html(c, depth=1)}</td><td>{e(c.get('status'))}</td>"
+                        f"<td class=num>{num(c.get('iterations'))}</td><td class=num>{num((c.get('retries') or {}).get('count'))}</td>"
+                        f"<td class=num>{num(c.get('wall_time_s'), '{:.2f}')}</td><td class=num>{num(c.get('objective'), '{:.6g}')}</td>"
+                        f"<td class=num>{num(v.get('max_rel_residual'), '{:.1e}')}</td>"
+                        f"<td class=num>{num(agr.get('max_rel_diff'), '{:.1e}') if agr else '–'}</td><td>{links}</td></tr>")
+                scored_note = "" if not gt or gt.get("scored") is not False else ' <span class="state unscored">unscored: ground truth did not solve</span>'
+                parts.append(
+                    f"<h3>{e(t)} · {e(st)}{target}{scored_note}</h3><div class='card table-wrap'><table><thead><tr><th>Solver</th>"
+                    "<th>Result</th><th>Status</th><th class=num>Iterations</th><th class=num>Retries</th><th class=num>Wall s</th>"
+                    "<th class=num>Objective</th><th class=num>Max rel. residual</th><th class=num>Diff vs ground truth</th>"
+                    "<th>Logs</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>")
+            self.page(f"problems/{pid}.html", pid, "\n".join(parts), depth=1)
+
+    def environment(self):
+        env = self.r.results.get("environment", {})
+        settings = self.r.results.get("settings", {})
+        pk = "".join(f"<tr><td>{e(k)}</td><td>{e(v or 'not installed')}</td></tr>" for k, v in env.get("packages", {}).items())
+        ex = "".join(f"<tr><td>{e(k)}</td><td><code>{e(json.dumps(v, default=str))}</code></td></tr>"
+                     for k, v in (env.get("executables") or {}).items())
+        st = "".join(f"<tr><td>{e(k)}</td><td><code>{e(json.dumps(v))}</code></td></tr>" for k, v in settings.items())
+        plat = "".join(f"<tr><td>{e(k)}</td><td>{e(env.get(k))}</td></tr>"
+                       for k in ("platform", "machine", "processor", "cpu_count", "python", "git_sha", "captured_at"))
+        body = ("<div class='grid-2'><div class='card'><h3>Packages</h3><table><tbody>" + pk + "</tbody></table></div>"
+                "<div class='card'><h3>Platform</h3><table><tbody>" + plat + "</tbody></table></div></div>"
+                "<div class='card'><h3>Executables</h3><table><tbody>" + ex + "</tbody></table></div>"
+                "<div class='card'><h3>Run settings</h3><table><tbody>" + st + "</tbody></table></div>"
+                '<p class="sub"><a href="data/results.json">results.json</a> (the full run data this site was built from)</p>')
+        self.page("environment.html", "Environment", body)
+
+
+def build_site(results: str | Path, out_dir: str | Path) -> Path:
+    """Build the site for a results directory (or results.json). Returns index.html."""
+    results = Path(results)
+    report = load_results(results)
+    results_dir = results if results.is_dir() else results.parent
+    return SiteBuilder(report, Path(out_dir), results_dir).build()
