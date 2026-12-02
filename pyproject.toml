@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pse-nlp-benchmarker"
+version = "0.0.1"
+description = "Benchmark NLP solvers on WaterTAP / PrOMMiS process models"
+requires-python = ">=3.10"
+dependencies = [
+    "pyomo>=6.10.1",
+    "idaes-pse>=2.12",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["src"]
+markers = [
+    "unit: fast tests with no solver",
+    "component: tests that may build models or call a solver",
+]
