@@ -40,6 +40,9 @@ jobs:
       - name: Install package with WaterTAP
         run: pip install -e ".[test,watertap]"
 
+      - name: System libraries the IDAES binaries link against
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgfortran5 libgomp1 liblapack3 libblas3
+
       - name: Install IDAES binaries (Ipopt + MA27, PyNumero)
         # get-extensions exits 0 even on "Unsupported platform", so check the result
         run: |
