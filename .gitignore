@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Test / tooling caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Benchmark artifacts (results are published from the `data` branch, not main)
+state_cache/
+temp_storage/
+results/local/
+logs/
+*.log
+*.json_model_state
+
+# Generated site (built from the `data` branch by pages.yml)
+site/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

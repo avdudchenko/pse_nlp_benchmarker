@@ -1,0 +1,113 @@
+import pytest
+from pyomo.environ import Block, ConcreteModel, Constraint, Objective, Param, Var, value
+import idaes.core.util.scaling as iscale
+
+from pse_nlp_benchmarker.state import ModelState, StateMismatchError, diff_states
+
+
+def build():
+    m = ConcreteModel()
+    m.x = Var(initialize=1.0, bounds=(0.0, 10.0))
+    m.y = Var(["a", "b"], initialize=2.0)
+    m.p = Param(initialize=3.0, mutable=True)
+    m.k = Param(initialize=7.0)  # immutable: must be skipped
+    m.blk = Block()
+    m.blk.z = Var(initialize=5.0, bounds=(1.0, 20.0))
+    m.eq_y = Constraint(expr=m.y["a"] == m.p * m.x)
+    m.eq_z = Constraint(expr=m.blk.z == m.x + m.y["b"])
+    m.obj = Objective(expr=m.x + m.y["a"])
+    m.obj2 = Objective(expr=m.blk.z)
+    m.obj2.deactivate()
+    return m
+
+
+def modify(m):
+    """What an initialization routine might do."""
+    m.x.fix(4.0)
+    m.y["a"].set_value(12.0)
+    m.blk.z.setub(15.0)
+    m.p.set_value(3.5)
+    m.eq_z.deactivate()
+    m.obj.deactivate()
+    m.obj2.activate()
+    m.blk.deactivate()
+    iscale.set_scaling_factor(m.x, 1e-2)
+    iscale.set_scaling_factor(m.eq_y, 1e3)
+    iscale.constraint_scaling_transform(m.eq_z, 0.5)
+
+
+@pytest.mark.unit
+def test_roundtrip_onto_fresh_model(tmp_path):
+    m = build()
+    modify(m)
+    state = ModelState.capture(m, label="toy")
+    state.save(tmp_path / "s.json")
+
+    m2 = build()
+    ModelState.load(tmp_path / "s.json").restore(m2)
+
+    assert m2.x.fixed and value(m2.x) == 4.0
+    assert value(m2.y["a"]) == 12.0
+    assert m2.blk.z.ub == 15.0
+    assert value(m2.p) == 3.5
+    assert not m2.eq_z.active
+    assert not m2.obj.active and m2.obj2.active
+    assert not m2.blk.active
+    assert iscale.get_scaling_factor(m2.x) == 1e-2
+    assert iscale.get_scaling_factor(m2.eq_y) == 1e3
+    assert iscale.get_constraint_transform_applied_scaling_factor(m2.eq_z) == 0.5
+    assert "k" not in state.data["params"]
+    assert diff_states(state, ModelState.capture(m2)) == {}
+
+
+@pytest.mark.unit
+def test_restore_is_idempotent_for_transform_scaling():
+    m = build()
+    modify(m)
+    state = ModelState.capture(m)
+    body_before = str(m.eq_z.body)
+    state.restore(m)
+    state.restore(m)
+    assert str(m.eq_z.body) == body_before
+
+
+@pytest.mark.unit
+def test_restore_removes_scaling_not_in_state():
+    m = build()
+    state = ModelState.capture(m)
+    iscale.set_scaling_factor(m.x, 10)
+    iscale.constraint_scaling_transform(m.eq_y, 2)
+    state.restore(m)
+    assert iscale.get_scaling_factor(m.x) is None
+    assert iscale.get_constraint_transform_applied_scaling_factor(m.eq_y) is None
+
+
+@pytest.mark.unit
+def test_structure_mismatch_raises():
+    state = ModelState.capture(build())
+    m2 = build()
+    m2.extra = Var()
+    with pytest.raises(StateMismatchError):
+        state.restore(m2)
+    # Without the structure check, extra target components are tolerated.
+    state.restore(m2, check_structure=False)
+
+
+@pytest.mark.unit
+def test_missing_component_raises():
+    m = build()
+    state = ModelState.capture(m)
+    m2 = build()
+    m2.del_component(m2.eq_z)
+    with pytest.raises(StateMismatchError, match="not found"):
+        state.restore(m2, check_structure=False)
+
+
+@pytest.mark.unit
+def test_diff_reports_value_change():
+    m = build()
+    a = ModelState.capture(m)
+    m.y["b"].set_value(2.0000001)
+    d = diff_states(a, ModelState.capture(m))
+    assert [k for k, *_ in d["vars"]] == ["y[b]"]
+    assert diff_states(a, ModelState.capture(m), rtol=1e-6) == {}
