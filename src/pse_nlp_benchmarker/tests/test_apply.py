@@ -160,3 +160,18 @@ def test_semantic_validation(mutate, match):
     mutate(data)
     with pytest.raises(ConfigError, match=match):
         parse_problem(data)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("blocks", [("zo_costing", "ro_costing"), ("costing",)])
+def test_initialize_flowsheet_costing_handles_both_watertap_layouts(blocks):
+    from types import SimpleNamespace
+
+    from pse_nlp_benchmarker.problems.hooks.watertap import initialize_flowsheet_costing
+
+    calls = []
+    fs = SimpleNamespace(**{b: SimpleNamespace(initialize=lambda b=b: calls.append(b)) for b in blocks})
+    initialize_flowsheet_costing(SimpleNamespace(fs=fs))
+    assert calls == list(blocks)
+    with pytest.raises(RuntimeError, match="no flowsheet costing block"):
+        initialize_flowsheet_costing(SimpleNamespace(fs=SimpleNamespace()))
