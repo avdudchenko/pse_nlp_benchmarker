@@ -37,7 +37,7 @@ from pse_nlp_benchmarker.state.cache import GROUND_TRUTH, state_path
 from pse_nlp_benchmarker.state.model_state import ModelState, StateMismatchError
 from pse_nlp_benchmarker.worker import RESULT_FILE, base_result
 
-RESULTS_SCHEMA_VERSION = 1
+RESULTS_SCHEMA_VERSION = 1  # frozen at v1.0; bump only with a step in migrate.py
 
 
 @dataclass

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/avdudchenko/pse_nlp_benchmarker/schema/results.schema.json",
   "title": "PSE NLP benchmark results",
-  "description": "One benchmark run: settings, environment, and one RunResult per case (problem, track, step, solver). Schema version 1.",
+  "description": "One benchmark run: settings, environment, and one RunResult per case (problem, track, step, solver). Schema version 1, frozen at v1.0 (see docs/results-schema.md: additive optional fields only; anything else bumps schema_version with a migration).",
   "type": "object",
   "required": [
     "schema_version",
@@ -110,6 +110,13 @@
               }
             }
           }
+        },
+        "ground_truth": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "problem id -> that problem's ground-truth solver config (default ipopt-watertap; added in M7)"
         }
       }
     },

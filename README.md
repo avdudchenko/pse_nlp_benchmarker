@@ -1,39 +1,47 @@
 # PSE NLP Benchmarker
 
 Benchmarks NLP solvers on real process models from [WaterTAP](https://github.com/watertap-org/watertap)
-and [PrOMMiS](https://github.com/prommis/prommis).
+and [PrOMMiS](https://github.com/prommis/prommis). The aim is to find solvers that solve
+the hard problems the standard setup fails on. A GitHub workflow re-runs everything on
+the latest releases each month and publishes the results:
 
-## Solvers
+**Results: <https://avdudchenko.github.io/pse_nlp_benchmarker/>**
 
-The ground truth is `ipopt-watertap`. The other solvers are:
+## What is measured
 
-- Ipopt through the new Pyomo interface
-- [Pounce](https://github.com/jkitchin/pounce)
-- [Uno](https://github.com/cvanaret/Uno)
+- **Problems:** 28 flowsheets (19 WaterTAP, 9 PrOMMiS), each solved in two forms:
+  - **square:** the simulation;
+  - **optimize:** the flowsheet's own design optimization.
 
-These run with and without linear presolve.
+  Each form has a base case and three steps from easy to hard in a key design
+  parameter, such as water recovery, feed rate or effluent concentration.
+- **Solvers:** 22 configurations.
+  - `ipopt-watertap`: WaterTAP's own Ipopt setup.
+  - Ipopt through the new Pyomo interface, with MA27, MA57, MA97 and MUMPS.
+  - [Pounce](https://github.com/jkitchin/pounce), with its internal retries on.
+  - [Uno](https://github.com/cvanaret/Uno): Ipopt-like and filterSQP-like presets.
 
-## Problems
+  Each runs with linear presolve off and on, and with WaterTAP's Jacobian scaling.
+- **Ground truth:** each problem's ground truth is the solver its own package uses.
+  That is `ipopt-watertap` for WaterTAP, and IDAES `ipopt_v2` for the PrOMMiS
+  flowsheets whose `main()` uses it.
+  - It must solve the initialization and both base cases directly.
+  - Harder steps only have to be feasible in practice: solved directly, reached by
+    continuation from the base point, or solved by any solver.
+  - Steps the ground truth fails directly are the **hard cases**.
+- **Verification:** a solver's claim of success doesn't count until it passes an
+  independent check on the unscaled model. Constraint residuals are checked both
+  relative to the size of each equation's terms and in the model's scaled variables,
+  along with bound violations. Solutions are also compared with the ground truth's.
+- **Reliability first:** the main metrics are verified-solved counts and iterations.
+  Hosted runners vary, so wall time is only meaningful when differences are large.
+- **Change tracking:** each run is compared with the previous month's. Changed cases
+  are tagged with the package and solver versions that changed, and a "results changed"
+  issue is opened.
 
-Problems are solved in three forms:
-
-- square simulations
-- optimizations
-- easy-to-hard steps in a key design parameter (for example, water recovery)
-
-## Publishing
-
-Results are meant to be published as a website that a monthly GitHub workflow updates.
-
-## Status
-
-Milestones M0–M2 are done. The benchmark currently has:
-
-- the run loop
-- JSON problem configs with square, optimize and step tracks
-- the Ipopt family of solvers
-
-The design and milestones are in [PLAN.md](PLAN.md).
+The design, rules and milestones are in [PLAN.md](PLAN.md). To add a problem or a
+solver, see [CONTRIBUTING.md](CONTRIBUTING.md). The results format and how to reproduce
+a past run are in [docs/results-schema.md](docs/results-schema.md).
 
 ## Usage
 
@@ -54,7 +62,7 @@ idaes get-extensions
 You can also install with pip directly, choosing extras:
 
 ```bash
-pip install -e ".[test,watertap,pounce,uno]"
+pip install -e ".[test,watertap,prommis,pounce,uno]"
 ```
 
 See what's available:
@@ -93,17 +101,20 @@ pse-bench report results/local/<timestamp> --out site
 
 The site has these pages:
 
-- **Overview:** verified-solved rates and Dolan–Moré performance profiles (iterations
-  and time).
+- **Overview:** verified-solved rates (overall and per package) and Dolan–Moré
+  performance profiles (iterations and time) for each variant.
 - **Step robustness:** solved rate by step size.
 - **Presolve & scaling:** paired effects of presolve and of WaterTAP scaling.
+- **Hard cases:** steps the ground truth fails directly, and which solvers solve them.
 - **Pounce retries.**
-- **Results matrix:** filterable.
+- **Results matrix:** filterable by package, problem, track and step.
 - **Problems:** one page per problem, with solver logs.
+- **Changes** and **Trends:** changes since the previous run, and solved rates over
+  months. These need `--history <dir of YYYY-MM/results.json>`.
 - **Environment.**
 
-Colors identify solver families; presolve and scaling variants are a filter. Every
-chart has a table with the same numbers.
+Colors and marker shapes identify solver families. Every chart has a table with the same
+numbers.
 
 ### Problem configs
 
@@ -138,8 +149,8 @@ problems, solvers or the runner (`.github/workflows/config-check.yml`).
 1. **Cached states, once per problem.** For each problem, the runner builds the
    flowsheet, runs its configured steps (`problems/configs/<package>/<name>.json`), and
    caches the initialized model with `ModelState` in `state_cache/`. It then solves the
-   base square problem once with the ground truth (`ipopt-watertap`) and caches that
-   solved point. Square/base cases start from the initialized state, and optimize and
+   base square problem once with the problem's ground truth and caches that solved
+   point. Square/base cases start from the initialized state, and optimize and
    step cases start from the solved state.
 2. **One subprocess per case.** Each (problem, track, solver) case runs in its own
    subprocess with a hard timeout. The worker rebuilds the model with only the `setup`
@@ -168,8 +179,12 @@ The merge step combines the per-problem shards with `pse-bench merge`, builds th
 and commits `results/YYYY-MM/` to the `data` branch. Re-running a month replaces it.
 The deploy step publishes the site to GitHub Pages.
 
-- **Real run:** start it from the Actions tab (`workflow_dispatch`). Its inputs choose
-  problems and solvers, and `publish` turns committing and deploying on or off.
+- **Monthly run:** scheduled at 06:00 UTC on the 1st, with everything in
+  `benchmarks.yaml`. It publishes, compares with the previous month, and opens an issue
+  when results changed.
+- **Manual run:** start it from the Actions tab (`workflow_dispatch`). Its inputs choose
+  problems and solvers, and `publish` turns committing and deploying on or off. With
+  publishing off, the issue text appears in the job summary only.
 - **Smoke run:** a pull request runs the same pipeline on the toy problem, without
   publishing.
 - **Pages:** the first deploy needs Settings → Pages → **Source: GitHub Actions**.
@@ -195,6 +210,9 @@ src/pse_nlp_benchmarker/
 ├── solvers/                     # adapters, Ipopt log parser, expected options table
 ├── state/                       # ModelState + initialized-state cache
 ├── metrics.py                   # independent residual / bound verification
+├── continuation.py              # feasibility of hard steps by continuation
+├── versions.py, migrate.py      # run-to-run diff, history, trends; schema migrations
+├── report/                      # static site builder
 ├── environment.py               # versions of everything that can change results
 └── schema/results.schema.json
 ```

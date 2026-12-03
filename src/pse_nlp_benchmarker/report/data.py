@@ -345,5 +345,7 @@ def load_results(path: str | Path) -> Report:
     p = Path(path)
     if p.is_dir():
         p = p / "results.json"
+    from pse_nlp_benchmarker.migrate import migrate_results
+
     with open(p, encoding="utf-8") as f:
-        return Report(json.load(f), source=str(p))
+        return Report(migrate_results(json.load(f)), source=str(p))
