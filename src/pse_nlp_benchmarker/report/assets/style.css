@@ -119,6 +119,9 @@ select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid 
 .row-label, .value { fill: var(--text-primary); font-size: 13px; }
 .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dot { stroke: var(--surface-1); stroke-width: 2; }
+/* hollow family-shaped markers: overlapping series stay visible (svg.SHAPES) */
+svg .mk { fill: var(--surface-1); stroke-width: 2; stroke-linejoin: round; }
+.chart svg.key-mark, svg.key-mark { width: 24px; max-width: 24px; height: 14px; display: inline-block; flex: none; overflow: visible; }
 .crosshair { stroke: var(--axis); stroke-width: 1; }
 .hit { fill: transparent; }
 .bar:hover, .bar:focus { opacity: .8; outline: none; }
@@ -177,8 +180,10 @@ code { font-size: 12px; }
 .matrix td.cell { white-space: nowrap; }
 .matrix tr[hidden] { display: none; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); margin: 8px 0; }
+.key-note { align-self: center; }
 
 @media (max-width: 640px) {
   .grid-2 { grid-template-columns: 1fr; }
   main { padding: 16px; }
 }
+.row-title { margin: 20px 0 4px; font-size: 15px; color: var(--text-secondary); }

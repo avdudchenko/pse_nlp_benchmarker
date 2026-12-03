@@ -201,18 +201,18 @@ class SiteBuilder:
                     "solves (verified) within τ times the best solver's iterations or time on that case. Higher and "
                     "further left is better; the right end is the solver's overall solved fraction. Solvers with "
                     "identical results draw on top of each other; the tables list every solver.</p>")
-        body.append(self.variant_select())
+        # one row per variant (main, presolve, WaterTAP scaling): iterations | wall time
         for v in VARIANTS:
             solvers = r.variant_solvers(v)
             if v != "main" and solvers == [GROUND_TRUTH]:
                 continue
             it = r.profile(solvers, "iterations")
             tm = r.profile(solvers, "time", tie=1.5)
-            body.append(f'<div data-variant="{v}"><div class="grid-2">'
+            body.append(f'<h3 class="row-title">{e(VARIANT_LABELS[v])}</h3><div class="grid-2">'
                         f'<div class="card"><h3>Iterations</h3>{svg.profile_chart(f"prof-it-{v}", it, self.labels, self.slots, "τ (iterations ÷ best)")}'
                         f'{self.profile_table(it)}</div>'
                         f'<div class="card"><h3>Wall time</h3>{svg.profile_chart(f"prof-tm-{v}", tm, self.labels, self.slots, "τ (time ÷ best, ties < 1.5×)")}'
-                        f'{self.profile_table(tm)}</div></div></div>')
+                        f'{self.profile_table(tm)}</div></div>')
         self.page("index.html", "Overview", "\n".join(body))
 
     def coverage(self) -> str:
@@ -349,15 +349,20 @@ class SiteBuilder:
             cells = "".join(f'<td class="cell num">{self.state_html(row[s]) if s in row else ""}</td>' for s in solvers)
             body_rows.append(f"<tr><td>{self.case_link(next(iter(row.values())))}</td><td>{e(ev)}</td>"
                              f"<td>{self.state_html(gt) if gt else '–'}</td>{cells}</tr>")
-        intro = ('<p class="sub">Step cases that the ground truth (ipopt-watertap) fails to solve directly, but whose '
-                 'target is feasible in practice: ipopt-watertap reaches it by continuation (walking from the solved '
-                 'base point in small substeps), or another solver reaches a verified solution. These are the cases '
-                 'where a better solver shows. Solutions are compared with the continuation solution when there is one.</p>')
+        intro = ('<p class="sub">Step cases that the problem&#39;s ground truth (ipopt-watertap, or the solver the '
+                 'flowsheet&#39;s own package uses) fails to solve directly, but whose target is feasible in practice: '
+                 'the ground truth reaches it by continuation (walking from the solved base point in small substeps), '
+                 'or another solver reaches a verified solution. These are the cases where a better solver shows. '
+                 'Solutions are compared with the continuation solution when there is one.</p>')
         if not keys:
             body = intro + '<div class="card">No hard cases in this run: the ground truth solved every step directly.</div>'
         else:
             body = (intro + '<div class="card"><h3>Hard cases solved, per solver config</h3>' + svg.bar_rows("hard-bars", rows) +
-                    '</div>' + self.state_key() + '<div class="card table-wrap"><table class="matrix"><thead>' + head +
+                    '</div>' + self.state_key() +
+                    '<p class="sub">Each cell is the solver&#39;s direct solve of that case: its color is the result and '
+                    'the number is the iteration count. Hover a cell for status and wall time; the Ground truth column '
+                    'is the direct solve of the problem&#39;s ground truth.</p>'
+                    '<div class="card table-wrap"><table class="matrix"><thead>' + head +
                     "</thead><tbody>" + "".join(body_rows) + "</tbody></table></div>")
         self.page("hard.html", "Hard cases", body)
 
@@ -408,7 +413,9 @@ class SiteBuilder:
         return f'<a href="{"../" * depth}problems/{e(pid)}.html">{e(pid)}</a> · {e(c["track"])} · {e(c["step"])}'
 
     def state_key(self) -> str:
-        return '<div class="key">' + "".join(f'<span class="state {k}">{e(v)}</span>' for k, v in STATE_LABELS.items()) + "</div>"
+        return ('<div class="key">' + "".join(f'<span class="state {k}">{e(v)}</span>' for k, v in STATE_LABELS.items())
+                + '<span class="key-note">Number in a cell = iterations (total over attempts for Pounce retries). '
+                  'Hover for status and wall time.</span></div>')
 
     def matrix(self):
         r = self.r

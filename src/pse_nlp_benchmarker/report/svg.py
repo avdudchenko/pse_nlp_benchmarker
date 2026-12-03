@@ -4,7 +4,10 @@ file://, and the output is deterministic for snapshot tests).
 Mark specs follow the dataviz method:
 
 * lines are 2px with round joins;
-* markers are >= 8px, with a 2px surface ring;
+* markers are >= 8px, hollow (surface fill, 2px series-color outline), with one
+  shape per solver family (``SHAPES``, by palette slot), so overlapping lines of
+  different families stay distinguishable: identical results draw different shapes
+  on the same point instead of hiding each other;
 * bars are <= 24px thick, with a 4px rounded data end and a square baseline;
 * gridlines and axes are 1px hairlines.
 
@@ -22,6 +25,44 @@ import math
 
 W, H = 640, 300
 M = {"l": 52, "r": 16, "t": 12, "b": 40}
+
+
+# marker shape per palette slot (slot 0 is the fallback)
+SHAPES = ("circle", "circle", "square", "triangle", "diamond", "triangle-down", "cross", "square", "triangle")
+MAX_PROFILE_MARKERS = 10
+
+
+def marker(slot: int, x: float, y: float, r: float = 4.5) -> str:
+    """One marker of the family's shape (``SHAPES[slot]``), centered at (x, y)."""
+    shape = SHAPES[slot % len(SHAPES)]
+    cls = f'class="mk s{slot}"'
+    if shape == "circle":
+        return f'<circle {cls} cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>'
+    if shape == "square":
+        a = r * 0.9
+        return f'<rect {cls} x="{x - a:.1f}" y="{y - a:.1f}" width="{2 * a:.1f}" height="{2 * a:.1f}"/>'
+    if shape == "cross":
+        a = r
+        return (f'<path {cls} d="M{x - a:.1f},{y - a:.1f}L{x + a:.1f},{y + a:.1f}M{x - a:.1f},{y + a:.1f}'
+                f'L{x + a:.1f},{y - a:.1f}"/>')
+    if shape == "diamond":
+        a = r * 1.25
+        pts = [(x, y - a), (x + a, y), (x, y + a), (x - a, y)]
+    elif shape == "triangle":
+        a = r * 1.25
+        pts = [(x, y - a), (x + a * 0.95, y + a * 0.7), (x - a * 0.95, y + a * 0.7)]
+    else:  # triangle-down
+        a = r * 1.25
+        pts = [(x, y + a), (x + a * 0.95, y - a * 0.7), (x - a * 0.95, y - a * 0.7)]
+    return f'<polygon {cls} points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"/>'
+
+
+def _thin(points: list, n: int) -> list:
+    """At most n points, evenly spread over the list (always keeping the last)."""
+    if len(points) <= n:
+        return list(points)
+    idx = sorted({round(i * (len(points) - 1) / (n - 1)) for i in range(n)})
+    return [points[i] for i in idx]
 
 
 def _esc(s) -> str:
@@ -86,8 +127,12 @@ def legend(items) -> str:
     """items: [(label, slot, kind)] with kind 'line' | 'rect'."""
     out = ['<ul class="legend">']
     for label, slot, kind in items:
-        key = "key-line" if kind == "line" else "key-rect"
-        out.append(f'<li><span class="{key} s{slot}"></span>{_esc(label)}</li>')
+        if kind == "line":  # line + the family's marker shape, as drawn in the chart
+            key = (f'<svg class="key-mark" viewBox="0 0 24 14" aria-hidden="true">'
+                   f'<path class="line s{slot}" d="M1,7H23"/>{marker(slot, 12, 7, 4)}</svg>')
+        else:
+            key = f'<span class="key-rect s{slot}"></span>'
+        out.append(f'<li>{key}{_esc(label)}</li>')
     out.append("</ul>")
     return "".join(out)
 
@@ -115,8 +160,9 @@ def profile_chart(chart_id: str, profile: dict, labels: dict, slots: dict, x_lab
             prev_y = y
         path.append(f"H{x1:.1f}")
         parts.append(f'<path class="line s{slot}" d="{" ".join(path)}" data-series="{_esc(s)}"/>')
-        last = pts[-1]
-        parts.append(f'<circle class="dot s{slot}" cx="{x1:.1f}" cy="{_y(last[1], y0, y1):.1f}" r="4"/>')
+        corners = [(sx(min(tau, hi)), _y(rho, y0, y1)) for tau, rho in pts]
+        for x, y in _thin(corners, MAX_PROFILE_MARKERS - 1) + [(x1, _y(pts[-1][1], y0, y1))]:
+            parts.append(marker(slot, x, y))
         series_json.append({"id": s, "label": labels.get(s, s), "slot": slot, "points": pts, "n": d["n"]})
     parts.append(f'<line class="crosshair" x1="0" x2="0" y1="{y0}" y2="{y1}" visibility="hidden"/>')
     parts.append(f'<rect class="hit" x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}"/>')
@@ -152,7 +198,7 @@ def category_lines(chart_id: str, cats: list[str], series: dict, labels: dict, s
             d = " ".join(("M" if j == 0 else "L") + f"{x:.1f},{y:.1f}" for j, (x, y) in enumerate(seg))
             parts.append(f'<path class="line s{slot}" d="{d}"/>')
             for x, y in seg:
-                parts.append(f'<circle class="dot s{slot}" cx="{x:.1f}" cy="{y:.1f}" r="4"/>')
+                parts.append(marker(slot, x, y))
         sj.append({"id": s, "label": labels.get(s, s), "slot": slot, "values": vals})
     parts.append(f'<line class="crosshair" x1="0" x2="0" y1="{y0}" y2="{y1}" visibility="hidden"/>')
     parts.append(f'<rect class="hit" x="{M["l"]}" y="{y0}" width="{W - M["r"] - M["l"]}" height="{y1 - y0}"/>')
