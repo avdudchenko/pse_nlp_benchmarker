@@ -543,6 +543,7 @@ the `pyomo-pounce` v2 route turns out not to fit.
 | `pounce_v2` | `pounce_v2` via the v2 factory (`pyomo-pounce`) | gradient-based | off | FERAL |
 | `pounce_v2_presolve` | same | gradient-based | on | FERAL |
 | `ipopt_v2_wtscale` | `ipopt_v2` via the v2 factory | WaterTAP Jacobian (`user-jacobian`) | off | MA27 |
+| `ipopt_v2_<ls>`, `_<ls>_presolve`, `_<ls>_wtscale` (`<ls>` = `ma57`, `ma97`, `mumps`) | the three `ipopt_v2` rows above | as above | as above | MA57, MA97, MUMPS |
 | `pounce_v2_wtscale` | `pounce_v2` via the v2 factory | WaterTAP Jacobian (`user-jacobian`) | off | FERAL |
 | `uno_ipopt` | NL adapter, `uno_ampl`, Ipopt-like preset | see Uno | off | shipped default |
 | `uno_ipopt_presolve` | same | see Uno | on | shipped default |
@@ -563,6 +564,14 @@ the `pyomo-pounce` v2 route turns out not to fit.
   How far they diverge shows how sensitive each problem is to the interface and to the
   solver implementation when the scaling is held fixed.
 - `uno_ipopt` vs `uno_filtersqp` compares interior-point with SQP inside one code base.
+- **Linear solvers** (added 2026-12-03, owner decision): each `ipopt_v2` row is repeated
+  with every other linear solver in the shipped Ipopt, so `ipopt_v2_ma57_presolve` vs
+  `ipopt_v2_presolve` isolates the linear solver. The idaes-ext Ipopt 3.13.2 has MA27,
+  MA57, MA97 and MUMPS. It lists MA77 and MA86 but isn't compiled with them ("not
+  compiled with the HSL routine you specified"), and has no Pardiso or WSMP. The
+  component test `test_linear_solvers.py` checks on each CI platform that the binary
+  runs each one (the options check compares Ipopt's banner). With the 8 solver families
+  the palette is full, so a new family gets the neutral "other" color.
 
 ### Uno specifics ([cvanaret/Uno](https://github.com/cvanaret/Uno), MIT)
 
