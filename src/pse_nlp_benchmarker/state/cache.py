@@ -60,6 +60,8 @@ def state_fingerprint(cfg: ProblemConfig, stage: str) -> str:
     }
     if stage == "solved":
         content.update(square=cfg.square, params=cfg.params)
+        if cfg.ground_truth != GROUND_TRUTH:  # the solved state is the ground truth's solution
+            content["ground_truth"] = cfg.ground_truth
     blob = json.dumps(content, sort_keys=True, default=str).encode()
     return hashlib.sha256(blob).hexdigest()[:12]
 
@@ -120,7 +122,7 @@ class GroundTruthError(RuntimeError):
 
 def build_solved_state(cfg: ProblemConfig, initialized_path, path, time_limit_s: float = 900.0,
                        log_path=None, residual_tol: float = 1e-6, residual_abs_floor: float = 1e-8, residual_abs_tol: float = 1e-10) -> ModelState:
-    """Initialized state + square section, solved and verified with the ground truth."""
+    """Initialized state + square section, solved and verified with the problem's ground truth."""
     from pse_nlp_benchmarker.metrics import verify_solution
     from pse_nlp_benchmarker.problems.apply import apply_section, check_square, ensure_benchmark_block
     from pse_nlp_benchmarker.solvers import get_adapter
@@ -132,12 +134,13 @@ def build_solved_state(cfg: ProblemConfig, initialized_path, path, time_limit_s:
     apply_section(m, cfg, cfg.square, "square")
     check_square(m)
     log_path = str(log_path or Path(path).with_suffix(".log"))
-    outcome = get_adapter(GROUND_TRUTH).solve(m, log_path, time_limit_s)
+    gt = cfg.ground_truth
+    outcome = get_adapter(gt).solve(m, log_path, time_limit_s)
     log = read_ipopt_log(log_path)
     ver = verify_solution(m, tol=residual_tol, abs_floor=residual_abs_floor, abs_tol=residual_abs_tol)
     if outcome.exception or log.status not in ("optimal", "acceptable") or not ver["passed"]:
         raise GroundTruthError(
-            f"{cfg.id}: {GROUND_TRUTH} did not solve the base square problem "
+            f"{cfg.id}: {gt} did not solve the base square problem "
             f"(status={log.status}, verified={ver['passed']}, worst={ver.get('worst_constraint')})"
             + (f"\n{outcome.exception}" if outcome.exception else "")
         )
@@ -146,7 +149,7 @@ def build_solved_state(cfg: ProblemConfig, initialized_path, path, time_limit_s:
         label=cfg.id,
         metadata={
             "stage": "solved",
-            "solver": GROUND_TRUTH,
+            "solver": gt,
             "iterations": log.iterations,
             "package": cfg.package,
             "package_version": cfg.package_version(),

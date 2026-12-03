@@ -224,7 +224,8 @@ class SiteBuilder:
             keys = [k for k in r.case_keys() if k[0] == pid]
             size = next((c.get("size") for k in keys for c in bk[k].values() if c.get("size")), None) or {}
             tracks = sorted({k[1] for k in keys}, key=lambda t: ("square", "optimize").index(t) if t in ("square", "optimize") else 9)
-            rows.append(f'<tr><td>{e(pid.split(".", 1)[0])}</td><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td><td>{e(", ".join(tracks))}</td>'
+            rows.append(f'<tr><td>{e(pid.split(".", 1)[0])}</td><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td>'
+                        f'<td><code>{e(r.ground_truth(pid))}</code></td><td>{e(", ".join(tracks))}</td>'
                         f'<td class=num>{len(keys)}</td><td class=num>{e(size.get("n_vars", "–"))}</td>'
                         f'<td class=num>{e(size.get("n_cons", "–"))}</td></tr>')
         excluded = r.results.get("settings", {}).get("excluded") or []
@@ -232,7 +233,7 @@ class SiteBuilder:
         ex_html = (f"<h3>Excluded flowsheets ({len(excluded)})</h3><p class=sub>Not benchmarked on purpose, with the "
                    "reason (from <code>benchmarks.yaml</code>).</p><div class=table-wrap><table><thead><tr><th>Flowsheet</th>"
                    f"<th>Reason</th></tr></thead><tbody>{ex}</tbody></table></div>") if excluded else ""
-        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Package</th><th>Problem</th>'
+        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Package</th><th>Problem</th><th>Ground truth</th>'
                 '<th>Tracks</th><th class=num>Cases</th><th class=num>Variables</th><th class=num>Constraints</th>'
                 f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{ex_html}</div>')
 
@@ -339,7 +340,7 @@ class SiteBuilder:
         body_rows = []
         for k in keys:
             row = bk[k]
-            gt = row.get(GROUND_TRUTH, {})
+            gt = row.get(r.ground_truth(k[0]), {})
             feas = (gt.get("feasibility") or next(iter(row.values())).get("feasibility") or {})
             cont = feas.get("continuation") or {}
             ev = feas.get("evidence") or "–"
@@ -447,7 +448,7 @@ class SiteBuilder:
                      f'(square base problem)</p>', self.state_key()]
             for k in keys:
                 _, t, st = k
-                gt = bk[k].get(GROUND_TRUTH)
+                gt = bk[k].get(r.ground_truth(pid))
                 step_info = ((gt or next(iter(bk[k].values()))).get("case_info") or {}).get("step") or {}
                 target = f" · target {e(step_info.get('target'))} = {num(step_info.get('value'))}" if step_info.get("value") is not None else ""
                 rows = []

@@ -40,7 +40,7 @@ TRACK_ORDER = ("square", "optimize")
 
 # family id -> display name, in categorical-slot order (palette slots 1..5)
 FAMILIES = [
-    ("ipopt-watertap", "ipopt-watertap (ground truth)"),
+    ("ipopt-watertap", "ipopt-watertap"),
     ("ipopt_v2", "Ipopt v2"),
     ("pounce_v2", "Pounce v2"),
     ("uno_ipopt", "Uno, Ipopt-like preset"),
@@ -121,6 +121,10 @@ class Report:
             if c["problem"] not in seen:
                 seen.append(c["problem"])
         return seen
+
+    def ground_truth(self, problem: str) -> str:
+        """The problem's ground-truth solver (results before M7 have ipopt-watertap only)."""
+        return (self.results.get("settings", {}).get("ground_truth") or {}).get(problem, GROUND_TRUTH)
 
     @property
     def packages(self) -> list[str]:
@@ -281,12 +285,14 @@ class Report:
         bk = self.by_key()
         rows = []
         for s in self.solvers:
-            if s == GROUND_TRUTH:
+            # a solver is not scored on the hard cases of problems it is the ground truth for
+            mine = [k for k in keys if self.ground_truth(k[0]) != s]
+            if not mine:
                 continue
-            solved = [k for k in keys if bk[k].get(s, {}).get("verified_solved")]
+            solved = [k for k in mine if bk[k].get(s, {}).get("verified_solved")]
             agree = [k for k in solved if (bk[k][s].get("agreement") or {}).get("agrees") is not False]
-            rows.append({"solver": s, "n": len(keys), "solved": len(solved), "agrees": len(agree),
-                         "rate": len(solved) / len(keys) if keys else None})
+            rows.append({"solver": s, "n": len(mine), "solved": len(solved), "agrees": len(agree),
+                         "rate": len(solved) / len(mine) if mine else None})
         return sorted(rows, key=lambda r: (-(r["solved"]), r["solver"]))
 
     def retries(self) -> list[dict]:

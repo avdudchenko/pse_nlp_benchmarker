@@ -95,3 +95,28 @@ def test_scaffold_finds_entry_points_and_candidates(tmp_path):
     parse_problem({k: v for k, v in loaded.items()})  # a scaffold is a valid config
     with pytest.raises(SystemExit, match="already exists"):
         write_scaffold(cfg, out)
+
+
+@pytest.mark.unit
+def test_per_problem_ground_truth():
+    """A problem whose package solves it with ipopt_v2 (PrOMMiS) has that as its ground
+    truth: it decides scoring and is the agreement reference; ipopt-watertap is just
+    another solver there."""
+    v2 = case("ipopt_v2_presolve", outputs={"R": 0.2}, objective=1.0)
+    wt = case("ipopt-watertap", verified=False, status="restoration_failed")
+    other = case("pounce_v2", outputs={"R": 0.3}, objective=2.0)
+    score_group([wt, v2, other], rtol=1e-4, step="base", ground_truth="ipopt_v2_presolve")
+    assert all(c["scored"] for c in (wt, v2, other))
+    assert other["agreement"]["reference"] == "ipopt_v2_presolve" and not other["agreement"]["agrees"]
+    assert v2["agreement"] is None
+
+
+@pytest.mark.unit
+def test_ground_truth_must_be_a_known_solver():
+    from pse_nlp_benchmarker.problems.config import ConfigError
+
+    data = {"id": "x.y", "schema_version": 1, "package": "x", "entry": {"module": "math"}}
+    assert parse_problem(dict(data)).ground_truth == "ipopt-watertap"
+    assert parse_problem({**data, "ground_truth": "ipopt_v2_presolve"}).ground_truth == "ipopt_v2_presolve"
+    with pytest.raises(ConfigError, match="ground_truth"):
+        parse_problem({**data, "ground_truth": "not_a_solver"})

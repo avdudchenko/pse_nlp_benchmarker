@@ -36,6 +36,16 @@ problems:
   - watertap.bsm2_p
   - watertap.bsm2_electronp
   - watertap.adm1_translators
+  # PrOMMiS (ground truth per config: ipopt_v2_presolve where main() uses IDAES ipopt_v2)
+  - prommis.uky
+  - prommis.solvent_extraction
+  - prommis.mixer_settler
+  - prommis.diafiltration
+  - prommis.diafiltration_two_salt
+  - prommis.diafiltration_cascade
+  - prommis.cmi_process
+  - prommis.ix_freundlich
+  - prommis.flotation_kinetic
 
 # Flowsheets deliberately not benchmarked (shown on the site with the reason).
 excluded:
@@ -50,7 +60,7 @@ tracks: [square, optimize]
 steps: [base, small, medium, large]
 
 solvers:
-  - ipopt-watertap         # ground truth; runs first in every (problem, track, step) group
+  - ipopt-watertap         # default ground truth (a config's ground_truth overrides); it runs first in its groups
   - ipopt_v2
   - ipopt_v2_presolve
   - ipopt_v2_wtscale

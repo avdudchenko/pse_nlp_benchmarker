@@ -36,18 +36,19 @@ def missing_cases(problem: str, solvers: list[str], tracks: list[str], steps: li
     try:
         cfg = load_problem(problem)
         wanted = [(t, s) for (t, s) in cfg.cases() if t in tracks and s in steps]
+        gt = cfg.ground_truth
     except Exception:  # unknown/invalid config: one placeholder per solver
-        wanted = [("square", "base")]
+        wanted, gt = [("square", "base")], "ipopt-watertap"
     out = []
     for track, step in wanted:
         group = []
-        for solver in _ordered_solvers(solvers):
+        for solver in _ordered_solvers(solvers, gt):
             spec = {"case_id": f"{problem}/{track}/{step}/{solver}", "problem": problem, "track": track,
                     "step": step, "solver": solver}
             r = base_result(spec)
             r.update(status="crash", error=reason, worker_output_path=None)
             group.append(r)
-        score_group(group, 1e-4, step=step)
+        score_group(group, 1e-4, step=step, ground_truth=gt)
         out.extend(group)
     return out
 
@@ -72,8 +73,10 @@ def merge_shards(shard_dirs: list[str | os.PathLike], out_dir: str | os.PathLike
             raise SystemExit(f"shard {d} ran a different solver list: {res['settings']['solvers']} != {solvers}")
 
     cases, problems_seen, shard_envs = [], [], []
+    ground_truths: dict[str, str] = {}
     for d, res in loaded:
         cases.extend(res["cases"])
+        ground_truths.update(res["settings"].get("ground_truth") or {})
         problems_seen.extend(p for p in res["settings"]["problems"] if p not in problems_seen)
         env = res["environment"]
         shard_envs.append({"shard": d.name, "problems": res["settings"]["problems"], "packages": env.get("packages"),
@@ -95,6 +98,13 @@ def merge_shards(shard_dirs: list[str | os.PathLike], out_dir: str | os.PathLike
     env["shards"] = shard_envs
     env["consistent"] = all(s["packages"] == shard_envs[0]["packages"] for s in shard_envs)
     settings["problems"] = expected + [p for p in problems_seen if p not in expected]
+    for p in settings["problems"]:
+        if p not in ground_truths:
+            try:
+                ground_truths[p] = load_problem(p).ground_truth
+            except Exception:  # a config removed since: the default
+                ground_truths[p] = "ipopt-watertap"
+    settings["ground_truth"] = ground_truths
     starts = sorted(res["started_at"] for _, res in loaded)
     ends = sorted(res["finished_at"] for _, res in loaded)
     merged = {

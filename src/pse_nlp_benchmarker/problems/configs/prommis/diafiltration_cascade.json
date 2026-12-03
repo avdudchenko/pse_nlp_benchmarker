@@ -3,6 +3,7 @@
   "id": "prommis.diafiltration_cascade",
   "schema_version": 1,
   "package": "prommis",
+  "ground_truth": "ipopt-watertap",
   "description": "Li/Co membrane cascade superstructure (3 stages x 10 tubes, stage mixing, recycle splitters) with Li and Co precipitators, precipitate recycle and the PrOMMiS diafiltration cost model (prommis.nanofiltration.membrane_cascade_flowsheet.solve_diafiltration); optimize-only.",
   "tags": [
     "membrane",
@@ -16,7 +17,8 @@
     "tracks": "Optimize only. solve_diafiltration.main() goes straight from initialization to optimization and never solves a square problem, so the optimize cases start from the initialized state (as watertap.oaro_multi).",
     "entry": "As main() with no arguments (\"stage\" mixing, 3 stages, 10 tubes, precipitate=True, main()'s feed, diafiltrate and precipitate yields). Hooks in pse_nlp_benchmarker.problems.hooks.prommis.diafiltration_cascade rebuild the DiafiltrationModel object: build (build_flowsheet) -> initialize (df.initialize, sequential + fixed-point recycle iterations) -> model_scaling (setup). df.initialize ends with model_scaling, which applies core.scale_model to the model in place; that is structural and must be replayed by every worker, so the hook runs initialize with it disabled and the config runs it as the next (setup) step.",
     "optimize": "main()'s optimization (hook optimize_set_up): unfix_dof (stage lengths, split fractions, recycle and side-stream flows, precipitator volumes and recycle split), diafiltrate flow <= 200 m3/h, add_costing (full costing), add_costing_objectives (minimize total annualized cost, precipitator Li and Co recovery lower bounds active), add_costing_scaling, recovery bounds 0.8 / 0.8 as in main(). The bounds are the config Params recovery_li / recovery_co; the hook replaces the flowsheet's prec_li_lb / prec_co_lb by the same constraints on them. main() solves a core.scale_model copy with plain ipopt; here the ground truth solves the (already in-place scaled) model with its own user scaling of the costing scaling_factor suffix.",
-    "step": "Precipitator Li recovery lower bound (Param recovery_li; the Co bound stays 0.8), easy to hard: 0.8 -> 0.84 / 0.87 / 0.897. Small and medium solve directly (231, 516 iterations; 0.89 also solves directly); 0.897 fails directly (infeasible, 2527 iterations) and continuation reaches it in 4 solves (HARD). The feasibility limit is about 0.8995: continuation toward 0.90 stalls at 0.8995, and toward 0.95 near 0.900. Large sits close to that limit, so it may become FAIL with a small upstream or platform change; 0.895 is the fallback. Tested 2026-12-03 (prommis 1.1.0)."
+    "step": "Precipitator Li recovery lower bound (Param recovery_li; the Co bound stays 0.8), easy to hard: 0.8 -> 0.84 / 0.87 / 0.897. Small and medium solve directly (231, 516 iterations; 0.89 also solves directly); 0.897 fails directly (infeasible, 2527 iterations) and continuation reaches it in 4 solves (HARD). The feasibility limit is about 0.8995: continuation toward 0.90 stalls at 0.8995, and toward 0.95 near 0.900. Large sits close to that limit, so it may become FAIL with a small upstream or platform change; 0.895 is the fallback. Tested 2026-12-03 (prommis 1.1.0).",
+    "ground_truth": "ipopt-watertap: main() solves with Ipopt through the v1 (legacy) interface; ipopt-watertap is the benchmark's v1 Ipopt config."
   },
   "tracks": [
     "optimize"

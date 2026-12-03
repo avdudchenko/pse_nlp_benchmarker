@@ -3,6 +3,7 @@
   "id": "prommis.diafiltration_two_salt",
   "schema_version": 1,
   "package": "prommis",
+  "ground_truth": "ipopt-watertap",
   "description": "Single spiral-wound diafiltration module for LiCl + CoCl2 with the multi-component (common anion) membrane model: discretized along the module length, the boundary layer and the membrane thickness (prommis.nanofiltration.diafiltration_flowsheet_two_salt); square only.",
   "tags": [
     "membrane",
@@ -14,7 +15,8 @@
     "entry": "main() builds the model inline, so hooks in pse_nlp_benchmarker.problems.hooks.prommis.diafiltration_two_salt split it in main()'s order: build (property packages, feed/product blocks, MultiComponentDiafiltration with boundary layer, NFE 10/5/5, fix_variables with main()'s feed: 12.5 m3/h feed, 3.75 m3/h diafiltrate) -> initialize_membrane (initialize) -> add_and_connect_streams from the flowsheet module (setup: arcs to the feed and product blocks).",
     "square": "main()'s square solve (upstream solves it through core.scale_model; here the ground truth solves the model directly with its own user scaling).",
     "optimize": "None. The flowsheet has no costing or optimization, and no clearly meaningful objective without one, so the problem runs the square track only.",
-    "step": "Square: feed flow (fs.membrane.feed_flow_volume[0], m3/h), easy to hard: 12.5 -> 10 / 8 / 7, at fixed applied pressure (10 bar), membrane size and diafiltrate flow 3.75 m3/h. Lower feed at fixed pressure drives the stage cut toward 1: retentate outlet flow 6.1 -> 3.4 / 1.1 / 0.13 m3/h. All solve directly. Below about 6.5 m3/h the retentate dries out: 6.0-6.2 still 'solve' directly with retentate flows of 1e-3 m3/h and less, and 5.5 is reached only by continuation (HARD) at a non-physical point (retentate flow 1e-5 m3/h, Co 66 M), so values below 7 were not used. Applied pressure was also tried as the step (10 -> 15, 18 solve directly, 19 bar infeasible), with the same dry-out limit. Tested 2026-12-03 (prommis 1.1.0)."
+    "step": "Square: feed flow (fs.membrane.feed_flow_volume[0], m3/h), easy to hard: 12.5 -> 10 / 8 / 7, at fixed applied pressure (10 bar), membrane size and diafiltrate flow 3.75 m3/h. Lower feed at fixed pressure drives the stage cut toward 1: retentate outlet flow 6.1 -> 3.4 / 1.1 / 0.13 m3/h. All solve directly. Below about 6.5 m3/h the retentate dries out: 6.0-6.2 still 'solve' directly with retentate flows of 1e-3 m3/h and less, and 5.5 is reached only by continuation (HARD) at a non-physical point (retentate flow 1e-5 m3/h, Co 66 M), so values below 7 were not used. Applied pressure was also tried as the step (10 -> 15, 18 solve directly, 19 bar infeasible), with the same dry-out limit. Tested 2026-12-03 (prommis 1.1.0).",
+    "ground_truth": "ipopt-watertap: main() solves with Ipopt through the v1 (legacy) interface; ipopt-watertap is the benchmark's v1 Ipopt config."
   },
   "entry": {
     "module": "prommis.nanofiltration.diafiltration_flowsheet_two_salt",
