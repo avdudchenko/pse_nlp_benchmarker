@@ -1,15 +1,19 @@
 name: benchmark
 
-# The benchmark run (PLAN.md M5).
+# The benchmark run (PLAN.md M5, M8, M9).
 #
 # plan -> run (one job per problem) -> merge (+ commit to the `data` branch) -> deploy (Pages)
 #
-# - workflow_dispatch: the real run. Problems and solvers default to benchmarks.yaml.
-#   Results go to data:results/YYYY-MM/; re-running a month replaces it.
+# - schedule: the monthly run, 06:00 UTC on the 1st, everything in benchmarks.yaml,
+#   published. Results go to data:results/YYYY-MM/.
+# - workflow_dispatch: a manual run. Problems and solvers default to benchmarks.yaml;
+#   publish=false runs everything without committing or deploying. Re-running a month
+#   replaces it.
 # - pull_request (smoke): the whole pipeline on the toy problem with a few solvers.
 #   It builds the site as an artifact and does not commit or deploy.
-# The monthly cron is added in M9.
 on:
+  schedule:
+    - cron: "0 6 1 * *"
   workflow_dispatch:
     inputs:
       problems:
@@ -67,6 +71,8 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             args+=(--problems test.toy --solvers ipopt-watertap,ipopt_v2,pounce_v2,uno_ipopt)
             publish=false
+          elif [ "$EVENT" = "schedule" ]; then
+            publish=true                      # the monthly run: everything, published
           else
             [ -n "$IN_PROBLEMS" ] && args+=(--problems "$IN_PROBLEMS")
             [ -n "$IN_SOLVERS" ] && args+=(--solvers "$IN_SOLVERS")

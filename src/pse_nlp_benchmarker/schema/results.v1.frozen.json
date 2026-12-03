@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "top": {
+    "required": [
+      "schema_version",
+      "run_id",
+      "started_at",
+      "finished_at",
+      "settings",
+      "environment",
+      "cases"
+    ],
+    "properties": [
+      "cases",
+      "environment",
+      "finished_at",
+      "run_id",
+      "schema_version",
+      "settings",
+      "started_at"
+    ]
+  },
+  "settings": {
+    "required": [
+      "problems",
+      "solvers",
+      "tracks",
+      "time_limit_s",
+      "residual_tol"
+    ],
+    "properties": [
+      "agreement_rtol",
+      "excluded",
+      "ground_truth",
+      "problems",
+      "residual_abs_floor",
+      "residual_abs_tol",
+      "residual_tol",
+      "solvers",
+      "steps",
+      "time_limit_s",
+      "timeout_margin_s",
+      "tracks"
+    ]
+  },
+  "case": {
+    "required": [
+      "case_id",
+      "problem",
+      "track",
+      "step",
+      "solver",
+      "status",
+      "verified_solved",
+      "iterations",
+      "retries",
+      "wall_time_s",
+      "options_check",
+      "error"
+    ],
+    "properties": [
+      "agreement",
+      "build_time_s",
+      "case_id",
+      "case_info",
+      "error",
+      "exclusion_reason",
+      "feasibility",
+      "iterations",
+      "key_outputs",
+      "log_path",
+      "objective",
+      "options",
+      "options_check",
+      "problem",
+      "retries",
+      "scored",
+      "size",
+      "solver",
+      "solver_info",
+      "solver_time_s",
+      "status",
+      "step",
+      "termination_message",
+      "track",
+      "verification",
+      "verified_solved",
+      "wall_time_s",
+      "worker_output_path"
+    ]
+  }
+}

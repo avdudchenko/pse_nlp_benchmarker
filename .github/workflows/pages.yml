@@ -32,7 +32,7 @@ jobs:
           dir=$(dirname "data/$rel")
           mkdir -p run && cp "data/$rel" run/results.json
           [ -f "$dir/logs.tar.gz" ] && tar -xzf "$dir/logs.tar.gz" -C run
-          pse-bench report run --out site
+          pse-bench report run --out site --history data/results   # changes + trends pages
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/

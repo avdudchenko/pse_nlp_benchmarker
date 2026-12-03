@@ -1590,7 +1590,23 @@ runs to begin with.
 
 ---
 
-### M9 — v1.0: scheduled monthly benchmark
+### M9 — v1.0: scheduled monthly benchmark (in progress, 2026-12-03)
+
+**Done:**
+- Monthly schedule (`0 6 1 * *`, 06:00 UTC on the 1st) in `benchmark.yml`. Scheduled
+  runs publish; `workflow_dispatch` is kept. `pages.yml` redeploys with the history
+  (changes and trends pages).
+- Results schema v1 frozen. `docs/results-schema.md` holds the change policy;
+  `migrate.py` is the upgrade path every reader goes through;
+  `schema/results.v1.frozen.json` and `test_migrate.py` guard v1's surface.
+  `settings.ground_truth` is declared.
+- `CONTRIBUTING.md`: adding a problem, a solver, an options variant; schema changes.
+- README: site link, a summary of the method, and how to reproduce a past run (in
+  `docs/results-schema.md`).
+
+**Open:** the `v1.0.0` tag, after the exit criteria below (two consecutive scheduled
+runs and the change panel across them) and the owner's go-ahead.
+
 
 **Goal:** the benchmark runs unattended every month and is documented well enough for
 others to contribute.

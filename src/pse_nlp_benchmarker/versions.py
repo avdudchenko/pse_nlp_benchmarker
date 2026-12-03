@@ -32,6 +32,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from pse_nlp_benchmarker.migrate import SchemaVersionError, migrate_results
+
 ITER_RTOL = 0.10
 
 # dependencies that can change a case's result, by solver family prefix and by package
@@ -189,8 +191,8 @@ def load_history(path: str | Path, before: str | None = None) -> list[tuple[str,
         if before and month >= before:
             continue
         try:
-            runs.append((month, json.loads(f.read_text(encoding="utf-8"))))
-        except (OSError, json.JSONDecodeError):
+            runs.append((month, migrate_results(json.loads(f.read_text(encoding="utf-8")))))
+        except (OSError, json.JSONDecodeError, SchemaVersionError):
             continue
     return runs
 
