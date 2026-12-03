@@ -1459,7 +1459,7 @@ combined ground-truth `config check` passes 56/56 locally.
 
 | Problem | Flowsheet | Tracks | Ground truth | Hard steps |
 |---|---|---|---|---|
-| uky | UKy REE plant (leaching, solvent extraction, precipitation, QGESS costing) | square, optimize | ipopt_v2_presolve | square (solid feed ×2, run-dependent) |
+| uky | UKy REE plant (leaching, solvent extraction, precipitation, QGESS costing) | square, optimize | ipopt_v2_presolve | none (steps kept below the run-dependent limit) |
 | solvent_extraction | 3-stage steady solvent extraction | square, optimize | ipopt_v2_presolve | none |
 | mixer_settler | 3-stage mixer-settler extraction | square, optimize | ipopt_v2_presolve | square large, optimize large |
 | diafiltration | 3-stage Li/Co diafiltration cascade, costed | square, optimize | ipopt-watertap | optimize large |
@@ -1493,9 +1493,10 @@ ground-truth column.
 - Linux CI exposed the same issue on WaterTAP: `bsm2_electronp`'s mixer MX2
   initialization stalls at a 1.49e-8 round-off violation. Its hook retries a failed
   unit initialization once with `constr_viol_tol` = 1e-6.
-- Direct solves near feasibility limits are not always reproducible (UKy square:
-  ×2 failed directly in one check and solved in another), so hard-step labels can move
-  between runs and platforms.
+- Results near feasibility limits are not always reproducible, even on one platform.
+  UKy square at ×2.1 solid feed was reached in one Linux CI run and not even by
+  continuation in the next, so its square steps stop at ×1.8, inside the range every run
+  solved. Hard-step labels in general can move between runs and platforms.
 
 **Goal:** PrOMMiS flowsheets are added in their own environment.
 
