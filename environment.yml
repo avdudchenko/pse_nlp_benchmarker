@@ -13,4 +13,4 @@ dependencies:
   - python=3.12
   - pip
   - pip:
-      - -e .[test,watertap,pounce,uno]
+      - -e .[test,watertap,prommis,pounce,uno]

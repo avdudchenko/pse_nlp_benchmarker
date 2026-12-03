@@ -193,6 +193,8 @@ class SiteBuilder:
         body.append('<div class="card"><h3>Verified-solved rate per solver config</h3>'
                     '<p class="sub">Scored solves only: cases where the ground truth reached a verified solution.</p>'
                     + svg.bar_rows("solved-bars", rows, fams) + self.solved_table(order) + "</div>")
+        if len(r.packages) > 1:
+            body.append(self.package_table(order))
 
         # performance profiles per variant
         body.append("<h2>Performance profiles</h2><p class=sub>Dolan–Moré profiles: the share of cases each solver "
@@ -222,7 +224,7 @@ class SiteBuilder:
             keys = [k for k in r.case_keys() if k[0] == pid]
             size = next((c.get("size") for k in keys for c in bk[k].values() if c.get("size")), None) or {}
             tracks = sorted({k[1] for k in keys}, key=lambda t: ("square", "optimize").index(t) if t in ("square", "optimize") else 9)
-            rows.append(f'<tr><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td><td>{e(", ".join(tracks))}</td>'
+            rows.append(f'<tr><td>{e(pid.split(".", 1)[0])}</td><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td><td>{e(", ".join(tracks))}</td>'
                         f'<td class=num>{len(keys)}</td><td class=num>{e(size.get("n_vars", "–"))}</td>'
                         f'<td class=num>{e(size.get("n_cons", "–"))}</td></tr>')
         excluded = r.results.get("settings", {}).get("excluded") or []
@@ -230,9 +232,28 @@ class SiteBuilder:
         ex_html = (f"<h3>Excluded flowsheets ({len(excluded)})</h3><p class=sub>Not benchmarked on purpose, with the "
                    "reason (from <code>benchmarks.yaml</code>).</p><div class=table-wrap><table><thead><tr><th>Flowsheet</th>"
                    f"<th>Reason</th></tr></thead><tbody>{ex}</tbody></table></div>") if excluded else ""
-        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Problem</th>'
+        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Package</th><th>Problem</th>'
                 '<th>Tracks</th><th class=num>Cases</th><th class=num>Variables</th><th class=num>Constraints</th>'
                 f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{ex_html}</div>')
+
+    def package_table(self, order) -> str:
+        """Verified-solved counts per solver config, split by flowsheet package."""
+        r = self.r
+        per = {p: {x["solver"]: x for x in r.solved_summary(p)} for p in r.packages}
+        head = "".join(f"<th class=num>{e(p)}</th>" for p in r.packages)
+        rows = []
+        for x in order:
+            cells = []
+            for p in r.packages:
+                y = per[p].get(x["solver"])
+                cells.append(f"<td class=num>{y['verified']}/{y['n']} ({pct(y['rate'])})</td>" if y and y["n"] else "<td class=num>–</td>")
+            rows.append(f"<tr><td>{e(self.labels[x['solver']])}</td>{''.join(cells)}</tr>")
+        n_prob = {p: sum(1 for q in r.problems if q.split('.', 1)[0] == p) for p in r.packages}
+        sub = ", ".join(f"{e(p)}: {n} problems" for p, n in n_prob.items())
+        return ('<div class="card"><h3>Verified-solved by package</h3>'
+                f'<p class="sub">Scored solves per flowsheet package ({sub}). The matrix page filters by package.</p>'
+                f'<div class=table-wrap><table><thead><tr><th>Solver</th>{head}</tr></thead><tbody>'
+                + "".join(rows) + "</tbody></table></div></div>")
 
     def solved_table(self, order) -> str:
         rows = []

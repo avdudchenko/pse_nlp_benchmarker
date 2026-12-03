@@ -52,6 +52,10 @@ FAILED_STATUSES = {"infeasible", "max_iter", "time_limit", "restoration_failed",
 SETUP_STATUSES = {"build_failed", "state_failed", "config_failed"}
 
 
+def package_of(problem: str) -> str:
+    return problem.split(".", 1)[0]
+
+
 def family_and_variant(solver: str) -> tuple[str, str]:
     for suffix, variant in (("_presolve", "presolve"), ("_wtscale", "wtscale")):
         if solver.endswith(suffix):
@@ -118,6 +122,11 @@ class Report:
                 seen.append(c["problem"])
         return seen
 
+    @property
+    def packages(self) -> list[str]:
+        """Flowsheet packages in this run (the problem id prefix: watertap, prommis, ...)."""
+        return list(dict.fromkeys(package_of(p) for p in self.problems))
+
     def case_keys(self) -> list[tuple[str, str, str]]:
         keys = []
         for c in self.cases:
@@ -150,10 +159,11 @@ class Report:
         return out
 
     # ---------------------------------------------------------------- tables
-    def solved_summary(self) -> list[dict]:
+    def solved_summary(self, package: str | None = None) -> list[dict]:
+        """Per-solver verified-solved counts over scored cases (of one package, if given)."""
         rows = []
         for s in self.solvers:
-            cs = self.scored(s)
+            cs = [c for c in self.scored(s) if package is None or package_of(c["problem"]) == package]
             n_ok = sum(c["verified_solved"] for c in cs)
             claimed_bad = sum(cell_state(c) == "unverified" for c in cs)
             statuses = Counter(c["status"] for c in cs if not c["verified_solved"])

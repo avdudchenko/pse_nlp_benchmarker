@@ -1,0 +1,102 @@
+{
+  "$schema": "../schema.json",
+  "id": "prommis.diafiltration",
+  "schema_version": 1,
+  "package": "prommis",
+  "description": "Three-stage Li/Co diafiltration cascade with recycle (constant sieving coefficient membranes, MSContactor stages, mixers) and the PrOMMiS diafiltration cost model (prommis.nanofiltration.diafiltration).",
+  "tags": [
+    "membrane",
+    "diafiltration",
+    "steady-state",
+    "costing",
+    "recycle"
+  ],
+  "notes": {
+    "entry": "As main(): build_model, add_costing (setup), initialize_model (initialize).",
+    "square": "main()'s square solve: stage lengths fixed at 10 m each, feed 100 m3/h at stage 3 element 10, diafiltrate 30 m3/h (Li recovery 0.0033, total annualized cost 1.489e5 $/yr).",
+    "optimize": "main()'s optimization: minimize total annualized cost over the three stage lengths, with Li recovery >= 0.95 and Co recovery >= 0.635. Hook pse_nlp_benchmarker.problems.hooks.prommis.diafiltration:optimize_set_up calls unfix_opt_variables, add_product_constraints (bounds are the config Params Li_recovery_bound / Co_recovery_bound), add_objective and set_scaling. Upstream leaves the lengths unbounded; the config bounds them to [0.1, 10000] m (the range used by prommis.uky.costing.diafiltration_flowsheet_optimization_example). Optimum: lengths 1174 / 590 / 765 m, cost 2.825e5 $/yr.",
+    "step": "Square: stage-3 membrane length (fs.stage3.length, membrane area at fixed width 1.5 m), easy to hard: 10 -> 100 / 200 / 225 m; more area at fixed flux draws more permeate from the stage-3 section upstream of the feed point. All three solve directly; 250 m is infeasible (continuation toward 250 stops near 233 m), so large sits just below the feasibility limit (no hard window found). Optimize: Co recovery lower bound (Param Co_recovery_bound), easy to hard: 0.635 -> 0.66 / 0.8 / 0.85. Small and medium solve directly (892 and 2832 iterations); 0.85 hits max_iter (3000) directly but continuation reaches it in 4 solves (HARD). Direct solves are not monotone in the target: 0.70 also hit max_iter (continuation-feasible) while 0.80 solved, so small was moved to 0.66. 0.90 fails directly too. The Li recovery bound was also tried: 0.96-0.995 solve directly, 0.999 is infeasible. Note: ipopt-watertap takes 519 iterations on optimize/base (upstream main() solves the same problem with plain IDAES ipopt). Tested 2026-12-03 (prommis 1.1.0)."
+  },
+  "entry": {
+    "module": "prommis.nanofiltration.diafiltration",
+    "build": {
+      "function": "build_model"
+    },
+    "steps": [
+      {
+        "function": "add_costing",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_model",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "params": {
+    "Li_recovery_bound": {
+      "value": 0.95
+    },
+    "Co_recovery_bound": {
+      "value": 0.635
+    }
+  },
+  "square": {},
+  "optimize": {
+    "hooks": [
+      "pse_nlp_benchmarker.problems.hooks.prommis.diafiltration:optimize_set_up"
+    ],
+    "unfix": [
+      {
+        "var": "fs.stage1.length",
+        "lb": 0.1,
+        "ub": 10000
+      },
+      {
+        "var": "fs.stage2.length",
+        "lb": 0.1,
+        "ub": 10000
+      },
+      {
+        "var": "fs.stage3.length",
+        "lb": 0.1,
+        "ub": 10000
+      }
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.stage3.length"
+      },
+      "values": {
+        "base": 10,
+        "small": 100,
+        "medium": 200,
+        "large": 225
+      }
+    },
+    "optimize": {
+      "target": {
+        "param": "Co_recovery_bound"
+      },
+      "values": {
+        "base": 0.635,
+        "small": 0.66,
+        "medium": 0.8,
+        "large": 0.85
+      }
+    }
+  },
+  "key_outputs": {
+    "total_annualized_cost": "{fs.costing.total_annualized_cost}",
+    "Li_recovery": "{fs.stage3.permeate_outlet.flow_vol[0.0]}*{fs.stage3.permeate_outlet.conc_mass_solute[0.0,Li]}/({fs.mix2.inlet_1.flow_vol[0.0]}*{fs.mix2.inlet_1.conc_mass_solute[0.0,Li]} + {fs.stage3.retentate_side_stream_state[0.0,10].flow_vol}*{fs.stage3.retentate_side_stream_state[0.0,10].conc_mass_solute[Li]})",
+    "Co_recovery": "{fs.stage1.retentate_outlet.flow_vol[0.0]}*{fs.stage1.retentate_outlet.conc_mass_solute[0.0,Co]}/({fs.mix2.inlet_1.flow_vol[0.0]}*{fs.mix2.inlet_1.conc_mass_solute[0.0,Co]} + {fs.stage3.retentate_side_stream_state[0.0,10].flow_vol}*{fs.stage3.retentate_side_stream_state[0.0,10].conc_mass_solute[Co]})",
+    "stage1_length": "{fs.stage1.length}",
+    "stage2_length": "{fs.stage2.length}",
+    "stage3_length": "{fs.stage3.length}",
+    "Li_permeate_conc": "{fs.stage3.permeate_outlet.conc_mass_solute[0.0,Li]}",
+    "Co_retentate_conc": "{fs.stage1.retentate_outlet.conc_mass_solute[0.0,Co]}",
+    "permeate_flow": "{fs.stage3.permeate_outlet.flow_vol[0.0]}"
+  }
+}

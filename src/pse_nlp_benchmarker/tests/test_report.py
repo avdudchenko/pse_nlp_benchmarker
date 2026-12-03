@@ -183,3 +183,18 @@ def test_report_cli(results, tmp_path):
     (run / "results.json").write_text(json.dumps(results))
     assert main(["report", str(run), "--out", str(tmp_path / "out")]) == 0
     assert (tmp_path / "out" / "index.html").exists()
+
+
+@pytest.mark.unit
+def test_package_breakdown(results, tmp_path):
+    gt = "ipopt-watertap"
+    results["cases"] += [case("prommis.p", "square", "base", gt, iterations=7),
+                         case("prommis.p", "square", "base", "ipopt_v2", verified=False, iterations=99)]
+    r = Report(results)
+    assert r.packages == ["watertap", "prommis"]
+    pr = {x["solver"]: x for x in r.solved_summary("prommis")}
+    assert (pr[gt]["verified"], pr[gt]["n"]) == (1, 1)
+    assert (pr["ipopt_v2"]["verified"], pr["ipopt_v2"]["n"]) == (0, 1)
+    assert pr["pounce_v2"]["n"] == 0
+    index = SiteBuilder(r, tmp_path / "site", None).build().read_text(encoding="utf-8")
+    assert "Verified-solved by package" in index and "<th class=num>prommis</th>" in index

@@ -255,11 +255,12 @@ def cmd_list(args) -> int:
 
 
 def main(argv=None) -> int:
-    from pse_nlp_benchmarker.state.cache import DEFAULT_CACHE_DIR
+    from pse_nlp_benchmarker.state.cache import default_cache_dir
 
     parser = argparse.ArgumentParser(prog="pse-bench", description="PSE NLP solver benchmark")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="benchmarks YAML (default: %(default)s)")
-    parser.add_argument("--state-cache", default=DEFAULT_CACHE_DIR, help="state cache dir (default: %(default)s)")
+    parser.add_argument("--state-cache", default=str(default_cache_dir()),
+                        help="state cache dir (default: $PSE_BENCH_STATE_CACHE or %(default)s)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_run = sub.add_parser("run", help="run benchmark cases")

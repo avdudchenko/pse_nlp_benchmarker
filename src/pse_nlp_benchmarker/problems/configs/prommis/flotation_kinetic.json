@@ -1,0 +1,68 @@
+{
+  "$schema": "../schema.json",
+  "id": "prommis.flotation_kinetic",
+  "schema_version": 1,
+  "package": "prommis",
+  "description": "Mountain Pass bastnaesite flotation circuit (rougher, scavenger, cleaner 1, cleaner 2, cleaners 3-4 with regrind recycle and cleaner-tails recycles), kinetic cell-balance banks with per-cell solid holdup.",
+  "tags": [
+    "flotation",
+    "mineral-processing",
+    "recycle",
+    "steady-state"
+  ],
+  "notes": {
+    "entry": "Follows main(): build_model -> set_model_inputs -> initialize_model(initialization_method='deterministic_streams') -> solve_model. solve_model first scales the expanded arc flow-equality constraints from current values (here an initialize step, scale_arc_flow_equalities) and then solves with ipopt (user-scaling, mu_strategy adaptive); the ground truth solves the same model with ipopt-watertap. add_feed_scale (setup, after initialization) replaces the five fixed fresh-feed component flows by base flow x fs.feed_scale (fixed at 1), so throughput is one fixed variable; at 1 it is exactly main()'s square problem.",
+    "square": "main()'s square simulation (421 unknowns). From the deterministic-stream initialization the base solve takes 2 iterations.",
+    "optimize": "None: the flowsheet has no costing or optimization, and no design objective is defined upstream. Square track only.",
+    "step": "Fresh feed rate (fs.feed_scale, relative to the 1700 t/d plant basis), lowered from 1.0 (turndown): 0.5 / 0.3 / 0.17. With fixed cell geometry and holdup, the first-order flotation flow k_cb*M approaches the cell feed as the feed drops, so the cell-cascade equations get stiff and finally infeasible. Tested 2026-12-03 with config check (ipopt-watertap from the solved base): 0.45 solves directly in 94 iterations, 0.35/0.25/0.2 in 89/96/114, 0.18/0.17/0.16 in 134/143/222; 0.15, 0.12 and 0.1 converge to local infeasibility directly and continuation does not reach them either, so the feasibility wall is between 0.16 and 0.15 and ipopt-watertap solves directly right up to it (no hard window). Raising the feed is not used: x5 solves in 7 iterations, but x10 and x20 stop with 'search direction too small' and continuation stalls near x7.6. Note: an earlier probe that fixed the five feed flows directly (no fs.feed_scale) was much harder for ipopt-watertap (x0.54 hit max_iter); the single-variable form is easier because the Jacobian scaling differs.",
+    "skipped_variants": "The fixed-recovery flowsheet (140 unknowns, linear mass balances at fixed recoveries) is too simple to discriminate between solvers; the kinetic closed-form flowsheet (165 unknowns) is the same circuit with closed-form bank recoveries, a near-duplicate of this one with less nonlinearity."
+  },
+  "entry": {
+    "module": "prommis.flotation.mountain_pass_flotation_kinetic_cell_balance_flowsheet",
+    "build": {
+      "function": "build_model"
+    },
+    "steps": [
+      {
+        "function": "set_model_inputs",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_model",
+        "kind": "initialize",
+        "kwargs": {
+          "initialization_method": "deterministic_streams"
+        }
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.prommis.flotation_kinetic:scale_arc_flow_equalities",
+        "kind": "initialize"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.prommis.flotation_kinetic:add_feed_scale",
+        "kind": "setup"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.feed_scale"
+      },
+      "values": {
+        "base": 1.0,
+        "small": 0.5,
+        "medium": 0.3,
+        "large": 0.17
+      }
+    }
+  },
+  "key_outputs": {
+    "REO_recovery_pct": "100 * {fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[REO]} / {fs.conditioning.properties[0.0].flow_mass_comp[REO]}",
+    "REO_grade_pct": "100 * {fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[REO]} / ({fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[REO]} + {fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[CaO]} + {fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[BaO]} + {fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[SrO]} + {fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[inert_gangue]})",
+    "rougher_REO_recovery": "{fs.rougher.recovery[0.0,REO]}",
+    "cleaner1_REO_recovery": "{fs.cleaner1.recovery[0.0,REO]}",
+    "concentrate_REO_flow": "{fs.cleaners34.properties_concentrate[0.0].flow_mass_comp[REO]}"
+  }
+}

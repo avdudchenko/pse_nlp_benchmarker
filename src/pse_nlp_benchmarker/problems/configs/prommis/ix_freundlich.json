@@ -1,0 +1,95 @@
+{
+  "$schema": "../schema.json",
+  "id": "prommis.ix_freundlich",
+  "schema_version": 1,
+  "package": "prommis",
+  "description": "Multicomponent ion exchange column (Clark/Freundlich breakthrough model, 30 trapezoids) for six REEs (La, Dy, Ho, Er, Yb, Sm) on resin S950, with IX costing and REE revenue.",
+  "tags": [
+    "ion-exchange",
+    "REE",
+    "steady-state",
+    "costing"
+  ],
+  "notes": {
+    "entry": "Follows main(): build_model -> add_data, build_clark, set_bounds, set_operating_conditions (one setup hook, setup_model, with main()'s settings: resin S950, target La, 30 trapezoids, c_trap_min 1e-3, single-use regenerant; the hook only supplies the data-file paths and the pandas breakthrough table) -> initialize_system -> set_scaling (value-based scaling factors, kept in the state) -> main()'s first solve with ipopt_v2 (solve_initialization) -> add_costing (setup) -> initialize_system. add_feed_scale (setup, last) replaces the fixed inlet molar flows of water and the six REEs by base flow x fs.feed_scale (fixed at 1). setup_model also stores bed_depth/bed_diameter (read from pandas) as Python floats; bed_depth is otherwise a numpy.int64 that ModelState.save cannot write to JSON.",
+    "square": "main()'s second square solve (with costing, after re-initialization); 7 iterations from the initialized state.",
+    "optimize": "Flowsheet's own run_optimization(target_component='La'), as in main(): frees the six normalized breakthrough concentrations, bed depth and bed diameter (bounds 0.01-100 m from set_bounds), requires C/C0 at breakthrough = 0.999 for La and >= 0.9 for the others, and minimizes annualized capital (15-year life) + fixed operating cost - REE revenue (fs.obj). Base optimum: bed depth 2.25 m, diameter at its 0.01 m lower bound (48 iterations).",
+    "step": "Square: La breakthrough concentration (fs.unit_ix.conc_comp_norm_breakthrough[La], C/C0 at the end of the service cycle), raised toward full bed utilization: 0.99 -> 0.993 / 0.996 / 0.999. 0.993 and 0.996 solve directly (7 and 12 iterations); 0.999 fails directly (local infeasibility after 306 iterations) and continuation reaches it in 4 solves, so it is a hard case (config check 2026-12-03). The feed rate is not usable in the square form: at fixed bed size any increase (x1.01) is infeasible, because the first trapezoid's breakthrough time drops below the fixed period-0 time (1e-3 s); decreases solve easily down to x0.1 (18 iterations) and fail at x0.05. Optimize: column feed rate (fs.feed_scale) at constant feed concentrations, scaled up x2 / x5 / x10. All solve directly (74 / 39 / 42 iterations); the bed depth grows with the flow while the diameter stays at its lower bound, and recoveries are unchanged. Lower feeds (x0.5 / x0.2 / x0.05) also solve directly (42 / 60 / 45); no hard window found in the optimize form."
+  },
+  "entry": {
+    "module": "prommis.ion_exchange.ix_freundlich_multicomponent_example",
+    "build": {
+      "function": "build_model"
+    },
+    "steps": [
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.prommis.ix_freundlich:setup_model",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize"
+      },
+      {
+        "function": "set_scaling",
+        "kind": "initialize"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.prommis.ix_freundlich:solve_initialization",
+        "kind": "initialize"
+      },
+      {
+        "function": "add_costing",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.prommis.ix_freundlich:add_feed_scale",
+        "kind": "setup"
+      }
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": [
+      "pse_nlp_benchmarker.problems.hooks.prommis.ix_freundlich:run_optimization"
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.unit_ix.conc_comp_norm_breakthrough[La]"
+      },
+      "values": {
+        "base": 0.99,
+        "small": 0.993,
+        "medium": 0.996,
+        "large": 0.999
+      }
+    },
+    "optimize": {
+      "target": {
+        "var": "fs.feed_scale"
+      },
+      "values": {
+        "base": 1.0,
+        "small": 2.0,
+        "medium": 5.0,
+        "large": 10.0
+      }
+    }
+  },
+  "key_outputs": {
+    "objective_annual_net_cost": "{fs.unit_ix.costing.capital_cost} / 15 + {fs.unit_ix.costing.fixed_operating_cost} - {fs.unit_ix.expected_annual_profit_ree}",
+    "capital_cost": "{fs.unit_ix.costing.capital_cost}",
+    "annual_REE_revenue": "{fs.unit_ix.expected_annual_profit_ree}",
+    "bed_depth": "{fs.unit_ix.bed_depth}",
+    "bed_diameter": "{fs.unit_ix.bed_diameter}",
+    "La_recovery_pct": "{fs.unit_ix.recovery_comp[La]}",
+    "Dy_recovery_pct": "{fs.unit_ix.recovery_comp[Dy]}",
+    "breakthrough_time_La": "{fs.unit_ix.breakthrough_time[La]}"
+  }
+}

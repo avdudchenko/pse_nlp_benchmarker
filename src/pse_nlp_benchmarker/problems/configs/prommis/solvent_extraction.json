@@ -1,0 +1,52 @@
+{
+  "$schema": "../schema.json",
+  "id": "prommis.solvent_extraction",
+  "schema_version": 1,
+  "package": "prommis",
+  "description": "Steady-state 3-stage counter-current solvent extraction of rare earth elements from a sulfuric acid leach solution with DEHPA in kerosene (prommis.solvent_extraction.solvent_extraction_steady, no holdup).",
+  "tags": ["solvent-extraction", "REE", "steady-state"],
+  "notes": {
+    "entry": "Follows main(dosage=5, number_of_stages=3, has_holdup=False): build_model, then set_inputs and scale_model (setup), then initialize_steady_model (initialize).",
+    "square": "main()'s square solve (ipopt_v2): all inlet conditions fixed, 0 DOF (159 variables). Base point: Dy recovery 0.9751, Sc 0.914, Fe 0.149, raffinate pH 1.40.",
+    "optimize": "The flowsheet has no optimization or costing. Added the classic solvent-extraction design question: minimize the organic-to-aqueous flow ratio (O/A) over the organic feed flow [5, 500] L/h, at the flowsheet's 5% DEHPA dosage, subject to Dy recovery (1 - raffinate/feed Dy mass flow) >= dy_recovery_target. 1 DOF, the recovery constraint is active at the optimum. Base target 0.95 (below the square point's 0.975, so the optimizer moves): O/A 0.73 (organic 45.2 L/h). Freeing the DEHPA concentration as well was tried (objective DEHPA mass flow): the optimum always sits at the dosage upper bound, so it adds nothing and was dropped.",
+    "step": "Square: free acid in the aqueous feed (conc_mass_comp[H], mg/L), easy to hard: 10.75 -> 30 / 100 / 1000 (raffinate pH 1.40 -> 1.27 / 0.94 / 0.00; Dy recovery 0.975 -> 0.89 / 0.31 / 0.003). ipopt-watertap solves all directly (4 / 43 / 56 iterations); 3000 and 10000 mg/L also solve directly (pH < 0, no extraction left), so there is no hard window. Feed flow was tried first (62 -> 5000 L/h): all solve in 8 iterations, too easy. Optimize: Dy recovery target 0.95 -> 0.99 / 0.998 / 0.9988 (organic 93.6 / 234 / 467 L/h). The organic-flow upper bound (500 L/h, O/A ~8) puts the feasibility wall at about 0.99882; 0.999 needs 866 L/h, so it is infeasible: ipopt-watertap reports local infeasibility and continuation does not reach it. All steps solve directly (11 / 20 / 68 iterations). Tested 2026-12-03 (prommis 1.1.0)."
+  },
+  "entry": {
+    "module": "prommis.solvent_extraction.solvent_extraction_steady",
+    "build": {"function": "build_model", "kwargs": {"dosage": 5, "number_of_stages": 3, "has_holdup": false}},
+    "steps": [
+      {"function": "set_inputs", "kind": "setup", "kwargs": {"dosage": 5, "has_holdup": false}},
+      {"function": "scale_model", "kind": "setup"},
+      {"function": "initialize_steady_model", "kind": "initialize"}
+    ]
+  },
+  "params": {"dy_recovery_target": {"value": 0.95}},
+  "square": {},
+  "optimize": {
+    "unfix": [
+      {"var": "fs.solex.mscontactor.organic_inlet_state[0.0].flow_vol", "lb": 5, "ub": 500, "units": "L/h"}
+    ],
+    "constraints": {
+      "dy_recovery": "1 - {fs.solex.mscontactor.aqueous[0.0,3].conc_mass_comp[Dy]} * {fs.solex.mscontactor.aqueous[0.0,3].flow_vol} / ({fs.solex.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Dy]} * {fs.solex.mscontactor.aqueous_inlet_state[0.0].flow_vol}) >= {dy_recovery_target}"
+    },
+    "objective": {"expr": "{fs.solex.mscontactor.organic_inlet_state[0.0].flow_vol} / {fs.solex.mscontactor.aqueous_inlet_state[0.0].flow_vol}", "sense": "minimize"}
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.solex.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[H]"},
+      "values": {"base": 10.75, "small": 30, "medium": 100, "large": 1000}
+    },
+    "optimize": {
+      "target": {"param": "dy_recovery_target"},
+      "values": {"base": 0.95, "small": 0.99, "medium": 0.998, "large": 0.9988}
+    }
+  },
+  "key_outputs": {
+    "Dy_recovery": "1 - {fs.solex.mscontactor.aqueous[0.0,3].conc_mass_comp[Dy]} * {fs.solex.mscontactor.aqueous[0.0,3].flow_vol} / ({fs.solex.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Dy]} * {fs.solex.mscontactor.aqueous_inlet_state[0.0].flow_vol})",
+    "Sc_recovery": "1 - {fs.solex.mscontactor.aqueous[0.0,3].conc_mass_comp[Sc]} * {fs.solex.mscontactor.aqueous[0.0,3].flow_vol} / ({fs.solex.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Sc]} * {fs.solex.mscontactor.aqueous_inlet_state[0.0].flow_vol})",
+    "Fe_recovery": "1 - {fs.solex.mscontactor.aqueous[0.0,3].conc_mass_comp[Fe]} * {fs.solex.mscontactor.aqueous[0.0,3].flow_vol} / ({fs.solex.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Fe]} * {fs.solex.mscontactor.aqueous_inlet_state[0.0].flow_vol})",
+    "organic_flow": "{fs.solex.mscontactor.organic_inlet_state[0.0].flow_vol}",
+    "aqueous_feed_flow": "{fs.solex.mscontactor.aqueous_inlet_state[0.0].flow_vol}",
+    "raffinate_pH": "{fs.solex.mscontactor.aqueous[0.0,3].pH_phase[liquid]}"
+  }
+}
