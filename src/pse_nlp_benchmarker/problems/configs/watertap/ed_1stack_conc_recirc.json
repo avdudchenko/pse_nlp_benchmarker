@@ -1,0 +1,48 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.ed_1stack_conc_recirc",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Feed-and-bleed electrodialysis: one 1D ED stack (constant voltage, Nernst diffusion layer, non-ohmic potentials, Darcy-Weisbach pressure drop) with concentrate recirculation, pumps and costing (electrodialysis_1stack_conc_recirc).",
+  "tags": ["ED", "electrodialysis", "1D", "recycle", "steady-state", "costing", "MCAS"],
+  "notes": {
+    "optimize": "main()'s optimization as a hook (hooks/watertap/ed_1stack_conc_recirc.py:optimize_set_up, the lines are inline in main()): minimize LCOW over the applied voltage (0.1 V to 1.5x the limiting-current voltage at the solved square point), cell pair number (10-1000) and cell length, with product Na+ fixed at 1.7094 mol/m3 (about 100 ppm). The integer rounding re-solve is left out. main() leaves the cell length unbounded; the config bounds it to 0.5-20 m, without which ipopt-watertap failed in restoration at recovery 0.75 (2026-12-02). Optimum: cell length and voltage interior-looking (4.8-8.7 m, 15-19 V; whether the voltage is at its computed upper bound was not checked), cell pair number falls with recovery and reaches its lower bound (10) at 0.85.",
+    "step": "Flowsheet volumetric water recovery (fs.recovery_vol_H2O, fixed in both forms by main()), easy to hard (higher). The concentrate bleed split adjusts. Base 0.7. Square large (0.96) is not solved directly by ipopt-watertap (unverified point) but is reached by continuation. Optimize solved directly up to 0.87; 0.88 is not reached by continuation, so the optimize track has no hard step."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.electrodialysis.electrodialysis_1stack_conc_recirc",
+    "build": {"function": "build", "kwargs": {"ED_1D": true}},
+    "steps": [
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap.ed_1stack_conc_recirc:set_operating_conditions", "kind": "setup"},
+      {"function": "initialize_system", "kind": "initialize", "kwargs": {"ED_1D": true}}
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["pse_nlp_benchmarker.problems.hooks.watertap.ed_1stack_conc_recirc:optimize_set_up"],
+    "unfix": [
+      {"var": "fs.EDstack.cell_length", "lb": 0.5, "ub": 20, "units": "m"}
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.recovery_vol_H2O"},
+      "values": {"base": 0.7, "small": 0.75, "medium": 0.93, "large": 0.96}
+    },
+    "optimize": {
+      "target": {"var": "fs.recovery_vol_H2O"},
+      "values": {"base": 0.7, "small": 0.75, "medium": 0.85, "large": 0.87}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.recovery_vol_H2O}",
+    "voltage_applied": "{fs.EDstack.voltage_applied[0.0]}",
+    "cell_pair_num": "{fs.EDstack.cell_pair_num}",
+    "cell_length": "{fs.EDstack.cell_length}",
+    "membrane_area": "{fs.mem_area}",
+    "product_salinity": "{fs.product_salinity}",
+    "disposal_salinity": "{fs.disposal_salinity}"
+  }
+}

@@ -53,7 +53,8 @@ def results():
     ]
     return {
         "schema_version": 1, "run_id": "TEST", "started_at": "t0", "finished_at": "t1",
-        "settings": {"solvers": [gt, a, b, "pounce_v2"]},
+        "settings": {"solvers": [gt, a, b, "pounce_v2"],
+                     "excluded": [{"problem": "watertap.excluded_one", "reason": "needs <dynamic> solve"}]},
         "environment": {"packages": {"pyomo": "6.11.0"}, "executables": {}}, "cases": cases,
     }
 
@@ -135,13 +136,16 @@ def test_step_robustness(results):
 def test_site_builds_and_escapes(results, tmp_path):
     index = SiteBuilder(Report(results), tmp_path / "site", None).build()
     site = tmp_path / "site"
-    for page in ("index.html", "steps.html", "presolve.html", "retries.html", "matrix.html", "environment.html",
+    for page in ("index.html", "steps.html", "presolve.html", "hard.html", "retries.html", "matrix.html", "environment.html",
                  "problems/watertap.x.html", "problems/watertap.y.html", "assets/style.css", "assets/app.js",
                  "data/results.json"):
         assert (site / page).exists(), page
     text = index.read_text(encoding="utf-8")
     assert "2/3 (67%)" in text  # ipopt_v2 verified-solved rate
     assert "Wall-clock times can be inaccurate" in text
+    assert "Excluded flowsheets (1)" in text and "watertap.excluded_one" in text
+    assert "needs &lt;dynamic&gt; solve" in text  # reasons are escaped too
+    assert 'href="problems/watertap.y.html"' in text  # coverage table links each problem
     for page in site.rglob("*.html"):
         body = page.read_text(encoding="utf-8")
         assert "<script>alert(1)</script>" not in body, page  # untrusted label escaped
@@ -154,6 +158,20 @@ def test_site_builds_and_escapes(results, tmp_path):
     assert 'class="state unscored"' in matrix
     retries = (site / "retries.html").read_text(encoding="utf-8")
     assert "mu_strategy_fallback" in retries and "5 + 7" in retries
+
+
+@pytest.mark.unit
+def test_hard_cases(results):
+    # mark watertap.x/optimize/large as a hard case proven by continuation
+    for c in results["cases"]:
+        if c["case_id"].startswith("watertap.x/optimize/large/"):
+            c["feasibility"] = {"evidence": "continuation", "ground_truth_direct": False,
+                                "continuation": {"solves": 7, "status": "feasible"}}
+    rep = Report(results)
+    assert rep.hard_keys() == [("watertap.x", "optimize", "large")]
+    summ = {x["solver"]: x for x in rep.hard_summary()}
+    assert summ["ipopt_v2_presolve"]["solved"] == 1 and summ["ipopt_v2"]["solved"] == 0
+    assert "ipopt-watertap" not in summ
 
 
 @pytest.mark.unit

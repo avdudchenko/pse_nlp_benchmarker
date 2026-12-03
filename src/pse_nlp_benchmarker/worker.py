@@ -236,7 +236,9 @@ def prepare_case(cfg, spec: dict):
     if step != "base":
         info["step"] = apply_step(m, cfg, track, step)
     elif track in cfg.step:
-        info["step"] = apply_step(m, cfg, track, "base")  # records base value / mismatch
+        # base case: record the target's base value / mismatch without running the
+        # step's apply section (continuation asks for it, to start from the stepped form)
+        info["step"] = apply_step(m, cfg, track, "base", run_apply=bool(spec.get("step_apply_at_base")))
     if track == "square":
         info["dof"] = check_square(m)
     else:
@@ -255,6 +257,11 @@ def main(argv=None) -> int:
         spec = json.load(f)
     case_dir = Path(spec["case_dir"])
     case_dir.mkdir(parents=True, exist_ok=True)
+    if spec.get("mode") == "continuation":
+        from pse_nlp_benchmarker.continuation import run_continuation
+
+        _write(case_dir, run_continuation(spec))
+        return 0
     try:
         result = run_case(spec)
     except Exception:

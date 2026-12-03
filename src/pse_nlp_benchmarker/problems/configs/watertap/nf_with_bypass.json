@@ -1,0 +1,54 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.nf_with_bypass",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Nanofiltration (DSPM-DE 0D, NF270) softening with a feed bypass blended into the product, with costing (nf_dspmde.nf_with_bypass).",
+  "tags": ["NF", "DSPM-DE", "steady-state", "costing", "MCAS"],
+  "notes": {
+    "optimize": "The flowsheet's own optimization setup as hooks: unfix_opt_vars (nf.unfix_opt_vars plus the bypass split fraction; fixes blended product hardness <= 500 mg/L as CaCO3, caps NF recovery at 0.9) and nf.add_objective (minimize LCOW). The flowsheet's optimize() only calls the solver. Unlike main(), the NF stage volumetric recovery is fixed (at the solved square value, about 0.70, for the base case) so the step has a fixed target; 4 DOF. The config adds bounds (pressure 1-20 bar, area 1-1000 m2, velocity 0.1-0.25 m/s, bypass fraction 0.05-1). The velocity lower bound matters: without it ipopt-watertap wandered to near-zero velocity and maximum area and failed (infeasible / max iterations) for several recoveries (probed 2026-12-02). Optimum: velocity at its upper bound, bypass at its lower bound (0.05), pressure and area interior, hardness limit active. With a 1.5 bar pressure lower bound the base case converged to a worse local optimum (LCOW 0.341 vs 0.166), so the bound is 1 bar. Step cases need 150-1600 ipopt-watertap iterations (nonconvex, poorly scaled near the bypass bound).",
+    "step": "NF stage volumetric water recovery, easy to hard (higher). Overall product recovery was also tried as the target (equality constraint on product/feed flow) but ipopt-watertap was erratic from the square point (bypass 0.9), so the NF stage recovery is used. Optimize large (0.895) fails directly (max_iter) but is reached by continuation; the square track is solved directly up to the NF recovery bound (0.95), so it has no hard step. Square form: swap the NF area (freed) for the recovery (fixed) at fixed pump pressure (3 bar) and bypass fraction (0.9)."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.nf_dspmde.nf_with_bypass",
+    "build": {"function": "build"},
+    "steps": [
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap.nf_common:nf_touch_feed_properties", "kind": "setup"},
+      {"function": "initialize", "kind": "initialize"}
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["unfix_opt_vars", "watertap.flowsheets.nf_dspmde.nf:add_objective"],
+    "unfix": [
+      {"var": "fs.NF.pump.control_volume.properties_out[0.0].pressure", "lb": 1.0, "ub": 20, "units": "bar"},
+      {"var": "fs.NF.nfUnit.area", "lb": 1, "ub": 1000, "units": "m**2"},
+      {"var": "fs.NF.nfUnit.velocity[0.0,0]", "lb": 0.1, "ub": 0.25, "units": "m/s"},
+      {"var": "fs.by_pass_splitter.split_fraction[0.0,bypass]", "lb": 0.05, "ub": 1.0}
+    ],
+    "fix": [
+      {"var": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"}
+    ]
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.NF.nfUnit.area", "fix": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"}]},
+      "target": {"var": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"},
+      "values": {"base": 0.7036, "small": 0.76, "medium": 0.82, "large": 0.88}
+    },
+    "optimize": {
+      "target": {"var": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"},
+      "values": {"base": 0.7036, "small": 0.76, "medium": 0.89, "large": 0.895}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "nf_recovery": "{fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]}",
+    "overall_recovery": "{fs.product.properties[0.0].flow_vol_phase[Liq]} / {fs.feed.properties[0.0].flow_vol_phase[Liq]}",
+    "bypass_fraction": "{fs.by_pass_splitter.split_fraction[0.0,bypass]}",
+    "pump_pressure": "{fs.NF.pump.control_volume.properties_out[0.0].pressure}",
+    "nf_area": "{fs.NF.nfUnit.area}",
+    "nf_velocity": "{fs.NF.nfUnit.velocity[0.0,0]}",
+    "product_hardness": "{fs.product.properties[0.0].total_hardness}"
+  }
+}

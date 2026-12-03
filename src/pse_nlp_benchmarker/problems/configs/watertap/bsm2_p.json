@@ -1,0 +1,57 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.bsm2_p",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "BSM2 with phosphorus extension (modified ASM2d activated sludge + modified ADM1 digester with translators) with WaterTAP costing, bio_P=False.",
+  "tags": ["biological", "wastewater", "recycle", "steady-state", "costing"],
+  "notes": {
+    "entry": "Follows BSM2_P_extension.main(bio_P=False): build -> set_operating_conditions -> set_scaling -> initialize_system (sequential decomposition) -> add_costing -> costing.initialize -> solve (with the R5-R7 dissolved oxygen setpoints fixed). The first solve is an initialize step, so the stored initialized state is that converged point.",
+    "square": "main()'s final solve: switch R5-R7 from fixed dissolved oxygen to fixed KLa (10, 10, 3.5 1/h) and re-solve. fs.objective (LCOW, created by add_costing) is deactivated so the square track is a pure simulation.",
+    "optimize": "Not defined: the flowsheet has costing and an LCOW objective but no optimization setup (main() only runs square solves), so this config has the square track and square steps only.",
+    "step": "Influent flow (fs.FeedWater.flow_vol), easy to hard (higher hydraulic and pollutant load at fixed influent concentrations and fixed KLa): x1.05 / x1.10 / x1.13 of 20935.15 m3/d, all solved directly by ipopt-watertap. No hard (continuation-only) step exists: with KLa fixed in R5-R7 the aeration capacity is fixed, the direct-solve limit is about x1.135 and continuation stops at the same point (x1.18 target: reached fraction 0.75, i.e. about x1.136; tested 2026-12-02), so the limit looks like a feasibility wall rather than a convergence difficulty."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.full_water_resource_recovery_facility.BSM2_P_extension",
+    "build": {"function": "build", "kwargs": {"bio_P": false}},
+    "steps": [
+      {"function": "set_operating_conditions", "kwargs": {"bio_P": false}, "kind": "setup"},
+      {"function": "set_scaling", "kind": "setup"},
+      {"function": "initialize_system", "kwargs": {"bio_P": false}, "kind": "initialize"},
+      {"function": "add_costing", "kind": "setup"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap.common:initialize_flowsheet_costing", "kind": "initialize"},
+      {"function": "solve", "kind": "initialize"}
+    ]
+  },
+  "square": {
+    "deactivate": ["fs.objective"],
+    "fix": [
+      {"var": "fs.R5.KLa", "value": 10},
+      {"var": "fs.R6.KLa", "value": 10},
+      {"var": "fs.R7.KLa", "value": 3.5}
+    ],
+    "unfix": [
+      {"var": "fs.R5.control_volume.properties_out[0.0].conc_mass_comp[S_O2]"},
+      {"var": "fs.R6.control_volume.properties_out[0.0].conc_mass_comp[S_O2]"},
+      {"var": "fs.R7.control_volume.properties_out[0.0].conc_mass_comp[S_O2]"}
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.FeedWater.flow_vol[0.0]"},
+      "units": "m**3/day",
+      "values": {"base": 20935.15, "small": 21982, "medium": 23029, "large": 23657}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "total_capital_cost": "{fs.costing.total_capital_cost}",
+    "total_operating_cost": "{fs.costing.total_operating_cost}",
+    "effluent_NH4": "{fs.Treated.properties[0.0].conc_mass_comp[S_NH4]}",
+    "effluent_PO4": "{fs.Treated.properties[0.0].conc_mass_comp[S_PO4]}",
+    "effluent_COD": "{fs.Treated.properties[0.0].COD}",
+    "treated_flow": "{fs.Treated.properties[0.0].flow_vol}",
+    "R5_S_O2": "{fs.R5.control_volume.properties_out[0.0].conc_mass_comp[S_O2]}"
+  }
+}

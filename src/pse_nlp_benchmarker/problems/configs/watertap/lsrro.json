@@ -1,0 +1,112 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.lsrro",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Three-stage low-salt-rejection RO (LSRRO) for 70 g/L brine with calculated concentration polarization and pressure drop, NaCl solubility limit and WaterTAP costing (lsrro flowsheet, 0D stages).",
+  "tags": [
+    "RO",
+    "LSRRO",
+    "steady-state",
+    "costing",
+    "recycle"
+  ],
+  "notes": {
+    "square": "The flowsheet's simulation fixes all pump pressures (75 bar) and computes the system water recovery (0.4024). The square section frees the stage-1 primary pump outlet pressure and fixes fs.water_recovery at 0.4024 (same solution), so the step target is fixed in every case.",
+    "optimize": "Flowsheet's own optimize_set_up with the kwargs of its __main__ case: water_recovery 0.5 (fixed), A_case optimize, B_case optimize, AB_tradeoff equality_constraint, permeate quality <= 500 ppm, AB_gamma_factor 1, B_max 3.5e-6 (also a build kwarg). Minimizes LCOW over pump pressures, stage areas and widths, LSR-stage A and B (11 DOF). Starts from the solved square point at recovery 0.4024.",
+    "step": "System water recovery (mass, H2O), easy to hard. Square: stage-1 pump pressure solved for the target; 0.4024 -> 0.45 / 0.55 / 0.558. Optimize: 0.5 -> 0.6 / 0.75 / 0.78. On both tracks the direct-solve limit coincides with the feasibility limit found by continuation (square: continuation to 0.60 stops near 0.5595; optimize: continuation to 0.80 stops near 0.783), so large sits just below it and no hard-but-feasible window exists. Tested 2026-12-02."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.lsrro.lsrro",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "number_of_stages": 3,
+        "has_NaCl_solubility_limit": true,
+        "has_calculated_concentration_polarization": true,
+        "has_calculated_ro_pressure_drop": true,
+        "number_of_RO_finite_elements": 10,
+        "B_max": 3.5e-06,
+        "RO_1D": false
+      }
+    },
+    "steps": [
+      {
+        "function": "set_operating_conditions",
+        "kind": "setup",
+        "kwargs": {
+          "Cin": 70,
+          "Qin": 0.001
+        }
+      },
+      {
+        "function": "initialize",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {
+    "unfix": [
+      {
+        "var": "fs.PrimaryPumps[1].control_volume.properties_out[0.0].pressure"
+      }
+    ],
+    "fix": [
+      {
+        "var": "fs.water_recovery",
+        "value": 0.4024
+      }
+    ]
+  },
+  "optimize": {
+    "hooks": [
+      {
+        "function": "optimize_set_up",
+        "kwargs": {
+          "water_recovery": 0.5,
+          "A_case": "optimize",
+          "B_case": "optimize",
+          "AB_tradeoff": "equality_constraint",
+          "permeate_quality_limit": 0.0005,
+          "AB_gamma_factor": 1,
+          "B_max": 3.5e-06
+        }
+      }
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.water_recovery"
+      },
+      "values": {
+        "base": 0.4024,
+        "small": 0.45,
+        "medium": 0.55,
+        "large": 0.558
+      }
+    },
+    "optimize": {
+      "target": {
+        "var": "fs.water_recovery"
+      },
+      "values": {
+        "base": 0.5,
+        "small": 0.6,
+        "medium": 0.75,
+        "large": 0.78
+      }
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.water_recovery}",
+    "P1_outlet_pressure": "{fs.PrimaryPumps[1].control_volume.properties_out[0.0].pressure}",
+    "P2_outlet_pressure": "{fs.PrimaryPumps[2].control_volume.properties_out[0.0].pressure}",
+    "P3_outlet_pressure": "{fs.PrimaryPumps[3].control_volume.properties_out[0.0].pressure}",
+    "stage1_area": "{fs.ROUnits[1].area}",
+    "stage2_area": "{fs.ROUnits[2].area}",
+    "stage3_area": "{fs.ROUnits[3].area}"
+  }
+}

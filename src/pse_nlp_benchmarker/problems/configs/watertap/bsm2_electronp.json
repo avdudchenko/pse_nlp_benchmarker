@@ -1,0 +1,77 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.bsm2_electronp",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "BSM2 (modified ASM2d + modified ADM1, no bio-P) from the electroNP module (BSM2_electroNP_no_bioP) with main()'s default has_electroNP=False, i.e. without the electroNP unit.",
+  "tags": [
+    "biological",
+    "wastewater",
+    "recycle",
+    "steady-state"
+  ],
+  "notes": {
+    "entry": "Follows BSM2_electroNP_no_bioP.main() (default has_electroNP=False): build_flowsheet -> set_operating_conditions -> set_scaling -> deactivate redundant mixer pressure equalities -> initialize_system (sequential decomposition, tears stream5 and stream10adm) -> deactivate them again -> solve.",
+    "square": "main()'s single square solve (fixed KLa in R5-R7, no costing).",
+    "optimize": "Not defined: the flowsheet has no costing, objective or optimization setup, so this config has the square track and square steps only.",
+    "step": "Influent flow (fs.FeedWater.flow_vol), easy to hard (higher hydraulic and pollutant load at fixed influent concentrations and fixed KLa): x1.25 / x1.75 / x2.0 of 20935.15 m3/d. Small and medium solve directly (direct limit between x1.8 and x1.9); large fails directly and is reached by continuation (hard case; tested 2026-12-02).",
+    "electroNP": "has_electroNP=True is excluded: main(has_electroNP=True) itself fails in watertap 1.8.0 with Ipopt 3.13.2/MA27 (the closing-recycle solve hits max_iter 3000, stuck in restoration at inf_pr ~2e-7), and the upstream test of that case is skipped ('Model is unstable and needs permanent fix.'). The config check base solve failed the same way. With has_electroNP=False this is BSM2 on modified ASM2d/ADM1 with KLa-controlled aeration and equality-pressure mixers; it differs from watertap.bsm2_p in its scaling, mixers and aeration set-up.",
+    "linux": "initialize_system is wrapped by a hook: on Linux, mixer MX2's initialization stalls at a 1.49e-8 round-off violation, just above ipopt-watertap's constr_viol_tol of 1e-8 (first CI run, 2026-12-03). A failed unit initialization is retried once with constr_viol_tol=1e-6, still with ipopt-watertap."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.electroNP.BSM2_electroNP_no_bioP",
+    "build": {
+      "function": "build_flowsheet",
+      "kwargs": {
+        "has_electroNP": false
+      }
+    },
+    "steps": [
+      {
+        "function": "set_operating_conditions",
+        "kind": "setup"
+      },
+      {
+        "function": "set_scaling",
+        "kind": "setup"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.watertap.bsm2_electronp:deactivate_mixer_pressure_equalities",
+        "kind": "setup"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.watertap.bsm2_electronp:initialize_system",
+        "kwargs": {
+          "has_electroNP": false
+        },
+        "kind": "initialize"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.watertap.bsm2_electronp:deactivate_mixer_pressure_equalities",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.FeedWater.flow_vol[0.0]"
+      },
+      "units": "m**3/day",
+      "values": {
+        "base": 20935.15,
+        "small": 26169,
+        "medium": 36636,
+        "large": 41870
+      }
+    }
+  },
+  "key_outputs": {
+    "effluent_NH4": "{fs.Treated.properties[0.0].conc_mass_comp[S_NH4]}",
+    "effluent_PO4": "{fs.Treated.properties[0.0].conc_mass_comp[S_PO4]}",
+    "effluent_COD": "{fs.Treated.properties[0.0].COD}",
+    "treated_flow": "{fs.Treated.properties[0.0].flow_vol}",
+    "R5_S_O2": "{fs.R5.control_volume.properties_out[0.0].conc_mass_comp[S_O2]}"
+  }
+}

@@ -34,12 +34,45 @@ def test_agreement_against_ground_truth():
 
 
 @pytest.mark.unit
-def test_cases_unscored_when_ground_truth_fails():
+def test_base_case_unscored_when_ground_truth_fails():
     gt = case("ipopt-watertap", verified=False, status="infeasible")
     v2 = case("ipopt_v2")
-    score_group([gt, v2], rtol=1e-4)
+    score_group([gt, v2], rtol=1e-4, step="base")
     assert gt["scored"] is False and v2["scored"] is False
-    assert "did not reach a verified solution" in v2["exclusion_reason"]
+    assert "did not solve the base case" in v2["exclusion_reason"]
+
+
+@pytest.mark.unit
+def test_hard_step_scored_via_continuation_with_continuation_as_reference():
+    gt = case("ipopt-watertap", verified=False, status="max_iter")
+    good = case("pounce_v2", outputs={"LCOW": 0.61})
+    other = case("uno_ipopt", outputs={"LCOW": 0.70})
+    cont = {"status": "feasible", "key_outputs": {"LCOW": 0.61}, "objective": None, "solves": 5,
+            "total_iterations": 80, "reached_fraction": 1.0, "substeps": [{"fraction": 1.0, "verified": True}]}
+    score_group([gt, good, other], rtol=1e-4, step="large", continuation=cont)
+    assert all(c["scored"] for c in (gt, good, other))  # the target is feasible: the failure counts
+    assert gt["feasibility"]["evidence"] == "continuation" and not gt["feasibility"]["ground_truth_direct"]
+    assert good["agreement"]["agrees"] and good["agreement"]["reference"] == "ipopt-watertap (continuation)"
+    assert not other["agreement"]["agrees"]
+
+
+@pytest.mark.unit
+def test_hard_step_scored_when_another_solver_solves_it():
+    gt = case("ipopt-watertap", verified=False, status="restoration_failed")
+    pounce = case("pounce_v2", outputs={"LCOW": 0.61})
+    score_group([gt, pounce], rtol=1e-4, step="medium", continuation={"status": "not_reached"})
+    assert gt["scored"] and pounce["scored"]
+    assert pounce["feasibility"]["evidence"] == "solved by pounce_v2"
+    assert pounce["agreement"] is None  # no reference solution to compare with
+
+
+@pytest.mark.unit
+def test_step_unscored_without_any_feasibility_evidence():
+    gt = case("ipopt-watertap", verified=False, status="infeasible")
+    v2 = case("ipopt_v2", verified=False, status="infeasible")
+    score_group([gt, v2], rtol=1e-4, step="large", continuation={"status": "not_reached"})
+    assert gt["scored"] is False and v2["scored"] is False
+    assert "no evidence the target is feasible" in v2["exclusion_reason"]
 
 
 @pytest.mark.unit

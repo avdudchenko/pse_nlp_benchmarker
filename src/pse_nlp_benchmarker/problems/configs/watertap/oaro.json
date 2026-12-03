@@ -1,0 +1,94 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.oaro",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Single-stage osmotically assisted RO (OARO) followed by RO, with pump-as-turbine energy recovery and WaterTAP costing (oaro flowsheet, 0D units).",
+  "tags": [
+    "RO",
+    "OARO",
+    "steady-state",
+    "costing",
+    "recycle"
+  ],
+  "notes": {
+    "square": "The flowsheet's simulation fixes the P1 outlet pressure (50 bar) and computes the system water recovery (0.2534). The square section re-specifies it: P1 outlet pressure freed, fs.water_recovery fixed at 0.2534, which has the same solution, so the step target is fixed in every case (a step-level swap would also apply on square/base and fix the recovery at its unsolved initialized value 0.5, which is infeasible).",
+    "optimize": "Flowsheet's own optimize_set_up (minimize LCOW over P1 outlet pressure [10, 80] bar and RO area [1, 150] m2, with product salinity <= 500 ppm and RO minimum water flux) at fixed water recovery. Hook pse_nlp_benchmarker.problems.hooks.watertap.oaro:oaro_optimize_set_up restores the original specification around the call (optimize_set_up asserts 2 DOF) and then fixes the recovery again, so the base case is 1 DOF at fixed recovery, like ro_erd. The flowsheet's free-recovery problem has its optimum near recovery 0.397 (LCOW 1.23 $/m3). Tested 2026-12-02: interior optimum at the base (RO area 93.6 m2, P1 51.6 bar); fixed-recovery optima solve at 0.30, 0.35, 0.38; 0.42 and above are infeasible from the solved square point.",
+    "step": "System water recovery (mass, H2O), easy to hard. Square: P1 pressure solved for the target; 0.2534 -> 0.30 / 0.36 / 0.39. Optimize: 0.2534 -> 0.30 / 0.38 / 0.395. On both tracks the direct-solve limit coincides with the feasibility limit found by continuation (square: continuation to 0.40 stops near 0.396; optimize: continuation to 0.42 stops near 0.398), so large sits just below it and no hard-but-feasible window exists. Freeing RO area instead of P1 in the square is infeasible already at 0.30. Tested 2026-12-02."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.oaro.oaro",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "erd_type": "pump_as_turbine",
+        "RO_1D": false,
+        "OARO_1D": false
+      }
+    },
+    "steps": [
+      {
+        "function": "set_operating_conditions",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize",
+        "kwargs": {
+          "OARO_1D": false
+        }
+      }
+    ]
+  },
+  "square": {
+    "unfix": [
+      {
+        "var": "fs.P1.control_volume.properties_out[0.0].pressure"
+      }
+    ],
+    "fix": [
+      {
+        "var": "fs.water_recovery",
+        "value": 0.2534
+      }
+    ]
+  },
+  "optimize": {
+    "hooks": [
+      "pse_nlp_benchmarker.problems.hooks.watertap.oaro:oaro_optimize_set_up"
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.water_recovery"
+      },
+      "values": {
+        "base": 0.2534,
+        "small": 0.3,
+        "medium": 0.36,
+        "large": 0.39
+      }
+    },
+    "optimize": {
+      "target": {
+        "var": "fs.water_recovery"
+      },
+      "values": {
+        "base": 0.2534,
+        "small": 0.3,
+        "medium": 0.38,
+        "large": 0.395
+      }
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.water_recovery}",
+    "P1_outlet_pressure": "{fs.P1.control_volume.properties_out[0.0].pressure}",
+    "P2_outlet_pressure": "{fs.P2.control_volume.properties_out[0.0].pressure}",
+    "RO_area": "{fs.RO.area}",
+    "OARO_area": "{fs.OARO.area}"
+  }
+}

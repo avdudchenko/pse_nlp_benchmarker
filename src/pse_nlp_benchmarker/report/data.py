@@ -253,6 +253,32 @@ class Report:
                 "fewer_iterations": sum(r < 1 for r in ratios), "more_iterations": sum(r > 1 for r in ratios),
                 "same_iterations": sum(r == 1 for r in ratios)}
 
+    def hard_keys(self) -> list[tuple]:
+        """Step cases the ground truth fails directly but that are feasible (continuation
+        or another solver): the cases the benchmark is looking for better solvers on."""
+        out = []
+        for k, row in self.by_key().items():
+            if k[2] == "base":
+                continue
+            feas = next((c.get("feasibility") for c in row.values() if c.get("feasibility")), None) or {}
+            if feas.get("evidence") and not feas.get("ground_truth_direct"):
+                out.append(k)
+        order = {k: i for i, k in enumerate(self.case_keys())}
+        return sorted(out, key=lambda k: order.get(k, 0))
+
+    def hard_summary(self) -> list[dict]:
+        keys = self.hard_keys()
+        bk = self.by_key()
+        rows = []
+        for s in self.solvers:
+            if s == GROUND_TRUTH:
+                continue
+            solved = [k for k in keys if bk[k].get(s, {}).get("verified_solved")]
+            agree = [k for k in solved if (bk[k][s].get("agreement") or {}).get("agrees") is not False]
+            rows.append({"solver": s, "n": len(keys), "solved": len(solved), "agrees": len(agree),
+                         "rate": len(solved) / len(keys) if keys else None})
+        return sorted(rows, key=lambda r: (-(r["solved"]), r["solver"]))
+
     def retries(self) -> list[dict]:
         out = []
         for c in self.cases:

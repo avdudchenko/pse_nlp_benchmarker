@@ -1,0 +1,105 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.bsm2",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "BSM2 full water resource recovery facility (ASM1 activated sludge + ADM1 digester with translators, thickener, dewatering) with WaterTAP costing.",
+  "tags": [
+    "biological",
+    "wastewater",
+    "recycle",
+    "steady-state",
+    "costing"
+  ],
+  "notes": {
+    "entry": "Follows BSM2.main(): build -> set_operating_conditions -> initialize_system (sequential decomposition, tears stream2 and stream10adm) -> add_costing -> costing.initialize -> scale_system. main() solves the core.scale_model-transformed model; here the ground truth solves the original model with the same scaling_factor suffixes (user-scaling).",
+    "square": "add_costing creates fs.objective (LCOW); it is deactivated so the square track is a pure simulation.",
+    "optimize": "Uses the flowsheet's own setup_optimization (reactor_volume_equalities=True, main() default), then activates fs.objective: minimize LCOW over the R1-R5 volumes (1-2000 m3), the R3-R5 dissolved oxygen setpoints (ub 8.2e-3 kg/m3) and the SP5/SP6 split fractions, subject to effluent TSS/COD/total N/BOD5 limits. main() also calls rescale_system (re-scales every constraint by nominal value) and solves a core.scale_model copy; that is omitted here: with it, ipopt-watertap on the untransformed model hit max_iter / restoration failure at the base point (tested 2026-12-02), without it the new constraints get ipopt-watertap's default Jacobian scaling and the base optimization converges (LCOW 0.3247 $/m3; main() prints 0.32 for its scaled-model optimum).",
+    "step": "Influent flow (fs.FeedWater.flow_vol), easy to hard (higher hydraulic and pollutant load at fixed influent concentrations): x1.1 / x1.25 / x1.4 of 20648 m3/d. Square at x1.5 fails (restoration failure); the optimize form is non-monotone in difficulty (x1.2 failed in one probe while x1.25-x1.5 solved), so the values are the ones verified by config check.",
+    "step_difficulty": "Influent flow, easy to hard. Verified 2026-12-02 (config check, ipopt-watertap): square x1.4 solves directly, x1.5 fails directly (restoration failure) but is reached by continuation in 4 solves, x1.7 solves directly; optimize x1.2 fails directly (restoration failure; continuation 7 solves), x1.5 solves directly, x1.7 fails directly (local infeasibility; continuation 4 solves). Difficulty is not monotone in the flow."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.full_water_resource_recovery_facility.BSM2",
+    "build": {
+      "function": "build"
+    },
+    "steps": [
+      {
+        "function": "set_operating_conditions",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize"
+      },
+      {
+        "function": "add_costing",
+        "kind": "setup"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.watertap.common:initialize_flowsheet_costing",
+        "kind": "initialize"
+      },
+      {
+        "function": "scale_system",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {
+    "deactivate": [
+      "fs.objective"
+    ]
+  },
+  "optimize": {
+    "hooks": [
+      {
+        "function": "setup_optimization",
+        "kwargs": {
+          "reactor_volume_equalities": true
+        }
+      }
+    ],
+    "activate": [
+      "fs.objective"
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.FeedWater.flow_vol[0.0]"
+      },
+      "units": "m**3/day",
+      "values": {
+        "base": 20648,
+        "small": 28907.2,
+        "medium": 30972.0,
+        "large": 35101.6
+      }
+    },
+    "optimize": {
+      "target": {
+        "var": "fs.FeedWater.flow_vol[0.0]"
+      },
+      "units": "m**3/day",
+      "values": {
+        "base": 20648,
+        "small": 24777.6,
+        "medium": 30972.0,
+        "large": 35101.6
+      }
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "total_capital_cost": "{fs.costing.total_capital_cost}",
+    "total_operating_cost": "{fs.costing.total_operating_cost}",
+    "effluent_TSS": "{fs.CL1.effluent_state[0.0].TSS}",
+    "effluent_COD": "{fs.CL1.effluent_state[0.0].COD}",
+    "effluent_total_N": "{fs.CL1.effluent_state[0.0].Total_N}",
+    "treated_flow": "{fs.Treated.properties[0.0].flow_vol}",
+    "R1_volume": "{fs.R1.volume[0.0]}",
+    "R3_volume": "{fs.R3.volume[0.0]}"
+  }
+}

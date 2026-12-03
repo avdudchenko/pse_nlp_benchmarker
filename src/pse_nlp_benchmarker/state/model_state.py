@@ -215,6 +215,11 @@ class ModelState:
             parent = param_parents.get(parent_name)
             if parent is not None and parent.mutable and parent.is_indexed():
                 parent[_from_json_index(index)] = val  # creates the lazily built entry
+            elif parent is not None and parent.mutable:
+                # a scalar mutable Param declared with only default= has no data until
+                # something sets it (e.g. unit initialization), so a model rebuilt with
+                # setup steps only doesn't yield it from component_data_objects
+                parent.set_value(val)
             else:
                 missing.append(n)
 

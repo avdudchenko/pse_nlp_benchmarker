@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.mvc",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Single-stage mechanical vapor compression (evaporator, compressor, condenser, distillate and brine heat exchangers, pumps) for a 100 g/kg brine, with costing (mvc.mvc_single_stage).",
+  "tags": ["MVC", "evaporation", "thermal", "steady-state", "costing"],
+  "notes": {
+    "square": "main() has no square problem: its first solve minimizes the external evaporator heat Q_ext (1 DOF). With Q_ext fixed at 0 and main()'s other specs the square problem is infeasible (ipopt-watertap, 2026-12-02; minimum Q_ext is about 251 kW at the 1e4 m2 evaporator area limit). The square form therefore fixes Q_ext = 0 and the evaporator area at 1000 m2 (main()'s optimum is 789 m2), and frees the compressor pressure ratio (1-5), which settles at about 1.75. With 800 m2, recoveries 0.60 and 0.65 were not reached even by continuation, so the area was raised.",
+    "optimize": "The flowsheet's own set_up_optimization as a hook: minimize LCOW with Q_ext = 0 over evaporator area, brine outlet temperature, compressor pressure ratio and both heat exchanger areas (5 DOF). The config adds bounds (evaporator and HX areas 10-1e4 m2, brine temperature 25-100 C, pressure ratio 1-5). Tested 2026-12-02: matches main()'s optimum at recovery 0.5 (LCOW 4.519); the brine temperature sits at 75 C, set by the evaporator vapor temperature bound, the other variables are interior.",
+    "step": "Water recovery (fs.recovery[0], fixed by set_operating_conditions), easy to hard (higher). Square form: at fixed evaporator area the compressor pressure ratio adjusts. Square 0.765 and optimize 0.82 are not reached by continuation. ipopt-watertap solves square 0.75 and optimize 0.80 directly; square 0.70 solves directly once residuals are also checked in scaled variables (a 5e-9 kg/s residual on a trace water-flow equality failed the relative test alone)."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.mvc.mvc_single_stage",
+    "build": {"function": "build"},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup"},
+      {"function": "add_Q_ext", "kind": "setup"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap.mvc:touch_separator_properties", "kind": "setup"},
+      {"function": "initialize_system", "kind": "initialize"},
+      {"function": "scale_costs", "kind": "initialize"},
+      {"function": "fix_outlet_pressures", "kind": "initialize"}
+    ]
+  },
+  "square": {
+    "unfix": [{"var": "fs.compressor.pressure_ratio", "lb": 1.0, "ub": 5.0}],
+    "fix": [
+      {"var": "fs.Q_ext[0.0]", "value": 0},
+      {"var": "fs.evaporator.area", "value": 1000, "units": "m**2"}
+    ]
+  },
+  "optimize": {
+    "hooks": ["set_up_optimization"],
+    "unfix": [
+      {"var": "fs.evaporator.area", "lb": 10, "ub": 10000, "units": "m**2"},
+      {"var": "fs.evaporator.outlet_brine.temperature[0.0]", "lb": 298.15, "ub": 373.15, "units": "K"},
+      {"var": "fs.compressor.pressure_ratio", "lb": 1.0, "ub": 5.0},
+      {"var": "fs.hx_distillate.area", "lb": 10, "ub": 10000, "units": "m**2"},
+      {"var": "fs.hx_brine.area", "lb": 10, "ub": 10000, "units": "m**2"}
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.recovery[0.0]"},
+      "values": {"base": 0.5, "small": 0.6, "medium": 0.7, "large": 0.75}
+    },
+    "optimize": {
+      "target": {"var": "fs.recovery[0.0]"},
+      "values": {"base": 0.5, "small": 0.65, "medium": 0.75, "large": 0.8}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.recovery[0.0]}",
+    "Q_ext": "{fs.Q_ext[0.0]}",
+    "evaporator_area": "{fs.evaporator.area}",
+    "brine_temperature": "{fs.evaporator.outlet_brine.temperature[0.0]}",
+    "compressor_pressure_ratio": "{fs.compressor.pressure_ratio}",
+    "hx_distillate_area": "{fs.hx_distillate.area}",
+    "hx_brine_area": "{fs.hx_brine.area}"
+  }
+}

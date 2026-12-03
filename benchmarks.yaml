@@ -13,9 +13,38 @@ defaults:
   agreement_rtol: 1.0e-4   # key outputs vs ground truth: larger relative differences flag a different solution
 
 problems:
+  # RO family
   - watertap.ro_erd
   - watertap.seawater_ro
+  - watertap.lsrro
+  - watertap.oaro
+  - watertap.oaro_multi      # optimize track only (tracks: [optimize])
+  # membranes and electrodialysis
+  - watertap.nf
+  - watertap.nf_with_bypass
+  - watertap.ed_1stack
+  - watertap.ed_1stack_conc_recirc
+  - watertap.md_recirc
+  - watertap.mvc
+  # separations and treatment trains
   - watertap.gac
+  - watertap.ion_exchange
+  - watertap.dye_desalination
+  - watertap.generic_train
+  # biological / water resource recovery
+  - watertap.bsm2
+  - watertap.bsm2_p
+  - watertap.bsm2_electronp
+  - watertap.adm1_translators
+
+# Flowsheets deliberately not benchmarked (shown on the site with the reason).
+excluded:
+  "watertap.flowsheets.electroNP.BSM2_electroNP_no_bioP (has_electroNP=True)": >-
+    Unstable upstream: main(has_electroNP=True) fails (max_iter, stuck in restoration) and
+    WaterTAP's own test for this mode is skipped as unstable. watertap.bsm2_electronp runs
+    the same flowsheet with has_electroNP=False (main()'s default).
+  watertap.flowsheets.crystallization.sim_simple_crystallizer: >-
+    Too simple to discriminate between solvers (removed from scope by the project owner).
 
 tracks: [square, optimize]
 steps: [base, small, medium, large]

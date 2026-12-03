@@ -72,7 +72,7 @@ def test_cases_needing_solved_state(tmp_path):
 @pytest.mark.unit
 def test_state_cache_is_reused(toy_run, tmp_path):
     root, _ = toy_run
-    cached = list((root / "cache" / "test.toy").rglob("initialized.json"))
+    cached = list((root / "cache" / "test.toy").rglob("initialized-*.json"))
     assert len(cached) == 1
     settings = RunSettings(problems=["test.toy"], solvers=["_test_noop"], tracks=["square"], steps=["base"],
                            time_limit_s=1, timeout_margin_s=60)

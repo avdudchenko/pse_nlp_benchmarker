@@ -184,18 +184,26 @@ def check_optimize(m, info: SectionInfo) -> int:
     return dof
 
 
-def apply_step(m, cfg: ProblemConfig, track: str, size: str) -> dict:
-    """Apply ``step.<track>`` with the value for ``size``. Returns step info for the result."""
+def apply_step(m, cfg: ProblemConfig, track: str, size: str, run_apply: bool | None = None) -> dict:
+    """Apply ``step.<track>`` with the value for ``size``. Returns step info for the result.
+
+    The step's ``apply`` section (e.g. a swap) runs when actually stepping
+    (``size != "base"``). For ``size == "base"`` it only runs when ``run_apply`` is
+    True, which is how continuation sets up its base point. A base case itself stays
+    the plain square/optimize problem, and only records the target's base value.
+    """
     sdef = cfg.step.get(track)
     if sdef is None:
         raise CaseSetupError(f"no step definition for track {track!r}")
-    if "apply" in sdef:
+    if run_apply is None:
+        run_apply = size != "base"
+    if run_apply and "apply" in sdef:
         apply_section(m, cfg, sdef["apply"], f"step.{track}.apply")
     r = Resolver(m)
     target = sdef["target"]
     if "var" in target:
         comp = r.var(target["var"])
-        if not comp.fixed:
+        if run_apply and not comp.fixed:
             raise CaseSetupError(f"step target {target['var']!r} is not fixed (add a swap in step.{track}.apply)")
         name = comp.name
     else:
@@ -210,12 +218,31 @@ def apply_step(m, cfg: ProblemConfig, track: str, size: str) -> dict:
     if size == "base":
         return info
     new = convert_value(values[size], sdef.get("units"), comp)
-    if isinstance(comp, pyo.Var) or getattr(comp, "is_variable_type", lambda: False)():
-        comp.fix(new)
-    else:
-        comp.set_value(new)
+    set_target(comp, new)
     info["value"] = new
     return info
+
+
+def set_target(comp, value: float) -> None:
+    """Set a step target: fix a variable at ``value``, or set a config Param."""
+    if isinstance(comp, pyo.Var) or getattr(comp, "is_variable_type", lambda: False)():
+        comp.fix(value)
+    else:
+        comp.set_value(value)
+
+
+def step_target(m, cfg: ProblemConfig, track: str, size: str):
+    """The step target component and its (base, final) values for a continuation.
+
+    The model must already be at the base point, with ``apply_step(..., "base")``
+    applied: that runs the step's ``apply`` section (e.g. a swap) and leaves the
+    target at its base value.
+    """
+    sdef = cfg.step[track]
+    r = Resolver(m)
+    target = sdef["target"]
+    comp = r.var(target["var"]) if "var" in target else r.component(target["param"])
+    return comp, float(pyo.value(comp)), convert_value(sdef["values"][size], sdef.get("units"), comp)
 
 
 def key_outputs(m, cfg: ProblemConfig) -> dict:

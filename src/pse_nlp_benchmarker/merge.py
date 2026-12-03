@@ -47,7 +47,7 @@ def missing_cases(problem: str, solvers: list[str], tracks: list[str], steps: li
             r = base_result(spec)
             r.update(status="crash", error=reason, worker_output_path=None)
             group.append(r)
-        score_group(group, 1e-4)
+        score_group(group, 1e-4, step=step)
         out.extend(group)
     return out
 

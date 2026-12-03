@@ -1,4 +1,4 @@
-"""Hooks for WaterTAP flowsheets.
+"""Hooks shared by several WaterTAP flowsheets.
 
 Hooks absorb API differences between WaterTAP releases. The benchmark always runs
 against the latest release, but the configs should also keep working on the release a

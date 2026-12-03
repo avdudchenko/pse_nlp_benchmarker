@@ -44,6 +44,14 @@ def load_benchmarks_yaml(path: str | Path) -> dict:
     return data
 
 
+def _excluded(cfg: dict) -> list[dict]:
+    """benchmarks.yaml `excluded:` as [{"problem", "reason"}] (mapping or list form)."""
+    raw = cfg.get("excluded") or []
+    if isinstance(raw, dict):
+        return [{"problem": k, "reason": str(v)} for k, v in raw.items()]
+    return [{"problem": str(x["problem"]), "reason": str(x.get("reason", ""))} for x in raw]
+
+
 def _settings(args, problems=None, solvers=None):
     from pse_nlp_benchmarker.problems.config import STEP_SIZES, TRACKS
     from pse_nlp_benchmarker.runner import RunSettings
@@ -68,6 +76,7 @@ def _settings(args, problems=None, solvers=None):
         residual_abs_tol=float(d.get("residual_abs_tol", 1e-10)),
         agreement_rtol=float(d.get("agreement_rtol", 1e-4)),
         rebuild_state=getattr(args, "rebuild_state", False),
+        excluded=_excluded(cfg),
     )
 
 
@@ -142,7 +151,15 @@ def cmd_config_validate(args) -> int:
 
 
 def cmd_config_check(args) -> int:
-    """Solve every track and step of each config with the ground truth."""
+    """Check every track and step of each config against the ground-truth rule.
+
+    * Base cases (square/base, optimize/base) must be solved by the ground truth
+      directly.
+    * Step cases must be feasible in practice: solved directly, or reached by
+      continuation. A step that only continuation reaches is a *hard* case, which is
+      what the step track is for. A step that neither reaches is infeasible and fails
+      the check.
+    """
     from pse_nlp_benchmarker.runner import run_benchmark
     from pse_nlp_benchmarker.state.cache import GROUND_TRUTH
 
@@ -153,17 +170,32 @@ def cmd_config_check(args) -> int:
     out = _out_dir(args, prefix="config-check-")
     print(f"config check: {len(ids)} problem(s), ground truth {GROUND_TRUTH} -> {out}")
     results = run_benchmark(settings, out, args.state_cache)
-    failed = [c for c in results["cases"] if not c["verified_solved"]]
-    base_changed = [c for c in results["cases"] if ((c.get("case_info") or {}).get("step") or {}).get("base_mismatch")]
+    cases = results["cases"]
+    failed, hard = [], []
+    for c in cases:
+        if c["step"] == "base":
+            if not c["verified_solved"]:
+                failed.append(c)
+        elif not c["verified_solved"]:
+            feas = c.get("feasibility") or {}
+            (hard if feas.get("evidence") == "continuation" else failed).append(c)
+    base_changed = [c for c in cases if ((c.get("case_info") or {}).get("step") or {}).get("base_mismatch")]
     print()
     for c in failed:
         first = (c.get("error") or c.get("termination_message") or "").strip().splitlines()
-        print(f"FAIL {c['case_id']}: {c['status']} {first[-1] if first else ''}")
+        what = "base case not solved by the ground truth" if c["step"] == "base" else "step target not reached by continuation either"
+        print(f"FAIL {c['case_id']}: {what} ({c['status']}) {first[-1] if first else ''}")
+    for c in hard:
+        cont = c["feasibility"]["continuation"]
+        print(f"HARD {c['case_id']}: ground truth fails directly ({c['status']}); feasible by continuation "
+              f"({cont['solves']} solves, {cont['total_iterations']} iterations)")
     for c in base_changed:
         st = c["case_info"]["step"]
         print(f"WARN {c['case_id']}: step base value {st['base_value']:.6g} != config base {st['base_expected']}")
-    n = len(results["cases"])
-    print(f"\n{n - len(failed)}/{n} cases solved by {GROUND_TRUTH}. Results: {out / 'results.json'}")
+    n = len(cases)
+    direct = sum(c["verified_solved"] for c in cases)
+    print(f"\n{n - len(failed)}/{n} cases pass: {direct} solved directly by {GROUND_TRUTH}, {len(hard)} hard "
+          f"(continuation only), {len(failed)} failing. Results: {out / 'results.json'}")
     return 1 if failed else 0
 
 

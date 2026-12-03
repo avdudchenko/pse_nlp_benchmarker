@@ -1,0 +1,59 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.dye_desalination",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Dye removal by zero-order nanofiltration followed by 1D RO desalination with a pressure exchanger, with zero-order and WaterTAP costing (dye_desalination flowsheet, main() defaults: RO_1D, no pretreatment, dewatering or GAC).",
+  "tags": ["NF", "RO", "zero-order", "steady-state", "costing"],
+  "notes": {
+    "entry": "Follows main(): build -> set_operating_conditions -> initialize_system -> solve -> add_costing (dye_revenue=False, brine_revenue=False) -> initialize_costing.",
+    "optimize": "Uses the flowsheet's own optimize_operation hook (minimize LCOT over RO feed pressure [1, 83] bar, inlet velocity [0.1, 0.3] m/s, membrane area [50, 5000] m2 and RO volumetric recovery, with permeate TDS <= 0.5 kg/m3), then fixes the RO volumetric recovery so it can be stepped (as RO_with_energy_recovery does); 2 DOF. With recovery free the flowsheet optimum is at 92.6 % recovery with area and velocity both at their upper bounds. Tested 2026-12-02 with recovery fixed at 0.5 to 0.925: area is at its 5000 m2 upper bound, feed pressure is interior (20 to 39 bar), velocity is at its lower bound at 50-60 % recovery and interior above that.",
+    "step": "RO volumetric water recovery (fs.desalination.RO.recovery_vol_phase), easy to hard. It is the only recovery spec the flowsheet fixes (the NF stage is zero-order with fixed removal fractions). Square form: at the fixed 70 bar feed pressure the area is free; 0.7 / 0.85 / 0.91 all solved directly (4 / 5 / 6 iterations on 2026-12-02), while 0.92 and above were infeasible, both directly and by continuation. Optimize form: 0.8 / 0.9 / 0.925 solved directly (42 / 101 / 113 iterations); 0.926 also solved directly, while 0.927 and above were not reachable, either directly or by continuation (inlet velocity reaches its 0.3 m/s upper bound at about 92.6 %). On both tracks the direct-solve limit coincides with the feasibility limit, so there is no HARD (continuation-only) step; the large steps are placed just inside the feasibility wall."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.dye_desalination.dye_desalination",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "RO_1D": true,
+        "include_RO": true,
+        "include_pretreatment": false,
+        "include_dewatering": false,
+        "include_gac": false
+      }
+    },
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "initialize"},
+      {"function": "initialize_system", "kind": "initialize"},
+      {"function": "solve", "kind": "initialize"},
+      {"function": "add_costing", "kind": "setup", "kwargs": {"dye_revenue": false, "brine_revenue": false}},
+      {"function": "initialize_costing", "kind": "initialize"}
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["optimize_operation"],
+    "fix": [
+      {"var": "fs.desalination.RO.recovery_vol_phase[0.0,Liq]"}
+    ]
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.desalination.RO.recovery_vol_phase[0.0,Liq]"},
+      "values": {"base": 0.5, "small": 0.7, "medium": 0.85, "large": 0.91}
+    },
+    "optimize": {
+      "target": {"var": "fs.desalination.RO.recovery_vol_phase[0.0,Liq]"},
+      "values": {"base": 0.5, "small": 0.8, "medium": 0.9, "large": 0.925}
+    }
+  },
+  "key_outputs": {
+    "LCOT": "{fs.LCOT}",
+    "LCOW": "{fs.LCOW}",
+    "RO_recovery_vol": "{fs.desalination.RO.recovery_vol_phase[0.0,Liq]}",
+    "RO_area": "{fs.desalination.RO.area}",
+    "RO_feed_pressure": "{fs.desalination.P2.control_volume.properties_out[0.0].pressure}",
+    "RO_inlet_velocity": "{fs.desalination.RO.feed_side.velocity[0.0,0.0]}",
+    "permeate_TDS_flow": "{fs.permeate.properties[0.0].flow_mass_phase_comp[Liq,TDS]}"
+  }
+}

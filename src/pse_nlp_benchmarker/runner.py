@@ -54,6 +54,8 @@ class RunSettings:
     residual_abs_tol: float = 1e-10
     agreement_rtol: float = 1e-4
     rebuild_state: bool = False
+    excluded: list = field(default_factory=list)  # [{"problem": ..., "reason": ...}] (benchmarks.yaml)
+    continuation: bool = True  # prove hard step targets feasible when the ground truth fails directly
 
 
 def _popen_kwargs() -> dict:
@@ -191,34 +193,101 @@ def _rel_diff(a, b) -> float:
     return abs(a - b) / (abs(b) if b != 0 else 1.0)
 
 
-def score_group(cases: list[dict], rtol: float) -> None:
-    """Mark scoring and solution agreement for one (problem, track, step) group."""
+def _agreement(c: dict, ref_outputs: dict, ref_objective, reference: str, rtol: float) -> dict:
+    mine = c.get("key_outputs") or {}
+    outputs = {name: _rel_diff(mine.get(name), ref_val) for name, ref_val in (ref_outputs or {}).items()}
+    if ref_objective is not None:
+        outputs["objective"] = _rel_diff(c.get("objective"), ref_objective)
+    worst = max(outputs.values(), default=0.0)
+    return {
+        "reference": reference,
+        "rtol": rtol,
+        "max_rel_diff": worst if math.isfinite(worst) else None,
+        "agrees": bool(worst <= rtol),
+        "rel_diff": {k: (v if math.isfinite(v) else None) for k, v in outputs.items()},
+    }
+
+
+def score_group(cases: list[dict], rtol: float, step: str = "base", continuation: dict | None = None) -> None:
+    """Scoring, feasibility evidence and solution agreement for one (problem, track, step) group.
+
+    Ground-truth rule (PLAN.md section 4):
+
+    * **Base cases** (square/base, optimize/base): the ground truth must reach a
+      verified solution itself, otherwise the group is unscored.
+    * **Step cases** (small/medium/large) are meant to be hard and need not be solved
+      by the ground truth directly. The target only has to be feasible in practice.
+      Evidence, in order of preference:
+      1. the ground truth solved it directly;
+      2. the ground truth reached it by continuation (``continuation.py``);
+      3. any solver in the run reached a verified solution.
+
+      Without any evidence the group is unscored.
+
+    Agreement compares each verified solver with the reference solution: the
+    ground truth's direct solution, or the continuation's when the direct solve
+    failed. With "any solver" evidence alone there is no reference to compare with.
+    """
     gt = next((c for c in cases if c["solver"] == GROUND_TRUTH), None)
-    for c in cases:
-        if gt is None:
+    if gt is None:
+        for c in cases:
             c["scored"], c["exclusion_reason"] = None, f"ground truth ({GROUND_TRUTH}) not in this run"
-            continue
-        if not gt["verified_solved"]:
-            c["scored"] = False
-            c["exclusion_reason"] = f"ground truth ({GROUND_TRUTH}) did not reach a verified solution (status {gt['status']})"
+        return
+    cont_ok = bool(continuation and continuation.get("status") == "feasible")
+    solved_by = [c["solver"] for c in cases if c["verified_solved"]]
+    if gt["verified_solved"]:
+        evidence, ref = "ground truth", (gt.get("key_outputs"), gt.get("objective"), GROUND_TRUTH)
+    elif step == "base":
+        evidence, ref = None, None
+        reason = f"ground truth ({GROUND_TRUTH}) did not solve the base case (status {gt['status']})"
+    elif cont_ok:
+        evidence = "continuation"
+        ref = (continuation.get("key_outputs"), continuation.get("objective"), f"{GROUND_TRUTH} (continuation)")
+    elif solved_by:
+        evidence, ref = f"solved by {', '.join(solved_by)}", None
+    else:
+        evidence, ref = None, None
+        reason = ("no evidence the target is feasible: the ground truth failed directly and by continuation, "
+                  "and no solver reached a verified solution")
+    feas = {
+        "evidence": evidence,
+        "ground_truth_direct": bool(gt["verified_solved"]),
+        "continuation": _continuation_summary(continuation) if continuation else None,
+    }
+    for c in cases:
+        c["feasibility"] = feas
+        if evidence is None:
+            c["scored"], c["exclusion_reason"] = False, reason
             continue
         c["scored"], c["exclusion_reason"] = True, None
-        if c is gt or not c["verified_solved"]:
+        if ref is None or not c["verified_solved"] or (c is gt and ref[2] == GROUND_TRUTH):
             continue
-        ref, mine = gt.get("key_outputs") or {}, c.get("key_outputs") or {}
-        outputs = {}
-        for name, ref_val in ref.items():
-            outputs[name] = _rel_diff(mine.get(name), ref_val)
-        if gt.get("objective") is not None:
-            outputs["objective"] = _rel_diff(c.get("objective"), gt["objective"])
-        worst = max(outputs.values(), default=0.0)
-        c["agreement"] = {
-            "reference": GROUND_TRUTH,
-            "rtol": rtol,
-            "max_rel_diff": worst if math.isfinite(worst) else None,
-            "agrees": bool(worst <= rtol),
-            "rel_diff": {k: (v if math.isfinite(v) else None) for k, v in outputs.items()},
-        }
+        c["agreement"] = _agreement(c, ref[0], ref[1], ref[2], rtol)
+
+
+def _continuation_summary(cont: dict) -> dict:
+    return {k: cont.get(k) for k in ("status", "reached_fraction", "solves", "total_iterations", "wall_time_s",
+                                     "target", "base_value", "target_value", "objective", "key_outputs")} | {
+        "substeps": [s.get("fraction") for s in cont.get("substeps", []) if s.get("verified")]}
+
+
+def run_continuation_subprocess(spec: dict, settings: "RunSettings") -> dict:
+    """Ground-truth continuation for a step case, in its own subprocess."""
+    case_dir = Path(spec["case_dir"]).parent / "_continuation"
+    cspec = dict(spec, mode="continuation", solver=GROUND_TRUTH, case_dir=str(case_dir),
+                 case_id=spec["case_id"].rsplit("/", 1)[0] + "/_continuation")
+    case_dir.mkdir(parents=True, exist_ok=True)
+    (case_dir / RESULT_FILE).unlink(missing_ok=True)
+    with open(case_dir / "spec.json", "w", encoding="utf-8") as f:
+        json.dump(cspec, f, indent=2)
+    rc, timed_out, elapsed = run_subprocess(
+        [sys.executable, "-m", "pse_nlp_benchmarker.worker", str(case_dir / "spec.json")],
+        case_dir / "worker.out", settings.time_limit_s + settings.timeout_margin_s)
+    if not timed_out and (case_dir / RESULT_FILE).exists():
+        with open(case_dir / RESULT_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    return {"mode": "continuation", "status": "error", "wall_time_s": elapsed,
+            "error": "timed out" if timed_out else f"worker exited with code {rc}"}
 
 
 def load_schema() -> dict:
@@ -289,7 +358,17 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                     result = run_case_subprocess(spec, settings)
                 _relativize(result, case_dir, out_dir)
                 group.append(result)
-            score_group(group, settings.agreement_rtol)
+            continuation = None
+            gt = next((c for c in group if c["solver"] == GROUND_TRUTH), None)
+            if step != "base" and gt is not None and not gt["verified_solved"] and gt["status"] not in (
+                    "build_failed", "state_failed", "config_failed") and settings.continuation:
+                log(f"  {problem}/{track}/{step}: ground truth failed directly; trying continuation ...")
+                continuation = run_continuation_subprocess(
+                    {**spec, "case_dir": str((out_dir / "cases" / _safe(problem) / track / step / "x").resolve())},
+                    settings)
+                log(f"  {problem}/{track}/{step}: continuation {continuation.get('status')} "
+                    f"({continuation.get('solves')} solves, reached {continuation.get('reached_fraction')})")
+            score_group(group, settings.agreement_rtol, step=step, continuation=continuation)
             for result in group:
                 log(_summary_line(result))
             cases.extend(group)
@@ -309,6 +388,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             "residual_abs_floor": settings.residual_abs_floor,
             "residual_abs_tol": settings.residual_abs_tol,
             "agreement_rtol": settings.agreement_rtol,
+            "excluded": settings.excluded,
         },
         "environment": env,
         "cases": cases,

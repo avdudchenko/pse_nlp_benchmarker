@@ -107,6 +107,43 @@ def test_swap_in_step_apply():
 
 
 @pytest.mark.unit
+def test_base_case_does_not_run_the_step_apply_section():
+    """square/base must stay the plain square problem: the step's swap only runs when
+    stepping, or when continuation asks for it at its base point."""
+    data = toy_data()
+    data["step"]["square"] = {
+        "apply": {"swap": [{"unfix": "fs.feed", "fix": "fs.x"}]},
+        "target": {"var": "fs.x"},
+        "values": {"small": 1.7, "medium": 1.9, "large": 2.2},
+    }
+    cfg = parse_problem(data)
+    _, m = toy_model(cfg)
+    info = apply_step(m, cfg, "square", "base")
+    assert m.fs.feed.fixed and not m.fs.x.fixed  # no swap
+    assert info["base_value"] == pytest.approx(1.6)
+    _, m2 = toy_model(cfg)
+    apply_step(m2, cfg, "square", "base", run_apply=True)
+    assert not m2.fs.feed.fixed and m2.fs.x.fixed  # continuation's base point
+
+
+@pytest.mark.unit
+def test_optimize_only_problem():
+    """A flowsheet without a usable square problem: tracks = ["optimize"]. Its cases
+    start from the initialized state (no solved square stage)."""
+    data = toy_data()
+    data["tracks"] = ["optimize"]
+    data["step"].pop("square")
+    cfg = parse_problem(data)
+    assert cfg.tracks() == ["optimize"]
+    assert cfg.cases() == [("optimize", s) for s in ("base", "small", "medium", "large")]
+    assert not any(cfg.needs_solved_state(t, s) for t, s in cfg.cases())
+    with pytest.raises(ConfigError, match="step.square given"):
+        bad = toy_data()
+        bad["tracks"] = ["optimize"]
+        parse_problem(bad)
+
+
+@pytest.mark.unit
 def test_dof_and_bound_checks():
     cfg, m = toy_model()
     m.fs.feed.unfix()
@@ -167,7 +204,7 @@ def test_semantic_validation(mutate, match):
 def test_initialize_flowsheet_costing_handles_both_watertap_layouts(blocks):
     from types import SimpleNamespace
 
-    from pse_nlp_benchmarker.problems.hooks.watertap import initialize_flowsheet_costing
+    from pse_nlp_benchmarker.problems.hooks.watertap.common import initialize_flowsheet_costing
 
     calls = []
     fs = SimpleNamespace(**{b: SimpleNamespace(initialize=lambda b=b: calls.append(b)) for b in blocks})
