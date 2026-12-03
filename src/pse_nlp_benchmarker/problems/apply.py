@@ -61,12 +61,14 @@ class Resolver:
         c = self.model.find_component(name)
         if c is None:
             if self._map is None:
+                # hasattr: entries of immutable indexed Params come back as plain numbers
                 self._map = {
                     d.name: d
                     for d in self.model.component_data_objects(
                         (pyo.Var, pyo.Param, pyo.Expression, pyo.Constraint, pyo.Objective, pyo.Block),
                         descend_into=True,
                     )
+                    if hasattr(d, "name")
                 }
             c = self._map.get(name)
         if c is None:

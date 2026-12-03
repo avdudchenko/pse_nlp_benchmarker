@@ -193,24 +193,26 @@ class SiteBuilder:
         body.append('<div class="card"><h3>Verified-solved rate per solver config</h3>'
                     '<p class="sub">Scored solves only: cases where the ground truth reached a verified solution.</p>'
                     + svg.bar_rows("solved-bars", rows, fams) + self.solved_table(order) + "</div>")
+        if len(r.packages) > 1:
+            body.append(self.package_table(order))
 
         # performance profiles per variant
         body.append("<h2>Performance profiles</h2><p class=sub>Dolan–Moré profiles: the share of cases each solver "
                     "solves (verified) within τ times the best solver's iterations or time on that case. Higher and "
                     "further left is better; the right end is the solver's overall solved fraction. Solvers with "
                     "identical results draw on top of each other; the tables list every solver.</p>")
-        body.append(self.variant_select())
+        # one row per variant (main, presolve, WaterTAP scaling): iterations | wall time
         for v in VARIANTS:
             solvers = r.variant_solvers(v)
             if v != "main" and solvers == [GROUND_TRUTH]:
                 continue
             it = r.profile(solvers, "iterations")
             tm = r.profile(solvers, "time", tie=1.5)
-            body.append(f'<div data-variant="{v}"><div class="grid-2">'
+            body.append(f'<h3 class="row-title">{e(VARIANT_LABELS[v])}</h3><div class="grid-2">'
                         f'<div class="card"><h3>Iterations</h3>{svg.profile_chart(f"prof-it-{v}", it, self.labels, self.slots, "τ (iterations ÷ best)")}'
                         f'{self.profile_table(it)}</div>'
                         f'<div class="card"><h3>Wall time</h3>{svg.profile_chart(f"prof-tm-{v}", tm, self.labels, self.slots, "τ (time ÷ best, ties < 1.5×)")}'
-                        f'{self.profile_table(tm)}</div></div></div>')
+                        f'{self.profile_table(tm)}</div></div>')
         self.page("index.html", "Overview", "\n".join(body))
 
     def coverage(self) -> str:
@@ -222,7 +224,8 @@ class SiteBuilder:
             keys = [k for k in r.case_keys() if k[0] == pid]
             size = next((c.get("size") for k in keys for c in bk[k].values() if c.get("size")), None) or {}
             tracks = sorted({k[1] for k in keys}, key=lambda t: ("square", "optimize").index(t) if t in ("square", "optimize") else 9)
-            rows.append(f'<tr><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td><td>{e(", ".join(tracks))}</td>'
+            rows.append(f'<tr><td>{e(pid.split(".", 1)[0])}</td><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td>'
+                        f'<td><code>{e(r.ground_truth(pid))}</code></td><td>{e(", ".join(tracks))}</td>'
                         f'<td class=num>{len(keys)}</td><td class=num>{e(size.get("n_vars", "–"))}</td>'
                         f'<td class=num>{e(size.get("n_cons", "–"))}</td></tr>')
         excluded = r.results.get("settings", {}).get("excluded") or []
@@ -230,9 +233,28 @@ class SiteBuilder:
         ex_html = (f"<h3>Excluded flowsheets ({len(excluded)})</h3><p class=sub>Not benchmarked on purpose, with the "
                    "reason (from <code>benchmarks.yaml</code>).</p><div class=table-wrap><table><thead><tr><th>Flowsheet</th>"
                    f"<th>Reason</th></tr></thead><tbody>{ex}</tbody></table></div>") if excluded else ""
-        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Problem</th>'
+        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Package</th><th>Problem</th><th>Ground truth</th>'
                 '<th>Tracks</th><th class=num>Cases</th><th class=num>Variables</th><th class=num>Constraints</th>'
                 f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{ex_html}</div>')
+
+    def package_table(self, order) -> str:
+        """Verified-solved counts per solver config, split by flowsheet package."""
+        r = self.r
+        per = {p: {x["solver"]: x for x in r.solved_summary(p)} for p in r.packages}
+        head = "".join(f"<th class=num>{e(p)}</th>" for p in r.packages)
+        rows = []
+        for x in order:
+            cells = []
+            for p in r.packages:
+                y = per[p].get(x["solver"])
+                cells.append(f"<td class=num>{y['verified']}/{y['n']} ({pct(y['rate'])})</td>" if y and y["n"] else "<td class=num>–</td>")
+            rows.append(f"<tr><td>{e(self.labels[x['solver']])}</td>{''.join(cells)}</tr>")
+        n_prob = {p: sum(1 for q in r.problems if q.split('.', 1)[0] == p) for p in r.packages}
+        sub = ", ".join(f"{e(p)}: {n} problems" for p, n in n_prob.items())
+        return ('<div class="card"><h3>Verified-solved by package</h3>'
+                f'<p class="sub">Scored solves per flowsheet package ({sub}). The matrix page filters by package.</p>'
+                f'<div class=table-wrap><table><thead><tr><th>Solver</th>{head}</tr></thead><tbody>'
+                + "".join(rows) + "</tbody></table></div></div>")
 
     def solved_table(self, order) -> str:
         rows = []
@@ -318,7 +340,7 @@ class SiteBuilder:
         body_rows = []
         for k in keys:
             row = bk[k]
-            gt = row.get(GROUND_TRUTH, {})
+            gt = row.get(r.ground_truth(k[0]), {})
             feas = (gt.get("feasibility") or next(iter(row.values())).get("feasibility") or {})
             cont = feas.get("continuation") or {}
             ev = feas.get("evidence") or "–"
@@ -327,15 +349,20 @@ class SiteBuilder:
             cells = "".join(f'<td class="cell num">{self.state_html(row[s]) if s in row else ""}</td>' for s in solvers)
             body_rows.append(f"<tr><td>{self.case_link(next(iter(row.values())))}</td><td>{e(ev)}</td>"
                              f"<td>{self.state_html(gt) if gt else '–'}</td>{cells}</tr>")
-        intro = ('<p class="sub">Step cases that the ground truth (ipopt-watertap) fails to solve directly, but whose '
-                 'target is feasible in practice: ipopt-watertap reaches it by continuation (walking from the solved '
-                 'base point in small substeps), or another solver reaches a verified solution. These are the cases '
-                 'where a better solver shows. Solutions are compared with the continuation solution when there is one.</p>')
+        intro = ('<p class="sub">Step cases that the problem&#39;s ground truth (ipopt-watertap, or the solver the '
+                 'flowsheet&#39;s own package uses) fails to solve directly, but whose target is feasible in practice: '
+                 'the ground truth reaches it by continuation (walking from the solved base point in small substeps), '
+                 'or another solver reaches a verified solution. These are the cases where a better solver shows. '
+                 'Solutions are compared with the continuation solution when there is one.</p>')
         if not keys:
             body = intro + '<div class="card">No hard cases in this run: the ground truth solved every step directly.</div>'
         else:
             body = (intro + '<div class="card"><h3>Hard cases solved, per solver config</h3>' + svg.bar_rows("hard-bars", rows) +
-                    '</div>' + self.state_key() + '<div class="card table-wrap"><table class="matrix"><thead>' + head +
+                    '</div>' + self.state_key() +
+                    '<p class="sub">Each cell is the solver&#39;s direct solve of that case: its color is the result and '
+                    'the number is the iteration count. Hover a cell for status and wall time; the Ground truth column '
+                    'is the direct solve of the problem&#39;s ground truth.</p>'
+                    '<div class="card table-wrap"><table class="matrix"><thead>' + head +
                     "</thead><tbody>" + "".join(body_rows) + "</tbody></table></div>")
         self.page("hard.html", "Hard cases", body)
 
@@ -386,7 +413,9 @@ class SiteBuilder:
         return f'<a href="{"../" * depth}problems/{e(pid)}.html">{e(pid)}</a> · {e(c["track"])} · {e(c["step"])}'
 
     def state_key(self) -> str:
-        return '<div class="key">' + "".join(f'<span class="state {k}">{e(v)}</span>' for k, v in STATE_LABELS.items()) + "</div>"
+        return ('<div class="key">' + "".join(f'<span class="state {k}">{e(v)}</span>' for k, v in STATE_LABELS.items())
+                + '<span class="key-note">Number in a cell = iterations (total over attempts for Pounce retries). '
+                  'Hover for status and wall time.</span></div>')
 
     def matrix(self):
         r = self.r
@@ -426,7 +455,7 @@ class SiteBuilder:
                      f'(square base problem)</p>', self.state_key()]
             for k in keys:
                 _, t, st = k
-                gt = bk[k].get(GROUND_TRUTH)
+                gt = bk[k].get(r.ground_truth(pid))
                 step_info = ((gt or next(iter(bk[k].values()))).get("case_info") or {}).get("step") or {}
                 target = f" · target {e(step_info.get('target'))} = {num(step_info.get('value'))}" if step_info.get("value") is not None else ""
                 rows = []

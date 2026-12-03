@@ -7,7 +7,7 @@ description: >
 inputs:
   extras:
     description: pip extras to install
-    default: "test,watertap,pounce,uno"
+    default: "test,watertap,prommis,pounce,uno"
 runs:
   using: composite
   steps:

@@ -1,0 +1,99 @@
+{
+  "$schema": "../schema.json",
+  "id": "prommis.mixer_settler",
+  "schema_version": 1,
+  "package": "prommis",
+  "ground_truth": "ipopt_v2_presolve",
+  "description": "Steady-state 3-stage mixer-settler solvent extraction of rare earth elements from a sulfuric acid leach solution with DEHPA in kerosene; mixers with holdup and 1D settlers (prommis.solvent_extraction.mixer_settler_ex_flowsheet_steady).",
+  "tags": [
+    "solvent-extraction",
+    "REE",
+    "steady-state",
+    "mixer-settler"
+  ],
+  "notes": {
+    "entry": "Follows main(dosage=5, number_of_stages=3): build_model, then set_inputs (setup), then initialize_steady_model (initialize). main()'s export_results (writes a JSON file into the working directory) is left out; it does not change the model.",
+    "square": "main()'s square solve (ipopt_v2): all inlet conditions, mixer volumes (0.4 m3) and settler dimensions fixed, 0 DOF (3450 variables). Base point: Dy recovery 0.9751, Sc 0.914, Fe 0.149 (same chemistry as prommis.solvent_extraction).",
+    "optimize": "The flowsheet has no optimization or costing. Same added formulation as prommis.solvent_extraction: minimize the organic-to-aqueous flow ratio over the organic feed flow (into mixer 3) [5, 500] L/h at 5% DEHPA, subject to Dy recovery (1 - stage-3 aqueous settler outlet / feed Dy mass flow) >= dy_recovery_target. 1 DOF, recovery constraint active. Base target 0.95: organic 45.2 L/h (O/A 0.73).",
+    "step": "Square: free acid in the aqueous feed (conc_mass_comp[H], mg/L), 10.75 -> 30 / 100 / 1000 (stage-3 pH 1.40 -> 1.27 / 0.94 / 0.00; Dy recovery 0.975 -> 0.89 / 0.31 / 0.003); all solve directly (44 / 61 / 70 iterations). Optimize: Dy recovery target 0.95 -> 0.99 / 0.995 / 0.9988 (organic 93.6 / 131 / 467 L/h). Small solves directly (147 iterations); medium and large are HARD: ipopt-watertap hits max_iter (3000) directly, while continuation reaches them (medium 8 solves, large 12 solves). 0.998 was also HARD (12 solves). The direct-solve limit lies between 0.99 and 0.995; the feasibility wall from the 500 L/h organic bound is about 0.99882 (0.999 needs 866 L/h). The same targets all solve directly in prommis.solvent_extraction, so the difficulty comes from the larger mixer-settler model (mixers with holdup, discretized settlers). Tested 2026-12-03 (prommis 1.1.0).",
+    "ground_truth": "ipopt_v2_presolve: main() solves with IDAES get_solver('ipopt_v2') (Ipopt v2 interface, linear presolve, the model's scaling factors, gradient-based scaling). Our ipopt_v2_presolve is that setup with the benchmark's common tolerances (1e-8) and MA27. Rule (owner, 2026-12-03): each problem's ground truth is the solver its own package uses."
+  },
+  "entry": {
+    "module": "prommis.solvent_extraction.mixer_settler_ex_flowsheet_steady",
+    "build": {
+      "function": "build_model",
+      "kwargs": {
+        "dosage": 5,
+        "number_of_stages": 3
+      }
+    },
+    "steps": [
+      {
+        "function": "set_inputs",
+        "kind": "setup",
+        "kwargs": {
+          "dosage": 5
+        }
+      },
+      {
+        "function": "initialize_steady_model",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "params": {
+    "dy_recovery_target": {
+      "value": 0.95
+    }
+  },
+  "square": {},
+  "optimize": {
+    "unfix": [
+      {
+        "var": "fs.mixer_settler_ex.mixer[3].unit.mscontactor.organic_inlet_state[0.0].flow_vol",
+        "lb": 5,
+        "ub": 500,
+        "units": "L/h"
+      }
+    ],
+    "constraints": {
+      "dy_recovery": "1 - {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].conc_mass_comp[Dy]} * {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].flow_vol} / ({fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Dy]} * {fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].flow_vol}) >= {dy_recovery_target}"
+    },
+    "objective": {
+      "expr": "{fs.mixer_settler_ex.mixer[3].unit.mscontactor.organic_inlet_state[0.0].flow_vol} / {fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].flow_vol}",
+      "sense": "minimize"
+    }
+  },
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[H]"
+      },
+      "values": {
+        "base": 10.75,
+        "small": 30,
+        "medium": 100,
+        "large": 1000
+      }
+    },
+    "optimize": {
+      "target": {
+        "param": "dy_recovery_target"
+      },
+      "values": {
+        "base": 0.95,
+        "small": 0.99,
+        "medium": 0.995,
+        "large": 0.9988
+      }
+    }
+  },
+  "key_outputs": {
+    "Dy_recovery": "1 - {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].conc_mass_comp[Dy]} * {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].flow_vol} / ({fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Dy]} * {fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].flow_vol})",
+    "Sc_recovery": "1 - {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].conc_mass_comp[Sc]} * {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].flow_vol} / ({fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Sc]} * {fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].flow_vol})",
+    "Fe_recovery": "1 - {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].conc_mass_comp[Fe]} * {fs.mixer_settler_ex.aqueous_settler[3].unit.properties[0.0,1.0].flow_vol} / ({fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].conc_mass_comp[Fe]} * {fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].flow_vol})",
+    "organic_flow": "{fs.mixer_settler_ex.mixer[3].unit.mscontactor.organic_inlet_state[0.0].flow_vol}",
+    "aqueous_feed_flow": "{fs.mixer_settler_ex.mixer[1].unit.mscontactor.aqueous_inlet_state[0.0].flow_vol}",
+    "stage3_aqueous_pH": "{fs.mixer_settler_ex.mixer[3].unit.mscontactor.aqueous[0.0,1].pH_phase[liquid]}"
+  }
+}

@@ -174,3 +174,43 @@ def test_default_only_scalar_param_is_recreated():
     state.restore(m2)
     assert value(m2.p) == 3.0
     assert diff_states(state, ModelState.capture(m2)) == {}
+
+
+@pytest.mark.unit
+def test_capture_skips_indexed_immutable_params():
+    """Indexed immutable Params (e.g. PrOMMiS precipitator alpha) yield plain floats from
+    component_data_objects; capture must skip them, and still record mutable ones."""
+    import pyomo.environ as pyo
+
+    from pse_nlp_benchmarker.state.model_state import ModelState
+
+    m = pyo.ConcreteModel()
+    m.i = pyo.Set(initialize=[1, 2])
+    m.alpha = pyo.Param(m.i, initialize={1: 0.5, 2: 0.7})  # immutable
+    m.beta = pyo.Param(m.i, initialize={1: 1.0, 2: 2.0}, mutable=True)
+    m.x = pyo.Var(m.i, initialize=1.0)
+    m.c = pyo.Constraint(m.i, rule=lambda m, i: m.x[i] == m.alpha[i] * m.beta[i])
+    state = ModelState.capture(m)
+    names = set(state.data["params"])
+    assert {"beta[1]", "beta[2]"} <= names and not any(n.startswith("alpha") for n in names)
+    m.beta[2] = 5.0
+    state.restore(m)  # restore must not trip over alpha either
+    assert pyo.value(m.beta[2]) == 2.0
+
+
+@pytest.mark.unit
+def test_save_accepts_numpy_values(tmp_path):
+    """A flowsheet may fix a Var to a numpy scalar (PrOMMiS IX reads bed depth from pandas)."""
+    import numpy as np
+
+    from pse_nlp_benchmarker.state.model_state import ModelState
+
+    m = ConcreteModel()
+    m.x = Var(initialize=np.int64(3))
+    m.x.fix(np.float64(2.5))
+    m.y = Var(initialize=np.int64(4))
+    path = tmp_path / "s.json"
+    ModelState.capture(m).save(path)
+    m.x.fix(0.0)
+    ModelState.load(path).restore(m)
+    assert value(m.x) == 2.5 and value(m.y) == 4

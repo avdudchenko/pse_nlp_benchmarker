@@ -57,6 +57,14 @@ def _name(comp, model) -> str:
     return comp.getname(fully_qualified=True, relative_to=model)
 
 
+def _json_default(obj):
+    """numpy scalars (e.g. a value a flowsheet read from pandas) as plain Python numbers."""
+    item = getattr(obj, "item", None)
+    if callable(item):
+        return item()
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+
 def _structure_names(model) -> dict[str, list[str]]:
     return {
         "var": sorted(_name(v, model) for v in model.component_data_objects(Var)),
@@ -124,9 +132,12 @@ class ModelState:
                 con_tf[n] = tf
 
         params = {}
-        for p in model.component_data_objects(Param):
-            parent = p.parent_component()
-            if parent.mutable:
+        # Immutable Params are skipped: their values are inlined into the expressions,
+        # and component_data_objects yields plain numbers for their entries.
+        for parent in model.component_objects(Param):
+            if not parent.mutable:
+                continue
+            for p in parent.values():
                 # parent + index let restore() recreate entries of indexed Params that
                 # Pyomo builds lazily on first access (e.g. during an initialize step)
                 params[_name(p, model)] = [p.value, _name(parent, model), _to_json_index(p.index())]
@@ -203,7 +214,9 @@ class ModelState:
 
         apply("vars", Var, set_var)
 
-        params = lookup(Param)
+        # mutable Params only (immutable entries come back as plain numbers)
+        params = {_name(p, model): p for parent in model.component_objects(Param) if parent.mutable
+                  for p in parent.values()}
         param_parents = None
         for n, (val, parent_name, index) in d["params"].items():
             p = params.get(n)
@@ -259,7 +272,7 @@ class ModelState:
         os.makedirs(os.path.dirname(os.fspath(path)) or ".", exist_ok=True)
         tmp = f"{os.fspath(path)}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.data, f)
+            json.dump(self.data, f, default=_json_default)
         os.replace(tmp, path)  # atomic, so parallel workers never read a partial file
 
     @classmethod

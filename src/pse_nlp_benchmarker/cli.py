@@ -160,15 +160,17 @@ def cmd_config_check(args) -> int:
       what the step track is for. A step that neither reaches is infeasible and fails
       the check.
     """
+    from pse_nlp_benchmarker.problems import load_problem
     from pse_nlp_benchmarker.runner import run_benchmark
-    from pse_nlp_benchmarker.state.cache import GROUND_TRUTH
 
     ids = _config_ids(args)
     args.rebuild_state = True  # configs under test may have changed their steps
-    settings = _settings(args, problems=ids, solvers=[GROUND_TRUTH])
+    settings = _settings(args, problems=ids, solvers=[])
+    settings.ground_truth_only = True
     settings.tracks, settings.steps = ["square", "optimize"], ["base", "small", "medium", "large"]
     out = _out_dir(args, prefix="config-check-")
-    print(f"config check: {len(ids)} problem(s), ground truth {GROUND_TRUTH} -> {out}")
+    gts = sorted({load_problem(i).ground_truth for i in ids})
+    print(f"config check: {len(ids)} problem(s), ground truth {', '.join(gts)} -> {out}")
     results = run_benchmark(settings, out, args.state_cache)
     cases = results["cases"]
     failed, hard = [], []
@@ -194,7 +196,7 @@ def cmd_config_check(args) -> int:
         print(f"WARN {c['case_id']}: step base value {st['base_value']:.6g} != config base {st['base_expected']}")
     n = len(cases)
     direct = sum(c["verified_solved"] for c in cases)
-    print(f"\n{n - len(failed)}/{n} cases pass: {direct} solved directly by {GROUND_TRUTH}, {len(hard)} hard "
+    print(f"\n{n - len(failed)}/{n} cases pass: {direct} solved directly by the ground truth, {len(hard)} hard "
           f"(continuation only), {len(failed)} failing. Results: {out / 'results.json'}")
     return 1 if failed else 0
 
@@ -255,11 +257,12 @@ def cmd_list(args) -> int:
 
 
 def main(argv=None) -> int:
-    from pse_nlp_benchmarker.state.cache import DEFAULT_CACHE_DIR
+    from pse_nlp_benchmarker.state.cache import default_cache_dir
 
     parser = argparse.ArgumentParser(prog="pse-bench", description="PSE NLP solver benchmark")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="benchmarks YAML (default: %(default)s)")
-    parser.add_argument("--state-cache", default=DEFAULT_CACHE_DIR, help="state cache dir (default: %(default)s)")
+    parser.add_argument("--state-cache", default=str(default_cache_dir()),
+                        help="state cache dir (default: $PSE_BENCH_STATE_CACHE or %(default)s)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_run = sub.add_parser("run", help="run benchmark cases")

@@ -80,6 +80,8 @@ class ProblemConfig:
     step: dict = field(default_factory=dict)  # track -> step definition
     key_outputs: dict = field(default_factory=dict)
     track_list: list | None = None  # config "tracks" (None: derived)
+    # The solver the flowsheet's own package solves it with (PLAN.md section 4).
+    ground_truth: str = "ipopt-watertap"
 
     def package_version(self) -> str:
         """Installed version of the package that provides the flowsheet."""
@@ -178,6 +180,10 @@ def _check_param_refs(refs, params, where):
 def _semantic_checks(cfg: ProblemConfig, where: str) -> None:
     from .expr import check_syntax
 
+    from pse_nlp_benchmarker.solvers import list_solvers
+
+    if cfg.ground_truth not in list_solvers(include_test=True):
+        raise ConfigError(f"{where}: ground_truth {cfg.ground_truth!r} is not a known solver config")
     if cfg.track_list is not None:
         if not cfg.track_list:
             raise ConfigError(f"{where}: tracks must not be empty")
@@ -242,6 +248,7 @@ def parse_problem(data: dict, source: str | None = None) -> ProblemConfig:
         step=dict(data.get("step", {})),
         key_outputs=dict(data.get("key_outputs", {})),
         track_list=list(data["tracks"]) if "tracks" in data else None,
+        ground_truth=str(data.get("ground_truth", "ipopt-watertap")),
     )
     _semantic_checks(cfg, where)
     return cfg

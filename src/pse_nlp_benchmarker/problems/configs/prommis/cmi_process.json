@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema.json",
+  "id": "prommis.cmi_process",
+  "schema_version": 1,
+  "package": "prommis",
+  "ground_truth": "ipopt_v2_presolve",
+  "description": "CMI process for NdFeB magnet recycling: copper(II) nitrate dissolution, S/L filtration, pH adjustment (NH4OH), oxalic acid precipitation, filtration and oxalate calcination to Nd2O3 (stoichiometric reactors, electrolyte property package).",
+  "tags": [
+    "REE",
+    "recycling",
+    "precipitation",
+    "steady-state"
+  ],
+  "notes": {
+    "entry": "Follows main(): build -> set_operation_conditions -> set_scaling -> initialize_system -> solve_system. main()'s structural and numerical diagnostics checks are skipped. transform_enthalpy_scaling (setup, after initialization) turns set_scaling's 1e-6 factors on the five enthalpy equations into constraint transforms; without it the ground truth's base solve ended either 'Optimal' (40 iterations, unscaled residual 9.8e-9) or 'Restoration Failed' (residual 1.2e-7) depending on floating-point noise (it changed with whether idaes.core.util.scaling was imported before the build; tested 2026-12-03). With it, the base solve converges in 6 iterations.",
+    "square": "main()'s square simulation (about 1630 unknowns).",
+    "optimize": "None: the flowsheet has no costing or optimization. Square track only.",
+    "step": "Magnet (Nd2Fe14B) feed rate, fs.FEED.flow_mol_phase_comp[0,Sol,Nd2Fe14B], raised from 1.0 mol/s at fixed reagent feeds: 1.01 / 1.02 / 1.028. The conversions are fixed (0.999999), so the problem is nearly linear in the flows, and the feasible range ends where the fixed pH-adjustment base (35 mol/s OH-) is used up: 34 mol OH- per mol magnet, so the limit is 35/34 = 1.0294 mol/s. At 1.028 the OH- leaving the adjustment reactor is 0.048 mol/s (1.0 at base). Tested 2026-12-03 with ipopt-watertap from the solved base: 1.01-1.029 solve directly in 6 iterations; 1.05 and above are infeasible (continuation cannot help). Other parameters tested and found trivially easy: all feeds scaled together x0.2-x10 (7-12 iterations), Cu(NO3)2 leachant down to the Cu2+ stoichiometric limit (17 mol/s), dissolution temperature up to 400 K. No hard window exists for this flowsheet.",
+    "ground_truth": "ipopt_v2_presolve: main() solves with IDAES get_solver('ipopt_v2') (Ipopt v2 interface, linear presolve, the model's scaling factors, gradient-based scaling). Our ipopt_v2_presolve is that setup with the benchmark's common tolerances (1e-8) and MA27. Rule (owner, 2026-12-03): each problem's ground truth is the solver its own package uses.",
+    "upstream_scaling": "The flowsheet's own set_scaling suffixes are used as they are (no transform scaling); ipopt_v2 applies them in the NL writer."
+  },
+  "entry": {
+    "module": "prommis.examples.cmi_process_flowsheet.cmi_process_flowsheet",
+    "build": {
+      "function": "build"
+    },
+    "steps": [
+      {
+        "function": "set_operation_conditions",
+        "kind": "setup"
+      },
+      {
+        "function": "set_scaling",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.FEED.flow_mol_phase_comp[0.0,Sol,Nd2Fe14B]"
+      },
+      "values": {
+        "base": 1.0,
+        "small": 1.01,
+        "medium": 1.02,
+        "large": 1.028
+      }
+    }
+  },
+  "key_outputs": {
+    "Nd_product_flow": "{fs.Calcination.flow_mol_comp_product[0.0,Nd]}",
+    "adjustment_OH_out": "{fs.Adjustment.outlet.flow_mol_phase_comp[0.0,Aq,OH_-]}",
+    "dissolution_Cu2_out": "{fs.Dissolution.outlet.flow_mol_phase_comp[0.0,Aq,Cu_2+]}",
+    "dissolution_heat_duty": "{fs.Dissolution.heat_duty[0.0]}",
+    "calcination_heat_duty": "{fs.Calcination.heat_duty[0.0]}"
+  }
+}

@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 (2026-12-03). M0–M5 are done; M6 is implemented and in review; M7 (PrOMMiS) is next.
+Status: draft v3 (2026-12-03). M0–M5 are done; M6 is in review; M7 (PrOMMiS) is implemented; M8 is next.
 
 ## Goal
 
@@ -392,12 +392,27 @@ we switch the default to re-initializing everywhere.
 
 ## 4. Solver adapters
 
-### Ground truth: `ipopt-watertap`
+### Ground truth: the package's own solver (`ipopt-watertap` by default)
 
 `ipopt-watertap` is the unmodified WaterTAP solver from `watertap.core.solvers.get_solver()`.
 It runs through the legacy Pyomo interface and is the "ipopt_v1" of the original goal.
-WaterTAP and PrOMMiS flowsheets are written to solve with it by default, so it is the
-**ground truth**:
+WaterTAP flowsheets are written to solve with it, so it is the default **ground truth**.
+
+**Per-problem ground truth** (owner decision, 2026-12-03): a problem's ground truth is
+the solver its own package solves it with, set by the config's `ground_truth` key.
+Many PrOMMiS flowsheets solve with IDAES `get_solver("ipopt_v2")`: the Ipopt v2
+interface with linear presolve, the model's scaling factors and gradient-based scaling.
+Those configs use `ipopt_v2_presolve`, which is that setup with the benchmark's common
+tolerances (1e-8) and MA27. If a package's solver handles a model better than
+ipopt-watertap, that shows up in the results; the model is not rewritten so that
+ipopt-watertap can solve it. Example: the UKy flowsheet's distribution equations
+(D ~ 7e8) leave unscaled round-off of ~1e-6, which ipopt-watertap's 1e-8
+`constr_viol_tol` cannot meet, while ipopt_v2 on the scaled model solves it, as
+upstream does. The ground truth of each problem is recorded in the results
+(`settings.ground_truth`) and shown on the site. A solver is not scored on the hard
+cases of problems it is the ground truth for.
+
+The rules below apply to each problem's ground truth:
 
 - **What the ground truth must solve** (rule changed 2026-12-02): the initialization,
   the first square solve (`square/base`), and the first optimization
@@ -1437,7 +1452,51 @@ is documented as excluded with a reason.
 
 ---
 
-### M7 — PrOMMiS coverage
+### M7 — PrOMMiS coverage (implemented, 2026-12-03)
+
+**Outcome:** 9 PrOMMiS problems (prommis 1.1.0), 56 cases per solver config. The
+combined ground-truth `config check` passes 56/56 locally.
+
+| Problem | Flowsheet | Tracks | Ground truth | Hard steps |
+|---|---|---|---|---|
+| uky | UKy REE plant (leaching, solvent extraction, precipitation, QGESS costing) | square, optimize | ipopt_v2_presolve | none (steps kept below the run-dependent limit) |
+| solvent_extraction | 3-stage steady solvent extraction | square, optimize | ipopt_v2_presolve | none |
+| mixer_settler | 3-stage mixer-settler extraction | square, optimize | ipopt_v2_presolve | square large, optimize large |
+| diafiltration | 3-stage Li/Co diafiltration cascade, costed | square, optimize | ipopt-watertap | optimize large |
+| diafiltration_two_salt | multi-component membrane, LiCl/CoCl2 | square | ipopt-watertap | none |
+| diafiltration_cascade | 3×10 membrane superstructure with precipitators | optimize | ipopt-watertap | optimize large |
+| cmi_process | CMI magnet recycling process | square | ipopt_v2_presolve | none |
+| ix_freundlich | multicomponent ion exchange (Clark), costed | square, optimize | ipopt_v2_presolve | square large |
+| flotation_kinetic | Mountain Pass kinetic flotation circuit | square | ipopt-watertap | none |
+
+**Environment:** prommis 1.1.0 needs idaes-pse>=2.13 and pyomo>=6.9.5, the same as
+WaterTAP 1.8, so there is no separate environment or CI job (task 2 not needed). It
+is the `prommis` extra.
+
+**Skipped:** `nf_brine` (WaterTAP's NF DSPM-DE unit, a near-duplicate of
+`watertap.nf`), the UKy-costing diafiltration example (same model as `diafiltration`),
+hydrogen decrepitation (42 unknowns), the fixed-recovery and closed-form flotation
+variants (linear or near-duplicate), the dynamic mixer-settler, and `uky_fv` (only a
+visualizer call).
+
+**Core changes:** the per-problem ground truth (above, section 4); `ModelState` skips
+immutable Params (indexed ones yield plain floats) and saves numpy scalars; the
+config resolver skips immutable Param entries; `--state-cache` defaults to
+`$PSE_BENCH_STATE_CACHE`; the site has a "Verified-solved by package" card and a
+ground-truth column.
+
+**Findings:**
+
+- ipopt-watertap's absolute `constr_viol_tol` of 1e-8 is below the round-off of large
+  equations (UKy distribution coefficients, CMI enthalpy balances). With the package's
+  own ipopt_v2 as ground truth, the upstream models are used unmodified.
+- Linux CI exposed the same issue on WaterTAP: `bsm2_electronp`'s mixer MX2
+  initialization stalls at a 1.49e-8 round-off violation. Its hook retries a failed
+  unit initialization once with `constr_viol_tol` = 1e-6.
+- Results near feasibility limits are not always reproducible, even on one platform.
+  UKy square at ×2.1 solid feed was reached in one Linux CI run and not even by
+  continuation in the next, so its square steps stop at ×1.8, inside the range every run
+  solved. Hard-step labels in general can move between runs and platforms.
 
 **Goal:** PrOMMiS flowsheets are added in their own environment.
 

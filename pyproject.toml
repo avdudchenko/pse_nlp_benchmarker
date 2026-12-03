@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest"]
 watertap = ["watertap"]
+prommis = ["prommis"]
 pounce = ["pounce-solver", "pyomo-pounce[pyomo-v2]"]
 # note: the unopy wheel installs top-level `bin`, `lib` and `include` packages
 uno = ["unopy"]

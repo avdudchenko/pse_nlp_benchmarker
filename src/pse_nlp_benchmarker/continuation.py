@@ -28,7 +28,7 @@ import time
 import traceback
 from pathlib import Path
 
-GROUND_TRUTH = "ipopt-watertap"
+GROUND_TRUTH = "ipopt-watertap"  # default; each problem config names its own (cfg.ground_truth)
 DEFAULTS = {"initial_substeps": 8, "min_fraction": 1.0 / 512, "max_solves": 60, "grow": 1.5}
 
 
@@ -55,11 +55,12 @@ def run_continuation(spec: dict) -> dict:
     atol = float(spec.get("residual_abs_tol", 1e-10))
     try:
         cfg = load_problem(spec["problem"])
+        out["solver"] = cfg.ground_truth
         # base point with the step's apply section (e.g. a swap) run, ready to move the target
         m, _, info = prepare_case(cfg, dict(spec, step="base", step_apply_at_base=True))
         comp, v0, v1 = step_target(m, cfg, spec["track"], spec["step"])
         out.update(target=comp.name, base_value=v0, target_value=v1)
-        adapter = get_adapter(GROUND_TRUTH)
+        adapter = get_adapter(cfg.ground_truth)
         good = ModelState.capture(m)
         frac, h = 0.0, 1.0 / opts["initial_substeps"]
         ver = None

@@ -51,6 +51,7 @@ class RunSettings:
     state_timeout_s: float = 3600.0
     residual_tol: float = 1e-6
     residual_abs_floor: float = 1e-8
+    ground_truth_only: bool = False  # config check: run only each problem's ground truth
     residual_abs_tol: float = 1e-10
     agreement_rtol: float = 1e-4
     rebuild_state: bool = False
@@ -208,7 +209,8 @@ def _agreement(c: dict, ref_outputs: dict, ref_objective, reference: str, rtol: 
     }
 
 
-def score_group(cases: list[dict], rtol: float, step: str = "base", continuation: dict | None = None) -> None:
+def score_group(cases: list[dict], rtol: float, step: str = "base", continuation: dict | None = None,
+                ground_truth: str = GROUND_TRUTH) -> None:
     """Scoring, feasibility evidence and solution agreement for one (problem, track, step) group.
 
     Ground-truth rule (PLAN.md section 4):
@@ -227,22 +229,25 @@ def score_group(cases: list[dict], rtol: float, step: str = "base", continuation
     Agreement compares each verified solver with the reference solution: the
     ground truth's direct solution, or the continuation's when the direct solve
     failed. With "any solver" evidence alone there is no reference to compare with.
+
+    ``ground_truth`` is the problem's ground-truth solver (``cfg.ground_truth``).
     """
-    gt = next((c for c in cases if c["solver"] == GROUND_TRUTH), None)
+    GT = ground_truth
+    gt = next((c for c in cases if c["solver"] == GT), None)
     if gt is None:
         for c in cases:
-            c["scored"], c["exclusion_reason"] = None, f"ground truth ({GROUND_TRUTH}) not in this run"
+            c["scored"], c["exclusion_reason"] = None, f"ground truth ({GT}) not in this run"
         return
     cont_ok = bool(continuation and continuation.get("status") == "feasible")
     solved_by = [c["solver"] for c in cases if c["verified_solved"]]
     if gt["verified_solved"]:
-        evidence, ref = "ground truth", (gt.get("key_outputs"), gt.get("objective"), GROUND_TRUTH)
+        evidence, ref = "ground truth", (gt.get("key_outputs"), gt.get("objective"), GT)
     elif step == "base":
         evidence, ref = None, None
-        reason = f"ground truth ({GROUND_TRUTH}) did not solve the base case (status {gt['status']})"
+        reason = f"ground truth ({GT}) did not solve the base case (status {gt['status']})"
     elif cont_ok:
         evidence = "continuation"
-        ref = (continuation.get("key_outputs"), continuation.get("objective"), f"{GROUND_TRUTH} (continuation)")
+        ref = (continuation.get("key_outputs"), continuation.get("objective"), f"{GT} (continuation)")
     elif solved_by:
         evidence, ref = f"solved by {', '.join(solved_by)}", None
     else:
@@ -260,7 +265,7 @@ def score_group(cases: list[dict], rtol: float, step: str = "base", continuation
             c["scored"], c["exclusion_reason"] = False, reason
             continue
         c["scored"], c["exclusion_reason"] = True, None
-        if ref is None or not c["verified_solved"] or (c is gt and ref[2] == GROUND_TRUTH):
+        if ref is None or not c["verified_solved"] or (c is gt and ref[2] == GT):
             continue
         c["agreement"] = _agreement(c, ref[0], ref[1], ref[2], rtol)
 
@@ -274,7 +279,7 @@ def _continuation_summary(cont: dict) -> dict:
 def run_continuation_subprocess(spec: dict, settings: "RunSettings") -> dict:
     """Ground-truth continuation for a step case, in its own subprocess."""
     case_dir = Path(spec["case_dir"]).parent / "_continuation"
-    cspec = dict(spec, mode="continuation", solver=GROUND_TRUTH, case_dir=str(case_dir),
+    cspec = dict(spec, mode="continuation", solver=load_problem(spec["problem"]).ground_truth, case_dir=str(case_dir),
                  case_id=spec["case_id"].rsplit("/", 1)[0] + "/_continuation")
     case_dir.mkdir(parents=True, exist_ok=True)
     (case_dir / RESULT_FILE).unlink(missing_ok=True)
@@ -301,8 +306,9 @@ def validate_results(results: dict) -> None:
     jsonschema.validate(results, load_schema())
 
 
-def _ordered_solvers(solvers: list[str]) -> list[str]:
-    return ([GROUND_TRUTH] if GROUND_TRUTH in solvers else []) + [s for s in solvers if s != GROUND_TRUTH]
+def _ordered_solvers(solvers: list[str], ground_truth: str = GROUND_TRUTH) -> list[str]:
+    """The problem's ground truth first (it decides scoring and continuation)."""
+    return ([ground_truth] if ground_truth in solvers else []) + [s for s in solvers if s != ground_truth]
 
 
 def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: str | os.PathLike,
@@ -313,8 +319,11 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
     started = _dt.datetime.now(_dt.timezone.utc)
     env = capture_environment()
     cases: list[dict] = []
+    ground_truths: dict[str, str] = {}
     for problem in settings.problems:
         cfg = load_problem(problem)
+        ground_truths[problem] = cfg.ground_truth
+        solvers = [cfg.ground_truth] if settings.ground_truth_only else settings.solvers
         wanted = [(t, s) for (t, s) in cfg.cases() if t in settings.tracks and s in settings.steps]
         log(f"[state] {problem} ...")
         init_path, init_err = ensure_state(problem, cache_dir, out_dir, settings, "initialized")
@@ -328,7 +337,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                 log(f"[state] {problem}: solved state unavailable ({solved_err.splitlines()[0]})")
         for track, step in wanted:
             group = []
-            for solver in _ordered_solvers(settings.solvers):
+            for solver in _ordered_solvers(solvers, cfg.ground_truth):
                 case_id = f"{problem}/{track}/{step}/{solver}"
                 case_dir = out_dir / "cases" / _safe(problem) / track / step / _safe(solver)
                 spec = {
@@ -359,7 +368,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                 _relativize(result, case_dir, out_dir)
                 group.append(result)
             continuation = None
-            gt = next((c for c in group if c["solver"] == GROUND_TRUTH), None)
+            gt = next((c for c in group if c["solver"] == cfg.ground_truth), None)
             if step != "base" and gt is not None and not gt["verified_solved"] and gt["status"] not in (
                     "build_failed", "state_failed", "config_failed") and settings.continuation:
                 log(f"  {problem}/{track}/{step}: ground truth failed directly; trying continuation ...")
@@ -368,7 +377,8 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                     settings)
                 log(f"  {problem}/{track}/{step}: continuation {continuation.get('status')} "
                     f"({continuation.get('solves')} solves, reached {continuation.get('reached_fraction')})")
-            score_group(group, settings.agreement_rtol, step=step, continuation=continuation)
+            score_group(group, settings.agreement_rtol, step=step, continuation=continuation,
+                        ground_truth=cfg.ground_truth)
             for result in group:
                 log(_summary_line(result))
             cases.extend(group)
@@ -389,6 +399,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             "residual_abs_tol": settings.residual_abs_tol,
             "agreement_rtol": settings.agreement_rtol,
             "excluded": settings.excluded,
+            "ground_truth": ground_truths,
         },
         "environment": env,
         "cases": cases,
