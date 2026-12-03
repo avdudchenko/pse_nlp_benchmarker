@@ -1530,7 +1530,33 @@ ground-truth column.
 
 ---
 
-### M8 — Version tracking and change detection
+### M8 — Version tracking and change detection (implemented, 2026-12-03)
+
+**Outcome:**
+- `versions.py`: `version_diff` (tracked packages, the Ipopt and Pounce executables,
+  Python, the benchmarker's git commit), `result_diff`, `load_history` (data branch
+  `results/YYYY-MM/`), `trends`, and `issue_markdown`.
+- A case changed when it flips verified-solved status or changes iterations by more
+  than 10% while verified in both runs. Solved counts per (solver, track) are compared
+  over the cases both runs have, so added or dropped problems and solvers are listed
+  separately and never count as result changes.
+- Each change is tagged with the changed versions that can affect it: its solver
+  family's packages and executable, its problem's package, numpy/scipy/Python and the
+  benchmarker code. An untagged change happened with no tracked version change and is
+  marked as likely run-to-run noise.
+- Site: "Changes since last run" (versions, solved-count changes, changed cases) and
+  "Trends" (verified-solved rate per solver over months, dashed markers where
+  versions changed, and a table).
+- `pse-bench changes <run> --history <dir>` writes the issue body and the diff JSON.
+  Exit code 0 means results changed; 3 means no change or no earlier run.
+- `benchmark.yml` fetches the data branch before building the site, builds with
+  `--history`, writes the issue body to the job summary on every run (the dry run),
+  stores `changes.json` with the month's results, and opens a "Benchmark results
+  changed (YYYY-MM)" issue only on publishing runs with changes (`issues: write`).
+  Iteration drift alone doesn't open an issue.
+- Tests: `test_versions.py`, two fixture runs that differ in one package version and a
+  few outcomes, through the diff, the pages and the issue text.
+
 
 **Goal:** each run is compared with the previous one, and result changes are tied to
 dependency version changes.

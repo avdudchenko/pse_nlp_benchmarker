@@ -7,6 +7,8 @@
       retries.html        Pounce internal retries
       matrix.html         problem x case x solver states, with filters
       problems/<id>.html  per-problem detail tables with log links
+      changes.html        changes since the previous run: versions, solved counts, cases
+      trends.html         verified-solved rate per solver over runs, version markers
       environment.html    versions, settings, executables
       logs/...            solver logs copied from the run
       assets/             style.css, app.js
@@ -44,6 +46,8 @@ NAV = [
     ("hard.html", "Hard cases"),
     ("retries.html", "Pounce retries"),
     ("matrix.html", "Results matrix"),
+    ("changes.html", "Changes"),
+    ("trends.html", "Trends"),
     ("environment.html", "Environment"),
 ]
 STATE_LABELS = {
@@ -85,8 +89,10 @@ def solver_label(s: str) -> str:
 
 
 class SiteBuilder:
-    def __init__(self, report: Report, out_dir: Path, results_dir: Path | None):
+    def __init__(self, report: Report, out_dir: Path, results_dir: Path | None, history: list | None = None):
+        """``history``: earlier runs ``[(month, results)]``, oldest first (``versions.load_history``)."""
         self.r = report
+        self.history = list(history or [])
         self.out = Path(out_dir)
         self.results_dir = Path(results_dir) if results_dir else None
         self.slots_fam = family_slots(report.solvers)
@@ -142,6 +148,8 @@ class SiteBuilder:
         self.retries()
         self.matrix()
         self.problem_pages()
+        self.changes()
+        self.trends()
         self.environment()
         return self.out / "index.html"
 
@@ -480,6 +488,96 @@ class SiteBuilder:
                     "<th>Logs</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>")
             self.page(f"problems/{pid}.html", pid, "\n".join(parts), depth=1)
 
+    def changes(self):
+        """Changes since the previous run in the history (PLAN.md M8)."""
+        from pse_nlp_benchmarker.versions import ITER_RTOL, result_diff
+
+        if not self.history:
+            body = ('<div class="card">No earlier run in the history, so there is nothing to compare with yet. '
+                    'From the second monthly run on, this page lists what changed since the previous one.</div>')
+            self.page("changes.html", "Changes since last run", body)
+            return
+        prev_month, prev = self.history[-1]
+        d = result_diff(prev, self.r.results)
+        self.diff = d
+        s = d["summary"]
+        vrows = "".join(f"<tr><td>{e(v['label'])}</td><td><code>{e(v['old'])}</code></td><td><code>{e(v['new'])}</code></td></tr>"
+                        for v in d["versions"]) or "<tr><td colspan=3>None of the tracked versions changed.</td></tr>"
+        moved = [r for r in d["solver_counts"] if r["delta"]]
+        crow = "".join(f"<tr><td>{e(self.labels.get(r['solver'], r['solver']))}</td><td>{e(r['track'])}</td>"
+                       f"<td class=num>{r['old']}</td><td class=num>{r['new']}</td><td class=num>{r['delta']:+d}</td></tr>"
+                       for r in moved) or "<tr><td colspan=5>No solver&#39;s verified-solved count changed.</td></tr>"
+        kinds = {"solved": "newly solved", "lost": "no longer solved", "iterations": f"iterations changed &gt; {ITER_RTOL:.0%}"}
+        rows = []
+        order = {"lost": 0, "solved": 1, "iterations": 2}
+        for c in sorted(d["changes"], key=lambda c: (order[c["kind"]], c["case_id"])):
+            tag = ", ".join(c["versions"]) or "none (likely noise)"
+            it = f"{c['old_iterations'] if c['old_iterations'] is not None else '–'} → {c['new_iterations'] if c['new_iterations'] is not None else '–'}"
+            rows.append(f"<tr><td><code>{e(c['case_id'])}</code></td><td><span class='change {c['kind']}'>{kinds[c['kind']]}</span></td>"
+                        f"<td>{e(c['old_status'])} → {e(c['new_status'])}</td><td class=num>{e(it)}</td><td>{e(tag)}</td></tr>")
+        case_tbl = ("<div class='card table-wrap'><table><thead><tr><th>Case</th><th>Change</th><th>Status</th>"
+                    "<th class=num>Iterations</th><th>Tagged version changes</th></tr></thead><tbody>"
+                    + ("".join(rows) or "<tr><td colspan=5>No case changed.</td></tr>") + "</tbody></table></div>")
+        tiles = [("Compared with", f"{prev_month} ({prev.get('run_id')})"), ("Newly solved", s["solved"]),
+                 ("No longer solved", s["lost"]), (f"Iterations changed > {ITER_RTOL:.0%}", s["iterations"]),
+                 ("Changes with no version change", s["untagged"]), ("Cases added / removed", f"{s['added']} / {s['removed']}")]
+        body = ('<div class="tiles">' + "".join(f'<div class="tile"><div class="label">{e(k)}</div><div class="value">{e(v)}</div></div>'
+                                                for k, v in tiles) + "</div>"
+                '<p class="sub">A case changed when it flips verified-solved status, or changes its iteration count by more '
+                f'than {ITER_RTOL:.0%} while verified in both runs. Each change is tagged with the version changes that can '
+                'affect it (its solver&#39;s packages and executable, its problem&#39;s package, and the benchmarker code). '
+                'A change with no tag happened without any tracked version change, so it is likely run-to-run noise: '
+                'results near feasibility limits are not always reproducible.</p>'
+                "<div class='grid-2'><div class='card'><h3>Version changes</h3><table><thead><tr><th>Dependency</th><th>Old</th>"
+                f"<th>New</th></tr></thead><tbody>{vrows}</tbody></table></div>"
+                "<div class='card'><h3>Solved-count changes</h3><table><thead><tr><th>Solver</th><th>Track</th>"
+                f"<th class=num>Old</th><th class=num>New</th><th class=num>Change</th></tr></thead><tbody>{crow}</tbody></table></div></div>"
+                "<h3>Changed cases</h3>" + case_tbl)
+        if d["added"] or d["removed"]:
+            body += ("<details><summary>Cases added or removed (new or dropped problems or solvers)</summary><p class=sub>"
+                     + e(", ".join(d["added"][:200])) + "</p><p class=sub>" + e(", ".join(d["removed"][:200])) + "</p></details>")
+        self.page("changes.html", "Changes since last run", body)
+
+    def trends(self):
+        """Verified-solved rate per solver over the runs in the history plus this one."""
+        from pse_nlp_benchmarker.versions import run_month, trends
+
+        runs = self.history + [(run_month(self.r.results) or "this run", self.r.results)]
+        t = trends(runs)
+        if len(runs) < 2:
+            body = ('<div class="card">Only one run so far. Trends appear from the second monthly run on: the '
+                    'verified-solved rate of each solver config per month, with a marker where versions changed.</div>')
+            self.page("trends.html", "Trends", body)
+            return
+        marks = [(m["index"], "versions changed") for m in t["markers"]]
+        body = ['<p class="sub">Verified-solved rate per solver config over monthly runs (scored cases only). Dashed '
+                'rules mark runs where tracked versions changed; the table below lists them.</p>']
+        for v in VARIANTS:
+            solvers = [s for s in t["solvers"] if family_and_variant(s)[1] == v or s == GROUND_TRUTH]
+            if not solvers or (v != "main" and solvers == [GROUND_TRUTH]):
+                continue
+            series = {s: t["rates"][s] for s in solvers}
+            slots = {s: self.slots.get(s, family_slots([s]).get(family_and_variant(s)[0], 0)) for s in solvers}
+            labels = {s: self.labels.get(s, solver_label(s)) for s in solvers}
+            body.append(f'<div class="card"><h3>{e(VARIANT_LABELS[v])}</h3>'
+                        + svg.category_lines(f"trend-{v}", t["months"], series, labels, slots, "run (month)",
+                                             "verified-solved rate", annotations=marks) + "</div>")
+        def changed(versions):
+            return ", ".join(f"{x['label']}: {x['old']} → {x['new']}" for x in versions)
+
+        vrows = "".join(f"<tr><td>{e(m['month'])}</td><td>{e(changed(m['versions']))}</td></tr>"
+                        for m in t["markers"]) or "<tr><td colspan=2>No tracked version changed across these runs.</td></tr>"
+        head = "".join(f"<th class=num>{e(m)}</th>" for m in t["months"])
+        crow = "".join(
+            f"<tr><td>{e(self.labels.get(s, solver_label(s)))}</td>"
+            + "".join(f"<td class=num>{(str(x['verified']) + '/' + str(x['n'])) if x else '–'}</td>" for x in t["counts"][s])
+            + "</tr>" for s in t["solvers"])
+        body.append("<div class='card'><h3>Version changes</h3><table><thead><tr><th>Run</th><th>Changed</th></tr></thead>"
+                    f"<tbody>{vrows}</tbody></table></div>"
+                    f"<details><summary>Table: verified / scored per run</summary><div class=table-wrap><table><thead><tr><th>Solver</th>{head}"
+                    f"</tr></thead><tbody>{crow}</tbody></table></div></details>")
+        self.page("trends.html", "Trends", "".join(body))
+
     def environment(self):
         env = self.r.results.get("environment", {})
         settings = self.r.results.get("settings", {})
@@ -497,9 +595,17 @@ class SiteBuilder:
         self.page("environment.html", "Environment", body)
 
 
-def build_site(results: str | Path, out_dir: str | Path) -> Path:
-    """Build the site for a results directory (or results.json). Returns index.html."""
+def build_site(results: str | Path, out_dir: str | Path, history: str | Path | None = None) -> Path:
+    """Build the site for a results directory (or results.json). Returns index.html.
+
+    ``history``: a directory of earlier runs (``YYYY-MM/results.json``, the data
+    branch's ``results/``) for the changes and trends pages. Runs from this run's month
+    or later are ignored (a re-run of a month replaces it).
+    """
+    from pse_nlp_benchmarker.versions import load_history, run_month
+
     results = Path(results)
     report = load_results(results)
     results_dir = results if results.is_dir() else results.parent
-    return SiteBuilder(report, Path(out_dir), results_dir).build()
+    hist = load_history(history, before=run_month(report.results)) if history else []
+    return SiteBuilder(report, Path(out_dir), results_dir, history=hist).build()
