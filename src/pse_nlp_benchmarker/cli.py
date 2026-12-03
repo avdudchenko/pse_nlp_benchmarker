@@ -234,10 +234,37 @@ def cmd_merge(args) -> int:
     return 0
 
 
+def cmd_changes(args) -> int:
+    """Diff against the latest earlier run in --history. Exit code 0 = results changed
+    (an issue should be opened), 3 = no change or nothing to compare with."""
+    import json as _json
+    from pathlib import Path
+
+    from pse_nlp_benchmarker.versions import has_changes, issue_markdown, load_history, result_diff, run_month
+
+    p = Path(args.results)
+    new = _json.loads(((p / "results.json") if p.is_dir() else p).read_text(encoding="utf-8"))
+    hist = load_history(args.history, before=run_month(new))
+    if not hist:
+        print("changes: no earlier run in the history; nothing to compare")
+        return 3
+    month, old = hist[-1]
+    d = result_diff(old, new)
+    if args.json_out:
+        Path(args.json_out).write_text(_json.dumps(d, indent=1, default=str), encoding="utf-8")
+    md = issue_markdown(d, site_url=args.site_url)
+    if args.markdown:
+        Path(args.markdown).write_text(md, encoding="utf-8")
+    s = d["summary"]
+    print(f"changes vs {month}: {len(d['versions'])} version change(s); solved +{s['solved']} / lost {s['lost']}; "
+          f"iterations {s['iterations']}; untagged {s['untagged']}")
+    return 0 if has_changes(d) else 3
+
+
 def cmd_report(args) -> int:
     from pse_nlp_benchmarker.report import build_site
 
-    index = build_site(args.results, args.out)
+    index = build_site(args.results, args.out, history=args.history)
     print(f"report written to {index.parent} (open {index})")
     return 0
 
@@ -315,7 +342,16 @@ def main(argv=None) -> int:
     p_rep = sub.add_parser("report", help="build the static report site from a results directory")
     p_rep.add_argument("results", help="results directory (containing results.json) or results.json")
     p_rep.add_argument("--out", default="site", help="output directory (default: %(default)s)")
+    p_rep.add_argument("--history", help="directory of earlier runs (YYYY-MM/results.json), e.g. the data branch's results/")
     p_rep.set_defaults(func=cmd_report)
+
+    p_chg = sub.add_parser("changes", help="compare this run with the previous one; write the issue body")
+    p_chg.add_argument("results", help="this run's results directory or results.json")
+    p_chg.add_argument("--history", required=True, help="directory of earlier runs (YYYY-MM/results.json)")
+    p_chg.add_argument("--markdown", help="write the issue body (Markdown) here")
+    p_chg.add_argument("--json", dest="json_out", help="write the full diff (JSON) here")
+    p_chg.add_argument("--site-url", help="site URL to link from the issue")
+    p_chg.set_defaults(func=cmd_changes)
 
     p_list = sub.add_parser("list", help="list problems and solvers")
     p_list.set_defaults(func=cmd_list)

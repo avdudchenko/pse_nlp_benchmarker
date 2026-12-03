@@ -180,14 +180,21 @@ def profile_chart(chart_id: str, profile: dict, labels: dict, slots: dict, x_lab
 
 
 def category_lines(chart_id: str, cats: list[str], series: dict, labels: dict, slots: dict,
-                   x_label: str, y_label: str) -> str:
-    """Lines over ordered categories (e.g. step size), y in [0, 1] shown as percent."""
+                   x_label: str, y_label: str, annotations: list | None = None) -> str:
+    """Lines over ordered categories (e.g. step size), y in [0, 1] shown as percent.
+
+    ``annotations``: ``[(category index, label)]`` drawn as dashed vertical rules with a
+    short label (e.g. "versions changed" on the trend chart)."""
     x0, x1, y0, y1 = M["l"] + 8, W - M["r"] - 8, M["t"], H - M["b"]
     sx = _XCat(cats, x0, x1)
     x_ticks = [(sx(i), c) for i, c in enumerate(cats)]
     y_ticks = [(v, f"{v * 100:.0f}%") for v in (0, 0.25, 0.5, 0.75, 1.0)]
     parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="{chart_id}-t">', f'<title id="{chart_id}-t">{_esc(y_label)}</title>']
     parts += _axes(x_ticks, y_ticks, x0, x1, y0, y1, x_label, y_label)
+    for i, text in annotations or []:
+        x = sx(i)
+        parts.append(f'<line class="annot" x1="{x:.1f}" x2="{x:.1f}" y1="{y0}" y2="{y1}"><title>{_esc(text)}</title></line>')
+        parts.append(f'<text class="annot-label" x="{x + 4:.1f}" y="{y0 + 12}">{_esc(text)}</text>')
     sj = []
     for s, vals in series.items():
         slot = slots.get(s, 0)
