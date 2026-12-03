@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bench
         with:
-          extras: "watertap,pounce,uno"
+          extras: "watertap,prommis,pounce,uno"
       - name: Run ${{ matrix.problem }}
         env:
           PROBLEM: ${{ matrix.problem }}
