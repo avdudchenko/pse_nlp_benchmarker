@@ -219,11 +219,23 @@ class IpoptV2(SolverAdapter):
         return out
 
 
+#: the (presolve, scaling) variants of every ipopt_v2 family: id suffix -> settings
+_V2_VARIANTS = {
+    "": (False, "gradient-based", "Ipopt gradient-based scaling, presolve off"),
+    "_presolve": (True, "gradient-based", "Ipopt gradient-based scaling, linear presolve on"),
+    "_wtscale": (False, "user-jacobian", "WaterTAP Jacobian scaling (user-jacobian), presolve off"),
+}
+
+#: linear solvers shipped in the idaes-ext Ipopt (3.13.2) besides the default MA27.
+#: MA77 and MA86 are listed by Ipopt but not compiled in; Pardiso and WSMP are absent.
+LINEAR_SOLVERS = ("ma57", "ma97", "mumps")
+
 ADAPTERS = [
-    IpoptV2("ipopt_v2", presolve=False, scaling="gradient-based",
-            description="ipopt_v2, Ipopt gradient-based scaling, presolve off"),
-    IpoptV2("ipopt_v2_presolve", presolve=True, scaling="gradient-based",
-            description="ipopt_v2, Ipopt gradient-based scaling, linear presolve on"),
-    IpoptV2("ipopt_v2_wtscale", presolve=False, scaling="user-jacobian",
-            description="ipopt_v2, WaterTAP Jacobian scaling (user-jacobian), presolve off"),
+    IpoptV2(f"ipopt_v2{suffix}", presolve=pre, scaling=sc, description=f"ipopt_v2 (MA27), {desc}")
+    for suffix, (pre, sc, desc) in _V2_VARIANTS.items()
+] + [
+    IpoptV2(f"ipopt_v2_{ls}{suffix}", presolve=pre, scaling=sc, options={"linear_solver": ls},
+            description=f"ipopt_v2 with {ls.upper()}, {desc}")
+    for ls in LINEAR_SOLVERS
+    for suffix, (pre, sc, desc) in _V2_VARIANTS.items()
 ]

@@ -53,6 +53,11 @@ EXPECTED_SOLVER_OPTIONS: dict[str, dict] = {
     "uno_filtersqp_wtscale": {"preset": "filtersqp", **_UNO, "use_function_scaling": False},
 }
 
+# ipopt_v2 with another shipped linear solver: same options except linear_solver
+for _ls in ("ma57", "ma97", "mumps"):
+    for _sfx, _scaling in (("", "gradient-based"), ("_presolve", "gradient-based"), ("_wtscale", "user-scaling")):
+        EXPECTED_SOLVER_OPTIONS[f"ipopt_v2_{_ls}{_sfx}"] = {**_V2, "linear_solver": _ls, "nlp_scaling_method": _scaling}
+
 EXPECTED_WRITER_CONFIG: dict[str, dict | None] = {
     "ipopt-watertap": None,  # legacy interface: suffixes exported, no v2 writer config
     "ipopt_v2": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
@@ -70,6 +75,11 @@ EXPECTED_WRITER_CONFIG: dict[str, dict | None] = {
     "uno_filtersqp_wtscale": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
 }
 
+for _ls in ("ma57", "ma97", "mumps"):
+    EXPECTED_WRITER_CONFIG[f"ipopt_v2_{_ls}"] = EXPECTED_WRITER_CONFIG["ipopt_v2"]
+    EXPECTED_WRITER_CONFIG[f"ipopt_v2_{_ls}_presolve"] = EXPECTED_WRITER_CONFIG["ipopt_v2_presolve"]
+    EXPECTED_WRITER_CONFIG[f"ipopt_v2_{_ls}_wtscale"] = EXPECTED_WRITER_CONFIG["ipopt_v2_wtscale"]
+
 # linear solver Ipopt reports in its banner ("running with linear solver ma27")
 EXPECTED_LINEAR_SOLVER: dict[str, str] = {
     "ipopt-watertap": "ma27",
@@ -80,6 +90,9 @@ EXPECTED_LINEAR_SOLVER: dict[str, str] = {
     "pounce_v2_presolve": "feral",
     "pounce_v2_wtscale": "feral",
 }
+for _ls in ("ma57", "ma97", "mumps"):
+    for _sfx in ("", "_presolve", "_wtscale"):
+        EXPECTED_LINEAR_SOLVER[f"ipopt_v2_{_ls}{_sfx}"] = _ls
 
 
 def _same(a, b) -> bool:

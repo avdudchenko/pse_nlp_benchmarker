@@ -45,6 +45,9 @@ FAMILIES = [
     ("pounce_v2", "Pounce v2"),
     ("uno_ipopt", "Uno, Ipopt-like preset"),
     ("uno_filtersqp", "Uno, filterSQP-like preset"),
+    ("ipopt_v2_ma57", "Ipopt v2, MA57"),
+    ("ipopt_v2_ma97", "Ipopt v2, MA97"),
+    ("ipopt_v2_mumps", "Ipopt v2, MUMPS"),
 ]
 MAX_SLOTS = 8
 

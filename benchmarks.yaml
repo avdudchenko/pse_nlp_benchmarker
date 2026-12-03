@@ -64,6 +64,15 @@ solvers:
   - ipopt_v2
   - ipopt_v2_presolve
   - ipopt_v2_wtscale
+  - ipopt_v2_ma57          # the same three variants with each other shipped linear solver
+  - ipopt_v2_ma57_presolve
+  - ipopt_v2_ma57_wtscale
+  - ipopt_v2_ma97
+  - ipopt_v2_ma97_presolve
+  - ipopt_v2_ma97_wtscale
+  - ipopt_v2_mumps
+  - ipopt_v2_mumps_presolve
+  - ipopt_v2_mumps_wtscale
   - pounce_v2              # pip install ".[pounce]"; retries on (Pounce defaults)
   - pounce_v2_presolve
   - pounce_v2_wtscale

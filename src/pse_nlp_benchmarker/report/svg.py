@@ -28,7 +28,7 @@ M = {"l": 52, "r": 16, "t": 12, "b": 40}
 
 
 # marker shape per palette slot (slot 0 is the fallback)
-SHAPES = ("circle", "circle", "square", "triangle", "diamond", "triangle-down", "cross", "square", "triangle")
+SHAPES = ("circle", "circle", "square", "triangle", "diamond", "triangle-down", "cross", "plus", "hexagon")
 MAX_PROFILE_MARKERS = 10
 
 
@@ -45,6 +45,13 @@ def marker(slot: int, x: float, y: float, r: float = 4.5) -> str:
         a = r
         return (f'<path {cls} d="M{x - a:.1f},{y - a:.1f}L{x + a:.1f},{y + a:.1f}M{x - a:.1f},{y + a:.1f}'
                 f'L{x + a:.1f},{y - a:.1f}"/>')
+    if shape == "plus":
+        a = r * 1.1
+        return f'<path {cls} d="M{x - a:.1f},{y:.1f}H{x + a:.1f}M{x:.1f},{y - a:.1f}V{y + a:.1f}"/>'
+    if shape == "hexagon":
+        a = r * 1.1
+        pts = [(x + a * math.cos(math.radians(60 * i)), y + a * math.sin(math.radians(60 * i))) for i in range(6)]
+        return f'<polygon {cls} points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}"/>'
     if shape == "diamond":
         a = r * 1.25
         pts = [(x, y - a), (x + a, y), (x, y + a), (x - a, y)]

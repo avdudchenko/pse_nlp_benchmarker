@@ -64,10 +64,11 @@ def test_family_variant_and_slots():
     assert family_and_variant("ipopt_v2_presolve") == ("ipopt_v2", "presolve")
     assert family_and_variant("uno_filtersqp_wtscale") == ("uno_filtersqp", "wtscale")
     assert family_and_variant("ipopt-watertap") == ("ipopt-watertap", "main")
-    slots = family_slots(["ipopt-watertap", "pounce_v2", "brand_new_solver", "another_one"])
-    assert slots["ipopt-watertap"] == 1 and slots["pounce_v2"] == 3
-    assert slots["brand_new_solver"] == 6 and slots["another_one"] == 7  # next free slots, never cycled
-    assert family_slots([f"s{i}" for i in range(10)])["s9"] == 0  # past 8 -> neutral "other"
+    assert family_and_variant("ipopt_v2_mumps_presolve") == ("ipopt_v2_mumps", "presolve")
+    slots = family_slots(["ipopt-watertap", "pounce_v2", "ipopt_v2_ma97", "brand_new_solver"])
+    assert slots["ipopt-watertap"] == 1 and slots["pounce_v2"] == 3 and slots["ipopt_v2_ma97"] == 7
+    # the 8 known families fill the palette; any other family is neutral "other", never cycled
+    assert slots["brand_new_solver"] == 0
 
 
 @pytest.mark.unit
