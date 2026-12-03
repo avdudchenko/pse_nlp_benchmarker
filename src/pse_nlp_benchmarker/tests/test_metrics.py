@@ -58,35 +58,46 @@ def test_pynumero_and_pyomo_agree():
     assert a["max_abs_residual"] == pytest.approx(b["max_abs_residual"])
 
 
-def _small_model(residual, scale):
-    """y = x with terms of size ~scale, perturbed by an absolute residual."""
+def _small_model(residual, scale, var_sf=None):
+    """y = x with terms of size ~scale, perturbed by an absolute residual; ``var_sf``
+    sets an IDAES scaling factor on both variables."""
     import pyomo.environ as pyo
 
     m = pyo.ConcreteModel()
     m.x = pyo.Var(initialize=scale)
     m.y = pyo.Var(initialize=scale + residual)
     m.c = pyo.Constraint(expr=m.y == m.x)
+    if var_sf is not None:
+        from idaes.core.util.scaling import set_scaling_factor
+
+        set_scaling_factor(m.x, var_sf)
+        set_scaling_factor(m.y, var_sf)
     return m
 
 
 @pytest.mark.component
 @pytest.mark.parametrize(
-    "residual,scale,passed",
+    "residual,scale,var_sf,passed",
     [
-        (3.5e-13, 0.0, True),     # trace quantity (e.g. tss in RO permeate): noise, not a violation
-        (3.5e-13, 1e-12, True),
-        (6.4e-9, 2.5e-8, False),  # GAC eq_number_bi on Uno's false point: a real violation
-        (1e-3, 1e5, True),        # 1e-3 on a 1e5 balance: small relative to the terms
-        (1.0, 1e5, False),
+        (3.5e-13, 0.0, None, True),     # trace quantity (e.g. tss in RO permeate): noise, not a violation
+        (3.5e-13, 1e-12, None, True),
+        (5e-9, 0.0, 1.0, True),         # MVC trace water flow (scaling factor 1): passes the scaled test
+        (6.4e-9, 2.5e-8, 1e5, False),   # GAC eq_number_bi on Uno's false point (variables scaled 1e5+)
+        (6.4e-9, 2.5e-8, 1e8, False),
+        (1e-3, 1e5, None, True),        # 1e-3 on a 1e5 balance: small relative to the terms
+        (1e-3, 1e5, 1e-5, True),        # ... and in scaled variables
+        (1.0, 1e5, None, False),
+        (1e-5, 0.0, None, False),       # no scaling: the scaled test is absolute at tol
     ],
 )
-def test_verification_abs_tol_and_relative_scale(residual, scale, passed):
+def test_verification_abs_tol_relative_and_scaled(residual, scale, var_sf, passed):
     from pyomo.contrib.pynumero.asl import AmplInterface
 
     if not AmplInterface.available():
         pytest.skip("PyNumero ASL library not available")
-    v = verify_solution(_small_model(residual, scale), method="pynumero")
+    v = verify_solution(_small_model(residual, scale, var_sf), method="pynumero")
     assert v["passed"] is passed, v
+    assert v["max_residual"] == pytest.approx(min(v["max_rel_residual"], v["max_scaled_residual"]))
 
 
 @pytest.mark.unit

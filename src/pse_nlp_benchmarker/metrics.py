@@ -25,12 +25,28 @@ Relative measures:
   small-magnitude equations. M3 found a filterSQP point on GAC that violated
   ``eq_number_bi`` by 6e-9 against terms far smaller than that, and the floor of 1
   let it pass.
+* **Scaled residual** (second test for constraint i):
+  ``viol_i / max_j |J_ij / s_j|``, with ``s_j`` the variable's IDAES scaling factor
+  (default 1). This is the residual in the model's own scaled variables: about how far,
+  in scaled units, the most influential free variable would have to move to remove it.
+  It ignores how the row itself is scaled, so it works the same with suffix scaling and
+  with the older ``constraint_scaling_transform``.
+* **Pass rule per constraint:** the smaller of the two measures counts
+  (``max_residual``). The scaled test covers trace streams. On MVC square, a
+  5e-9 kg/s residual on a water-flow equality whose terms are ~0 is 0.5 relative, but
+  5e-9 scaled, because those flows have scaling factor 1. The relative test covers
+  poorly scaled models with large values. A genuine violation fails both. The false
+  Uno point on GAC violates ``eq_number_bi`` by 6.4e-9: 0.36 relative to its ~1.8e-8
+  terms and about 2 scaled, because the model scales the diffusivities by 1e5-1e14.
+  A model with no scaling factors at all gets an absolute check at ``tol`` from the
+  scaled test, so the relative test then decides only for large-valued rows.
 * **Variable j:** ``viol_j / max(1, |bound_j|)``.
 
 PyNumero (``PyomoNLP``) evaluates everything in one vectorized pass. If it is
 unavailable (e.g. CI without the IDAES binaries), the code falls back to a
 per-constraint Pyomo evaluation, which has no Jacobian. It uses
-``max(1, |bound|)`` as the denominator and reports ``method="pyomo"``.
+``max(1, |bound|)`` as the denominator, has no scaled test, and reports
+``method="pyomo"``.
 """
 
 from __future__ import annotations
@@ -48,6 +64,14 @@ DEFAULT_ABS_TOL = 1e-10
 
 def _finite_or_zero(a):
     return np.where(np.isfinite(a), np.abs(a), 0.0)
+
+
+def _variable_scaling(variables) -> np.ndarray:
+    try:
+        from idaes.core.util.scaling import get_scaling_factor
+    except ImportError:  # pragma: no cover - idaes is a dependency of every benchmark problem
+        return np.ones(len(variables))
+    return np.array([abs(get_scaling_factor(v, default=1) or 1.0) for v in variables], dtype=float)
 
 
 def _verify_pynumero(m, abs_floor: float = DEFAULT_ABS_FLOOR, abs_tol: float = DEFAULT_ABS_TOL) -> dict:
@@ -72,20 +96,33 @@ def _verify_pynumero(m, abs_floor: float = DEFAULT_ABS_FLOOR, abs_tol: float = D
             term = np.zeros(nlp.n_constraints())
             np.maximum.at(term, jac.row, np.abs(jac.data * x[jac.col]))
             denom = np.maximum.reduce([np.full_like(g, abs_floor), _finite_or_zero(gl), _finite_or_zero(gu), term])
-            rel = np.where(viol <= abs_tol, 0.0, viol) / denom
-            i = int(np.argmax(rel))
+            eff_viol = np.where(viol <= abs_tol, 0.0, viol)
+            rel = eff_viol / denom
+            # residual in scaled variables: viol / max_j |J_ij / s_j| (inf if no free variable)
+            s = _variable_scaling(nlp.get_pyomo_variables())
+            grad = np.zeros(nlp.n_constraints())
+            np.maximum.at(grad, jac.row, np.abs(jac.data / s[jac.col]))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scaled = np.where(eff_viol == 0.0, 0.0, np.where(grad > 0, eff_viol / grad, np.inf))
+            best = np.minimum(rel, scaled)
+            i = int(np.argmax(best))
             cons = nlp.get_pyomo_constraints()
             out.update(
                 max_abs_residual=float(np.max(viol)),
-                max_rel_residual=float(rel[i]),
+                max_rel_residual=float(np.max(rel)),
+                max_scaled_residual=float(np.max(scaled)),
+                max_residual=float(best[i]),
                 worst_constraint=cons[i].name,
                 worst_constraint_abs_residual=float(viol[i]),
                 worst_constraint_scale=float(denom[i]),
+                worst_constraint_rel_residual=float(rel[i]),
+                worst_constraint_scaled_residual=float(scaled[i]),
                 abs_floor=abs_floor,
                 abs_tol=abs_tol,
             )
         else:
-            out.update(nnz_jac=0, max_abs_residual=0.0, max_rel_residual=0.0, worst_constraint=None)
+            out.update(nnz_jac=0, max_abs_residual=0.0, max_rel_residual=0.0, max_scaled_residual=0.0,
+                       max_residual=0.0, worst_constraint=None)
         bviol = np.maximum(np.maximum(xl - x, x - xu), 0.0)
         bden = np.maximum.reduce([np.ones_like(x), _finite_or_zero(xl), _finite_or_zero(xu)])
         brel = np.where(bviol <= abs_tol, 0.0, bviol) / bden if len(x) else np.zeros(0)
@@ -138,6 +175,7 @@ def _verify_pyomo(m, abs_tol: float = DEFAULT_ABS_TOL) -> dict:
         "nnz_jac": None,
         "max_abs_residual": max_abs,
         "max_rel_residual": max_rel,
+        "max_residual": max_rel,
         "worst_constraint": worst,
         "max_bound_violation": max_b,
         "worst_variable": worst_v,
@@ -149,7 +187,8 @@ def verify_solution(m, tol: float = DEFAULT_TOL, method: str = "auto", abs_floor
     """Measure residuals and bound violations at the model's current point.
 
     Returns a dict with the measures above, plus ``tol`` and ``passed``
-    (``max_rel_residual <= tol and max_bound_violation <= tol``).
+    (``max_residual <= tol and max_bound_violation <= tol``; ``max_residual`` is the
+    largest per-constraint minimum of the relative and scaled residuals).
     """
     result = None
     if method in ("auto", "pynumero"):
@@ -171,7 +210,7 @@ def verify_solution(m, tol: float = DEFAULT_TOL, method: str = "auto", abs_floor
             result["fallback_reason"] = fallback_reason
     result["tol"] = tol
     result["passed"] = bool(
-        result["max_rel_residual"] <= tol and result["max_bound_violation"] <= tol
+        result["max_residual"] <= tol and result["max_bound_violation"] <= tol
     )
     return result
 

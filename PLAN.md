@@ -706,6 +706,15 @@ Every adapter returns the same RunResult. It contains:
     3.5e-5 relative against the floor, so good Ipopt v2 and Pounce presolve solutions
     of seawater RO failed. Violations at or below `residual_abs_tol` = 1e-10 now count
     as zero. Genuine violations are well above it (the Uno GAC point: 6.4e-9).
+  - **Scaled residual** (owner decision, 2026-12-02): a second test per constraint,
+    `viol_i / max_j |J_ij / s_j|`, where `s_j` is the variable's IDAES scaling factor.
+    That is the residual in the model's own scaled variables. A constraint passes if
+    either measure is at most `residual_tol`, and results record both
+    (`max_rel_residual`, `max_scaled_residual`, and the deciding `max_residual`).
+    This clears trace-stream noise that the 1e-10 absolute tolerance misses. MVC
+    square has a 5e-9 kg/s residual on a water-flow equality with terms ~0: 0.5
+    relative, 5e-9 scaled. Genuine violations still fail: the Uno GAC point scales to
+    about 2, because the model scales GAC diffusivities by up to 1e14.
 - **Solution agreement:** key outputs (recovery, LCOW, objective) are compared with the
   ground-truth (`ipopt-watertap`) solution. This flags convergence to a different local solution.
 - **Effort:** iterations, wall time, solver-reported time.
@@ -1331,14 +1340,14 @@ stores the results on the `data` branch, and publishes the site.
 ### M6 — WaterTAP coverage (implemented, 2026-12-03)
 
 **Outcome:** 19 WaterTAP problems, 136 cases per solver config. A ground-truth
-`config check` passes 136/136: 127 solved directly by ipopt-watertap and **9 hard**
+`config check` passes 136/136: 128 solved directly by ipopt-watertap and **8 hard**
 (continuation only), with no failures. It took 19 minutes locally (watertap 1.8.0,
 idaes 2.13.0).
 
 | Group | Problems | Hard steps |
 |---|---|---|
 | RO family | ro_erd, seawater_ro, lsrro, oaro, oaro_multi | seawater_ro square 0.62 |
-| Membranes / ED | nf, nf_with_bypass, ed_1stack, ed_1stack_conc_recirc, md_recirc, mvc | nf_with_bypass optimize 0.895, ed_1stack_conc_recirc square 0.96, md_recirc square 0.68, mvc square 0.7 |
+| Membranes / ED | nf, nf_with_bypass, ed_1stack, ed_1stack_conc_recirc, md_recirc, mvc | nf_with_bypass optimize 0.895, ed_1stack_conc_recirc square 0.96, md_recirc square 0.68 |
 | Separations / trains | gac, ion_exchange, dye_desalination, generic_train | none |
 | Biological | bsm2, bsm2_p, bsm2_electronp, adm1_translators | bsm2 square ×1.5, optimize ×1.2 and ×1.7; bsm2_electronp square ×2.0 |
 
@@ -1368,7 +1377,8 @@ step choice and direct-solve limits.
 - **Cache fingerprint:** cached states are keyed by a fingerprint of the config
   content they depend on, so editing a config never reuses a stale state.
 - **Verification:** a 1e-10 absolute tolerance for numerically zero residuals (found
-  in the first CI run; section 6).
+  in the first CI run), and a second test on the residual in IDAES-scaled variables
+  for trace streams (owner decision; section 6).
 - **Hooks layout:** hooks live in `problems/hooks/watertap/<config name>.py`, with
   shared ones in `common.py` (owner decision).
 - **Exclusions:** `benchmarks.yaml` `excluded:` is carried into results and shown on
@@ -1379,10 +1389,11 @@ right up to the feasibility limit (bounds, solubility, washout), and continuatio
 confirms the wall rather than finding a gap beyond it. More hard cases would need
 different specifications, for example a lower fixed pump pressure in the square form.
 
-**Open:** the residual check on trace streams. The mvc square/medium "hard" case is a
-5e-9 kg/s residual on a near-zero water-flow equality, so it is likely an artifact.
-The ed_1stack_conc_recirc case is a genuine 5e-6 relative violation. Options are being
-discussed with the owner.
+**Trace-stream residuals (resolved):** mvc square/medium at 0.7 was counted as hard
+because of a 5e-9 kg/s residual on a near-zero water-flow equality, which is an
+artifact. With the scaled-residual test (section 6) it is solved directly. It was the
+only case in the full check that changed. The ed_1stack_conc_recirc square 0.96 case
+fails both tests (4.8e-6 relative, 2.1e-6 scaled), so it stays a hard case.
 
 **CI time budget:** about 8.6 s per case in the ground-truth check, including state
 builds and continuation. A monthly shard (one problem × 13 solvers, about 104 cases) is

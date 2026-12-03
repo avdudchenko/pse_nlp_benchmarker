@@ -441,13 +441,13 @@ class SiteBuilder:
                         f"<tr><td>{e(self.labels.get(s, s))}</td><td>{self.state_html(c, depth=1)}</td><td>{e(c.get('status'))}</td>"
                         f"<td class=num>{num(c.get('iterations'))}</td><td class=num>{num((c.get('retries') or {}).get('count'))}</td>"
                         f"<td class=num>{num(c.get('wall_time_s'), '{:.2f}')}</td><td class=num>{num(c.get('objective'), '{:.6g}')}</td>"
-                        f"<td class=num>{num(v.get('max_rel_residual'), '{:.1e}')}</td>"
+                        f"<td class=num>{num(v.get('max_residual', v.get('max_rel_residual')), '{:.1e}')}</td>"
                         f"<td class=num>{num(agr.get('max_rel_diff'), '{:.1e}') if agr else '–'}</td><td>{links}</td></tr>")
                 scored_note = "" if not gt or gt.get("scored") is not False else ' <span class="state unscored">unscored: ground truth did not solve</span>'
                 parts.append(
                     f"<h3>{e(t)} · {e(st)}{target}{scored_note}</h3><div class='card table-wrap'><table><thead><tr><th>Solver</th>"
                     "<th>Result</th><th>Status</th><th class=num>Iterations</th><th class=num>Retries</th><th class=num>Wall s</th>"
-                    "<th class=num>Objective</th><th class=num>Max rel. residual</th><th class=num>Diff vs ground truth</th>"
+                    "<th class=num>Objective</th><th class=num>Max residual</th><th class=num>Diff vs ground truth</th>"
                     "<th>Logs</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>")
             self.page(f"problems/{pid}.html", pid, "\n".join(parts), depth=1)
 
