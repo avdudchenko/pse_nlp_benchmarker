@@ -18,6 +18,7 @@ problems:
   - watertap.seawater_ro
   - watertap.lsrro
   - watertap.oaro
+  - watertap.oaro_multi      # optimize track only (tracks: [optimize])
   # membranes and electrodialysis
   - watertap.nf
   - watertap.nf_with_bypass
@@ -38,11 +39,6 @@ problems:
 
 # Flowsheets deliberately not benchmarked (shown on the site with the reason).
 excluded:
-  watertap.flowsheets.oaro.oaro_multi: >-
-    No usable square problem. main() goes straight from initialization to optimization; the
-    square from set_operating_conditions is infeasible from the flowsheet's own
-    initialization, and a square re-specified at the optimum fails every recovery step
-    (even 0.505) because it is near-singular.
   "watertap.flowsheets.electroNP.BSM2_electroNP_no_bioP (has_electroNP=True)": >-
     Unstable upstream: main(has_electroNP=True) fails (max_iter, stuck in restoration) and
     WaterTAP's own test for this mode is skipped as unstable. watertap.bsm2_electronp runs

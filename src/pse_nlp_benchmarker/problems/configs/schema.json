@@ -15,6 +15,7 @@
     "description": {"type": "string"},
     "tags": {"type": "array", "items": {"type": "string"}},
     "notes": {"description": "free-form documentation (decisions, scaffold candidates); ignored by the loader"},
+    "tracks": {"type": "array", "items": {"enum": ["square", "optimize"]}, "uniqueItems": true, "minItems": 1, "description": "tracks this problem defines (default: square, plus optimize if there is an optimize section). Use [\"optimize\"] for a flowsheet with no usable square problem; its optimize cases then start from the initialized state."},
     "entry": {
       "type": "object",
       "required": ["module"],

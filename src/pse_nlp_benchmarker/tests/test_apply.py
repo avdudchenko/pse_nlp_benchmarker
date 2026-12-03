@@ -127,6 +127,23 @@ def test_base_case_does_not_run_the_step_apply_section():
 
 
 @pytest.mark.unit
+def test_optimize_only_problem():
+    """A flowsheet without a usable square problem: tracks = ["optimize"]. Its cases
+    start from the initialized state (no solved square stage)."""
+    data = toy_data()
+    data["tracks"] = ["optimize"]
+    data["step"].pop("square")
+    cfg = parse_problem(data)
+    assert cfg.tracks() == ["optimize"]
+    assert cfg.cases() == [("optimize", s) for s in ("base", "small", "medium", "large")]
+    assert not any(cfg.needs_solved_state(t, s) for t, s in cfg.cases())
+    with pytest.raises(ConfigError, match="step.square given"):
+        bad = toy_data()
+        bad["tracks"] = ["optimize"]
+        parse_problem(bad)
+
+
+@pytest.mark.unit
 def test_dof_and_bound_checks():
     cfg, m = toy_model()
     m.fs.feed.unfix()

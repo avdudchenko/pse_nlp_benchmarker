@@ -1330,20 +1330,23 @@ stores the results on the `data` branch, and publishes the site.
 
 ### M6 — WaterTAP coverage (implemented, 2026-12-03)
 
-**Outcome:** 18 WaterTAP problems, 132 cases per solver config. A ground-truth
-`config check` passes 132/132: 123 solved directly by ipopt-watertap and **9 hard**
+**Outcome:** 19 WaterTAP problems, 136 cases per solver config. A ground-truth
+`config check` passes 136/136: 127 solved directly by ipopt-watertap and **9 hard**
 (continuation only), with no failures. It took 19 minutes locally (watertap 1.8.0,
 idaes 2.13.0).
 
 | Group | Problems | Hard steps |
 |---|---|---|
-| RO family | ro_erd, seawater_ro, lsrro, oaro | seawater_ro square 0.62 |
+| RO family | ro_erd, seawater_ro, lsrro, oaro, oaro_multi | seawater_ro square 0.62 |
 | Membranes / ED | nf, nf_with_bypass, ed_1stack, ed_1stack_conc_recirc, md_recirc, mvc | nf_with_bypass optimize 0.895, ed_1stack_conc_recirc square 0.96, md_recirc square 0.68, mvc square 0.7 |
 | Separations / trains | gac, ion_exchange, dye_desalination, generic_train | none |
 | Biological | bsm2, bsm2_p, bsm2_electronp, adm1_translators | bsm2 square ×1.5, optimize ×1.2 and ×1.7; bsm2_electronp square ×2.0 |
 
-**Excluded,** with reasons in `benchmarks.yaml` and on the site: `oaro_multi` (no usable
-square problem), the electroNP unit (`has_electroNP=True` is unstable upstream; the
+`oaro_multi` has no usable square problem, so it runs the optimize track only
+(`"tracks": ["optimize"]`, starting from the initialized state as its `main()` does): 4
+cases, all solved directly. Recovery beyond about 0.555 is unreachable even by continuation.
+
+**Excluded,** with reasons in `benchmarks.yaml` and on the site: the electroNP unit (`has_electroNP=True` is unstable upstream; the
 config runs that flowsheet with it off), and the crystallizer (too simple).
 
 **How it was built:** four parallel batches, each tuned with `config check`, then

@@ -79,6 +79,7 @@ class ProblemConfig:
     optimize: dict | None = None
     step: dict = field(default_factory=dict)  # track -> step definition
     key_outputs: dict = field(default_factory=dict)
+    track_list: list | None = None  # config "tracks" (None: derived)
 
     def package_version(self) -> str:
         """Installed version of the package that provides the flowsheet."""
@@ -101,6 +102,11 @@ class ProblemConfig:
 
     # -- which cases this problem defines
     def tracks(self) -> list[str]:
+        """Tracks this problem defines: ``tracks`` from the config if given (e.g.
+        ``["optimize"]`` for a flowsheet with no usable square problem), otherwise square
+        plus optimize when there is an optimize section."""
+        if self.track_list is not None:
+            return [t for t in TRACKS if t in self.track_list]
         return ["square"] + (["optimize"] if self.optimize is not None else [])
 
     def steps_for(self, track: str) -> list[str]:
@@ -110,7 +116,11 @@ class ProblemConfig:
         return [(t, s) for t in self.tracks() for s in self.steps_for(t)]
 
     def needs_solved_state(self, track: str, step: str) -> bool:
-        """Every case except square/base starts from the solved square point."""
+        """Every case except square/base starts from the solved square point. A problem
+        without a square track has no solved square point: its optimize cases start
+        from the initialized state, as the flowsheet's own main() does."""
+        if "square" not in self.tracks():
+            return False
         return not (track == "square" and step == "base")
 
 
@@ -168,6 +178,14 @@ def _check_param_refs(refs, params, where):
 def _semantic_checks(cfg: ProblemConfig, where: str) -> None:
     from .expr import check_syntax
 
+    if cfg.track_list is not None:
+        if not cfg.track_list:
+            raise ConfigError(f"{where}: tracks must not be empty")
+        if "optimize" in cfg.track_list and cfg.optimize is None:
+            raise ConfigError(f"{where}: tracks includes optimize but there is no optimize section")
+        if "square" not in cfg.track_list and "square" in cfg.step:
+            raise ConfigError(f"{where}: step.square given but the square track is disabled by tracks")
+
     _check_section(cfg.square, f"{where}: square", cfg.params)
     if cfg.optimize is not None:
         _check_section(cfg.optimize, f"{where}: optimize", cfg.params)
@@ -223,6 +241,7 @@ def parse_problem(data: dict, source: str | None = None) -> ProblemConfig:
         optimize=dict(data["optimize"]) if "optimize" in data else None,
         step=dict(data.get("step", {})),
         key_outputs=dict(data.get("key_outputs", {})),
+        track_list=list(data["tracks"]) if "tracks" in data else None,
     )
     _semantic_checks(cfg, where)
     return cfg

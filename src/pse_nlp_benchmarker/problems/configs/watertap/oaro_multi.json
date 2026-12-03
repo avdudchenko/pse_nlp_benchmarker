@@ -1,0 +1,85 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.oaro_multi",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Three-stage osmotically assisted RO (OARO_multi: two OARO stages and a final RO stage with recycle loops, purges and makeups), pump-as-turbine ERDs and WaterTAP costing; optimize-only.",
+  "tags": [
+    "RO",
+    "OARO",
+    "steady-state",
+    "costing",
+    "recycle"
+  ],
+  "notes": {
+    "tracks": "Optimize only. The flowsheet's main() goes straight from initialization to optimization and never solves a square problem; the set_operating_conditions specification (stage recoveries 0.3, fixed pump pressures, purge splits 1, makeups 0) is infeasible from the flowsheet's own initialization, and a square re-specified at the optimum (decision variables fixed) could not move the recovery by even 0.005 (tested 2026-12-02 with RO recovery, OARO1 recovery, separator purge split or P1 pressure freed).",
+    "optimize": "Flowsheet's own optimize_set_up(number_of_stages=3, water_recovery=0.5), as in main(): minimize LCOW over primary and recycle pump pressures, OARO and RO recoveries, areas, widths, feed velocities, permeate outlet pressures, purge and makeup split fractions (14 DOF), with flux, Reynolds number, pressure, purge-rate and product salinity (<= 500 ppm) constraints. Starts from the initialized state.",
+    "step": "System mass water recovery (fs.mass_water_recovery, fixed by optimize_set_up), easy to hard: 0.5 -> 0.52 / 0.54 / 0.55. Direct solves reach 0.55; continuation toward 0.57 stops near 0.555 and toward 0.60 near 0.549 (tested 2026-12-02), so the feasibility limit is close to the direct-solve limit and there is no hard-but-feasible window."
+  },
+  "tracks": [
+    "optimize"
+  ],
+  "entry": {
+    "module": "watertap.flowsheets.oaro.oaro_multi",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "number_of_stages": 3,
+        "erd_type": "pump_as_turbine",
+        "RO_1D": false
+      }
+    },
+    "steps": [
+      {
+        "function": "set_operating_conditions",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize",
+        "kwargs": {
+          "number_of_stages": 3,
+          "solvent_multiplier": 0.5,
+          "solute_multiplier": 0.7,
+          "RO_1D": false
+        }
+      }
+    ]
+  },
+  "optimize": {
+    "hooks": [
+      {
+        "function": "optimize_set_up",
+        "kwargs": {
+          "number_of_stages": 3,
+          "water_recovery": 0.5,
+          "RO_1D": false
+        }
+      }
+    ]
+  },
+  "step": {
+    "optimize": {
+      "target": {
+        "var": "fs.mass_water_recovery"
+      },
+      "values": {
+        "base": 0.5,
+        "small": 0.52,
+        "medium": 0.54,
+        "large": 0.55
+      }
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "mass_water_recovery": "{fs.mass_water_recovery}",
+    "volumetric_recovery": "{fs.water_recovery}",
+    "P1_outlet_pressure": "{fs.PrimaryPumps[1].control_volume.properties_out[0.0].pressure}",
+    "P3_outlet_pressure": "{fs.PrimaryPumps[3].control_volume.properties_out[0.0].pressure}",
+    "OARO1_area": "{fs.OAROUnits[1].area}",
+    "OARO2_area": "{fs.OAROUnits[2].area}",
+    "RO_area": "{fs.RO.area}"
+  }
+}
