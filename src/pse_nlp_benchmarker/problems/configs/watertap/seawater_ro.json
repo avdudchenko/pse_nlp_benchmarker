@@ -1,18 +1,138 @@
 {
+  "$schema": "../schema.json",
   "id": "watertap.seawater_ro",
   "schema_version": 1,
   "package": "watertap",
   "description": "Seawater RO desalination train (pretreatment, RO with pressure exchanger, posttreatment) with costing.",
-  "tags": ["RO", "steady-state", "costing", "zero-order"],
+  "tags": [
+    "RO",
+    "steady-state",
+    "costing",
+    "zero-order"
+  ],
+  "notes": {
+    "square": "Square section = the flowsheet's simulation (P1 outlet pressure 70 bar, RO area fixed; recovery 0.4245 computed), plus hook seawater_ro:relax_tss_lower_bounds: the trace TSS variables downstream of the RO (about 1e-9, sitting on their zero lower bounds) make ipopt-watertap (bound_relax_factor = 0) fail any square solve moving recovery by more than about 1% (0.4245 -> 0.43 infeasible); with the bounds removed the steps solve. Applied in the square section so every case sees the same bounds.",
+    "optimize": "The flowsheet has costing and LCOW but no optimize_set_up. Written in JSON after RO_with_energy_recovery.optimize_set_up: minimize LCOW over P1 outlet pressure [10, 85] bar and RO area [1000, 50000] m2 at fixed RO water recovery (1 DOF), with RO permeate TDS <= 0.5 kg/m3 and minimum RO outlet water flux >= 1 kg/m2/h. Tested 2026-12-02: interior optimum at the base (P1 62.0 bar, area 19103 m2, LCOW 0.8526 vs 0.8601 $/m3 square; permeate TDS 0.274 kg/m3, constraints inactive); interior also at 0.50/0.55/0.60.",
+    "step": "RO water recovery (mass, H2O), easy to hard. Square: apply raises the RO area upper bound from the build's 20000 to 50000 m2 (the optimize bound; 0.55 needs more than 20000) and swaps RO area (freed) for the recovery (fixed) at P1 = 70 bar; 0.4245 -> 0.50 / 0.55 / 0.62. Large is a HARD case: ipopt-watertap fails directly (infeasible), continuation reaches it (4 solves). Optimize: 0.4245 -> 0.50 / 0.60 / 0.68. 0.68 still solves directly, and continuation stops near 0.69 (tested 0.72: not reached), so there is no hard-but-feasible window on this track. Tested 2026-12-02."
+  },
   "entry": {
     "module": "watertap.flowsheets.seawater_RO_desalination.seawater_RO_desalination",
-    "build": {"function": "build", "kwargs": {"erd_type": "pressure_exchanger"}},
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "erd_type": "pressure_exchanger"
+      }
+    },
     "steps": [
-      {"function": "set_operating_conditions", "kind": "setup"},
-      {"function": "initialize_system", "kind": "initialize"},
-      {"function": "solve", "kind": "initialize"},
-      {"function": "add_costing", "kind": "setup"},
-      {"function": "pse_nlp_benchmarker.problems.hooks.watertap:initialize_flowsheet_costing", "kind": "initialize"}
+      {
+        "function": "set_operating_conditions",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize"
+      },
+      {
+        "function": "solve",
+        "kind": "initialize"
+      },
+      {
+        "function": "add_costing",
+        "kind": "setup"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.watertap.common:initialize_flowsheet_costing",
+        "kind": "initialize"
+      }
     ]
+  },
+  "params": {
+    "max_permeate_tds": {
+      "value": 0.5
+    },
+    "min_water_flux": {
+      "value": 0.0002777777777777778
+    }
+  },
+  "square": {
+    "hooks": [
+      "pse_nlp_benchmarker.problems.hooks.watertap.seawater_ro:relax_tss_lower_bounds"
+    ]
+  },
+  "optimize": {
+    "unfix": [
+      {
+        "var": "fs.desalination.P1.control_volume.properties_out[0.0].pressure",
+        "lb": 10,
+        "ub": 85,
+        "units": "bar"
+      },
+      {
+        "var": "fs.desalination.RO.area",
+        "lb": 1000,
+        "ub": 50000,
+        "units": "m**2"
+      }
+    ],
+    "fix": [
+      {
+        "var": "fs.desalination.RO.recovery_mass_phase_comp[0.0,Liq,H2O]"
+      }
+    ],
+    "constraints": {
+      "product_quality": "{fs.desalination.RO.mixed_permeate[0.0].conc_mass_phase_comp[Liq,tds]} <= {max_permeate_tds}",
+      "minimum_water_flux": "{fs.desalination.RO.flux_mass_phase_comp[0.0,1.0,Liq,H2O]} >= {min_water_flux}"
+    },
+    "objective": {
+      "expr": "{fs.costing.LCOW}",
+      "sense": "minimize"
+    }
+  },
+  "step": {
+    "square": {
+      "apply": {
+        "unfix": [
+          {
+            "var": "fs.desalination.RO.area",
+            "ub": 50000,
+            "units": "m**2"
+          }
+        ],
+        "swap": [
+          {
+            "unfix": "fs.desalination.RO.area",
+            "fix": "fs.desalination.RO.recovery_mass_phase_comp[0.0,Liq,H2O]"
+          }
+        ]
+      },
+      "target": {
+        "var": "fs.desalination.RO.recovery_mass_phase_comp[0.0,Liq,H2O]"
+      },
+      "values": {
+        "base": 0.4245,
+        "small": 0.5,
+        "medium": 0.55,
+        "large": 0.62
+      }
+    },
+    "optimize": {
+      "target": {
+        "var": "fs.desalination.RO.recovery_mass_phase_comp[0.0,Liq,H2O]"
+      },
+      "values": {
+        "base": 0.4245,
+        "small": 0.5,
+        "medium": 0.6,
+        "large": 0.68
+      }
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.desalination.RO.recovery_mass_phase_comp[0.0,Liq,H2O]}",
+    "RO_area": "{fs.desalination.RO.area}",
+    "P1_outlet_pressure": "{fs.desalination.P1.control_volume.properties_out[0.0].pressure}",
+    "permeate_tds": "{fs.desalination.RO.mixed_permeate[0.0].conc_mass_phase_comp[Liq,tds]}"
   }
 }

@@ -1,0 +1,62 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.generic_train",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Generic desalination train (separator pretreatment > 3 generic desalters > valorizer) with generic per-stage costing (generic_desalination_train.generic_train, default train).",
+  "tags": ["desalination", "treatment-train", "steady-state", "costing"],
+  "notes": {
+    "entry": "Follows main(): build() -> initialize() (which ends by unfixing all desalter recoveries, activating fs.cost_objective and solving the LCOW optimization) -> the specs main() fixes afterwards (hook generic_train_main_specs: Desal_1 recovery 80 %, Desal_2 recovery 50 % with recovery cost 0.01 above 35 %, Desal_3 brine water mass percent 80 % with its recovery free, separator removal / cost / value specs), then solve() as main() does, so the initialized point is converged at the main() specs (the square step swap reads its base value from it). The square section deactivates fs.cost_objective, so the square problem has no objective.",
+    "optimize": "Uses the flowsheet's own setup_optimization hook (unfixes the desalter recoveries, Desal_1 [0, 85] %, Desal_2 [0, 50] %, Desal_3 [0, 99.9] %, and activates fs.cost_objective = LCOW), plus frees the Desal_3 brine water mass percent [10, 99] (fixed by main(); otherwise Desal_3 has no freedom), and adds a system water recovery floor fs.water_recovery >= recovery_target; 3 DOF. Unconstrained, the optimum is at 92.5 % system recovery with Desal_3 recovery ~0 (Desal_3 costs 10 $/m3). Tested 2026-12-02 for targets 94 to 99.4 %: the floor is active, Desal_1 and Desal_2 recoveries are at their upper bounds and Desal_3 recovery (20-92 %) and brine water percent (94-39 %) are interior. The model is close to linear (costs are linear in product flow apart from a smooth_max on Desal_2), so this is an easy optimization.",
+    "step": "System water recovery (fs.water_recovery, %), easy to hard. Square form: swap Desal_3 brine water mass percent (freed) for fs.water_recovery (fixed) from the main() point (98.22 %) toward the 99.5 % upper bound. Optimize form: the recovery_target floor from 94 % (just above the 92.5 % unconstrained optimum, so the floor is active at base) to 99.4 %; note the optimize cases start from the solved square point at 98.22 %. Retuned 2026-12-02 for hard steps: no HARD step is possible, because the model is near-linear and every value up to 99.49 % (the variable upper bound is 99.5 %) solved directly in under 25 iterations on both tracks. The values stay where they were."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.generic_desalination_train.generic_train",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "train_type": "Pretreatment>Desal1>Desal2>Crystalizer>Valorizer",
+        "water_source": "generic"
+      }
+    },
+    "steps": [
+      {"function": "initialize", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap.generic_train:generic_train_main_specs", "kind": "initialize"},
+      {"function": "solve", "kind": "initialize"}
+    ]
+  },
+  "params": {
+    "recovery_target": {"value": 94}
+  },
+  "square": {
+    "deactivate": ["fs.cost_objective"]
+  },
+  "optimize": {
+    "hooks": ["setup_optimization"],
+    "unfix": [
+      {"var": "fs.Desal_3.desalter.brine_water_mass_percent", "lb": 10, "ub": 99}
+    ],
+    "constraints": {
+      "recovery_floor": "{fs.water_recovery} >= {recovery_target}"
+    }
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.Desal_3.desalter.brine_water_mass_percent", "fix": "fs.water_recovery"}]},
+      "target": {"var": "fs.water_recovery"},
+      "values": {"base": 98.22, "small": 98.6, "medium": 99.0, "large": 99.4}
+    },
+    "optimize": {
+      "target": {"param": "recovery_target"},
+      "values": {"base": 94, "small": 96, "medium": 98, "large": 99.4}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "water_recovery": "{fs.water_recovery}",
+    "Desal_1_recovery": "{fs.Desal_1.desalter.water_recovery}",
+    "Desal_2_recovery": "{fs.Desal_2.desalter.water_recovery}",
+    "Desal_3_recovery": "{fs.Desal_3.desalter.water_recovery}",
+    "Desal_3_brine_water_mass_percent": "{fs.Desal_3.desalter.brine_water_mass_percent}"
+  }
+}

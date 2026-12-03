@@ -91,6 +91,25 @@
         "residual_abs_tol": {
           "type": "number",
           "minimum": 0
+        },
+        "excluded": {
+          "type": "array",
+          "description": "flowsheets deliberately not benchmarked, with the reason (benchmarks.yaml)",
+          "items": {
+            "type": "object",
+            "required": [
+              "problem",
+              "reason"
+            ],
+            "properties": {
+              "problem": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -426,6 +445,30 @@
             },
             "rel_diff": {
               "type": "object"
+            }
+          }
+        },
+        "feasibility": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "evidence that the (problem, track, step) target is feasible: ground truth direct, continuation, or a solver",
+          "properties": {
+            "evidence": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ground_truth_direct": {
+              "type": "boolean"
+            },
+            "continuation": {
+              "type": [
+                "object",
+                "null"
+              ]
             }
           }
         }

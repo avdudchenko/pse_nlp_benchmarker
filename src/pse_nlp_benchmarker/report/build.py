@@ -41,6 +41,7 @@ NAV = [
     ("index.html", "Overview"),
     ("steps.html", "Step robustness"),
     ("presolve.html", "Presolve & scaling"),
+    ("hard.html", "Hard cases"),
     ("retries.html", "Pounce retries"),
     ("matrix.html", "Results matrix"),
     ("environment.html", "Environment"),
@@ -137,6 +138,7 @@ class SiteBuilder:
         self.overview()
         self.steps()
         self.presolve()
+        self.hard()
         self.retries()
         self.matrix()
         self.problem_pages()
@@ -169,11 +171,13 @@ class SiteBuilder:
             ("Cases (problem × track × step)", len(keys)),
             ("Solver configs", len(r.solvers)),
             ("Verified solved (scored solves)", f"{sum(c['verified_solved'] for c in scored)} / {len(scored)}"),
+            ("Hard cases (ground truth fails directly)", len(r.hard_keys())),
             ("Unscored cases", len(r.unscored_keys())),
         ]
         body = ['<div class="tiles">' + "".join(
             f'<div class="tile"><div class="label">{e(k)}</div><div class="value">{e(v)}</div></div>' for k, v in tiles) + "</div>"]
         body.append(f'<div class="caveat">{TIMING_CAVEAT}</div>')
+        body.append(self.coverage())
 
         # solved-rate bars, all configs, grouped by family order
         summary = r.solved_summary()
@@ -208,6 +212,27 @@ class SiteBuilder:
                         f'<div class="card"><h3>Wall time</h3>{svg.profile_chart(f"prof-tm-{v}", tm, self.labels, self.slots, "τ (time ÷ best, ties < 1.5×)")}'
                         f'{self.profile_table(tm)}</div></div></div>')
         self.page("index.html", "Overview", "\n".join(body))
+
+    def coverage(self) -> str:
+        """Problems in this run (with size) and the flowsheets excluded on purpose."""
+        r = self.r
+        bk = r.by_key()
+        rows = []
+        for pid in r.problems:
+            keys = [k for k in r.case_keys() if k[0] == pid]
+            size = next((c.get("size") for k in keys for c in bk[k].values() if c.get("size")), None) or {}
+            tracks = sorted({k[1] for k in keys}, key=lambda t: ("square", "optimize").index(t) if t in ("square", "optimize") else 9)
+            rows.append(f'<tr><td><a href="problems/{e(pid)}.html">{e(pid)}</a></td><td>{e(", ".join(tracks))}</td>'
+                        f'<td class=num>{len(keys)}</td><td class=num>{e(size.get("n_vars", "–"))}</td>'
+                        f'<td class=num>{e(size.get("n_cons", "–"))}</td></tr>')
+        excluded = r.results.get("settings", {}).get("excluded") or []
+        ex = "".join(f"<tr><td><code>{e(x.get('problem'))}</code></td><td>{e(x.get('reason'))}</td></tr>" for x in excluded)
+        ex_html = (f"<h3>Excluded flowsheets ({len(excluded)})</h3><p class=sub>Not benchmarked on purpose, with the "
+                   "reason (from <code>benchmarks.yaml</code>).</p><div class=table-wrap><table><thead><tr><th>Flowsheet</th>"
+                   f"<th>Reason</th></tr></thead><tbody>{ex}</tbody></table></div>") if excluded else ""
+        return ('<div class="card"><h3>Problems in this run</h3><div class=table-wrap><table><thead><tr><th>Problem</th>'
+                '<th>Tracks</th><th class=num>Cases</th><th class=num>Variables</th><th class=num>Constraints</th>'
+                f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{ex_html}</div>')
 
     def solved_table(self, order) -> str:
         rows = []
@@ -277,6 +302,42 @@ class SiteBuilder:
                 '<th class=num>Median iteration ratio</th><th class=num>Fewer / same / more iterations</th></tr></thead><tbody>'
                 + ("".join(rows) or "<tr><td colspan=8>No paired variants in this run.</td></tr>") + "</tbody></table></div>")
         self.page("presolve.html", "Presolve & scaling effects", body)
+
+    def hard(self):
+        r = self.r
+        keys = r.hard_keys()
+        bk = r.by_key()
+        summ = r.hard_summary()
+        rows = [{"label": self.labels[x["solver"]], "value": x["rate"], "slot": self.slots.get(x["solver"], 0),
+                 "text": f"{x['solved']}/{x['n']}",
+                 "tip": f"{self.labels[x['solver']]}: solved {x['solved']} of {x['n']} hard cases "
+                        f"({x['agrees']} agree with the reference)"} for x in summ]
+        solvers = [x["solver"] for x in summ]
+        head = "<tr><th>Case</th><th>Feasibility evidence</th><th>Ground truth</th>" + "".join(
+            f'<th class=num><span class="key-rect s{self.slots.get(s, 0)}"></span> <code>{e(s)}</code></th>' for s in solvers) + "</tr>"
+        body_rows = []
+        for k in keys:
+            row = bk[k]
+            gt = row.get(GROUND_TRUTH, {})
+            feas = (gt.get("feasibility") or next(iter(row.values())).get("feasibility") or {})
+            cont = feas.get("continuation") or {}
+            ev = feas.get("evidence") or "–"
+            if ev == "continuation":
+                ev = f"continuation ({cont.get('solves')} solves)"
+            cells = "".join(f'<td class="cell num">{self.state_html(row[s]) if s in row else ""}</td>' for s in solvers)
+            body_rows.append(f"<tr><td>{self.case_link(next(iter(row.values())))}</td><td>{e(ev)}</td>"
+                             f"<td>{self.state_html(gt) if gt else '–'}</td>{cells}</tr>")
+        intro = ('<p class="sub">Step cases that the ground truth (ipopt-watertap) fails to solve directly, but whose '
+                 'target is feasible in practice: ipopt-watertap reaches it by continuation (walking from the solved '
+                 'base point in small substeps), or another solver reaches a verified solution. These are the cases '
+                 'where a better solver shows. Solutions are compared with the continuation solution when there is one.</p>')
+        if not keys:
+            body = intro + '<div class="card">No hard cases in this run: the ground truth solved every step directly.</div>'
+        else:
+            body = (intro + '<div class="card"><h3>Hard cases solved, per solver config</h3>' + svg.bar_rows("hard-bars", rows) +
+                    '</div>' + self.state_key() + '<div class="card table-wrap"><table class="matrix"><thead>' + head +
+                    "</thead><tbody>" + "".join(body_rows) + "</tbody></table></div>")
+        self.page("hard.html", "Hard cases", body)
 
     def retries(self):
         r = self.r

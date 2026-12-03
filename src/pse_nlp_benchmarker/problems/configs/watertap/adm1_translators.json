@@ -1,0 +1,58 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.adm1_translators",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Modified ADM1 anaerobic digester between ASM2d->ADM1 and ADM1->ASM2d translators (modified_ADM1_flowsheet_with_translators, bio_P=False).",
+  "tags": [
+    "biological",
+    "anaerobic-digestion",
+    "steady-state"
+  ],
+  "notes": {
+    "entry": "Follows modified_ADM1_flowsheet_with_translators.main(bio_P=False): build -> set_operating_conditions (also sets scaling factors) -> initialize_system (sequential decomposition, no tears; the flowsheet has no recycle) -> solve.",
+    "square": "main()'s single square solve.",
+    "optimize": "Not defined: the flowsheet has no costing, objective or optimization setup, so this config has the square track and square steps only.",
+    "step": "Digester feed flow (fs.FeedWater.flow_vol), easy to hard: higher flow at fixed digester volume shortens the hydraulic retention time (13.1 d at base) towards washout: x10 / x30 / x45, all solved directly by ipopt-watertap. No hard (continuation-only) step exists: direct solves succeed up to x49 and continuation towards x50 stops at x49.4 (tested 2026-12-02), so the limit is a feasibility wall (washout) rather than a convergence difficulty. The flowsheet has no recycle and stays easy (7-14 iterations)."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.anaerobic_digester.modified_ADM1_flowsheet_with_translators",
+    "build": {
+      "function": "build",
+      "kwargs": {
+        "bio_P": false
+      }
+    },
+    "steps": [
+      {
+        "function": "set_operating_conditions",
+        "kwargs": {
+          "bio_P": false
+        },
+        "kind": "setup"
+      },
+      {
+        "function": "initialize_system",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.FeedWater.flow_vol[0.0]"
+      },
+      "units": "m**3/s",
+      "values": {"base": 0.003, "small": 0.03, "medium": 0.09, "large": 0.135}
+    }
+  },
+  "key_outputs": {
+    "biogas_flow": "{fs.AD.vapor_phase[0.0].flow_vol}",
+    "biogas_ch4": "{fs.AD.vapor_phase[0.0].conc_mass_comp[S_ch4]}",
+    "AD_hydraulic_retention_time": "{fs.AD.hydraulic_retention_time[0.0]}",
+    "treated_COD": "{fs.Treated.properties[0.0].COD}",
+    "treated_NH4": "{fs.Treated.properties[0.0].conc_mass_comp[S_NH4]}",
+    "treated_PO4": "{fs.Treated.properties[0.0].conc_mass_comp[S_PO4]}"
+  }
+}

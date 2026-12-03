@@ -1,0 +1,45 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.md_recirc",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Single-stage vacuum-free membrane distillation (0D DCMD) with continuous brine recirculation, heat recovery exchanger, heater, chiller, pumps and costing (MD_single_stage_continuous_recirculation).",
+  "tags": ["MD", "membrane distillation", "thermal", "recycle", "steady-state", "costing"],
+  "notes": {
+    "optimize": "Uses the flowsheet's own optimize_set_up: minimize LCOW over MD area (1-150 m2) and length (0-150 m), heat exchanger area (1-750 m2), heater outlet temperature (10-90 C), chiller outlet temperature (10-25 C) and brine pump outlet pressure (10-80 bar), with the MD hot inlet pressure <= 10 bar (liquid entry pressure); 6 DOF at fixed recovery. main() calls interval_initializer before the optimization solve; that value-only preprocessing is left out (cases start from the solved square point). Tested 2026-12-02: the optimum has the MD area at its upper bound (150 m2), heater outlet at 90 C and chiller outlet at 10 C (bounds of the flowsheet's own formulation); the heat exchanger area is interior and grows with recovery.",
+    "step": "Overall water recovery (fs.overall_recovery, fixed by set_operating_conditions), easy to hard (higher). Square form: the recycle split adjusts at fixed MD and heat exchanger areas and temperatures. Square large (0.68) fails directly (infeasible) but is reached by continuation; 0.70 was not tried with continuation. Optimize is solved directly up to 0.95; 0.97 is not reached by continuation, so the optimize track has no hard step."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.MD.MD_single_stage_continuous_recirculation",
+    "build": {"function": "build", "kwargs": {"MD_1D": false}},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup"},
+      {"function": "initialize_system", "kind": "initialize"}
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["optimize_set_up"]
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.overall_recovery"},
+      "values": {"base": 0.5, "small": 0.55, "medium": 0.66, "large": 0.68}
+    },
+    "optimize": {
+      "target": {"var": "fs.overall_recovery"},
+      "values": {"base": 0.5, "small": 0.6, "medium": 0.9, "large": 0.95}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.overall_recovery}",
+    "recycle_ratio": "{fs.recycle_ratio[0.0]}",
+    "MD_area": "{fs.MD.area}",
+    "hx_area": "{fs.hx.area}",
+    "heater_outlet_T": "{fs.heater.control_volume.properties_out[0.0].temperature}",
+    "chiller_outlet_T": "{fs.chiller.control_volume.properties_out[0.0].temperature}",
+    "thermal_efficiency": "{fs.MD.thermal_efficiency[0.0]}"
+  }
+}

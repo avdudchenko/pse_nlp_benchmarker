@@ -1,0 +1,52 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.ed_1stack",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Single 1D electrodialysis stack (constant voltage, 20 finite elements) desalting a 10 g/L NaCl feed, with costing (electrodialysis_1stack).",
+  "tags": ["ED", "electrodialysis", "1D", "steady-state", "costing", "MCAS"],
+  "notes": {
+    "optimize": "Formulation of the flowsheet's optimize_system written in JSON (the function itself re-runs set_operating_conditions, solves twice and rounds the cell pair number, so it can't be a hook): minimize LCOW over the cell pair number (5-500) and the applied voltage (0.5-20 V), with the product Na+ concentration fixed at 0.393 kg/m3 (about 1 g/L NaCl from a 10 g/L feed). 1 DOF at fixed recovery; the integer rounding re-solve of main() is left out (NLP benchmark).",
+    "step": "Stack water recovery (mass, H2O), easy to hard (higher). Both forms swap the feed separator's diluate split fraction (freed) for EDstack.recovery_mass_H2O (fixed), so a higher recovery sends less flow through the concentrate channels. Base recovery 0.485 (split 0.5). Square steps stay easy for ipopt-watertap (solved directly up to 0.975; 0.98 not reached by continuation either). Optimize solved directly up to 0.88; 0.89 and 0.90 not reached by continuation (voltage at its 20 V bound), so neither track has a hard-but-feasible step. Tested 2026-12-02: interior optimum (13.9-24.3 cell pairs, 7.0-14.0 V) for all optimize cases."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.electrodialysis.electrodialysis_1stack",
+    "build": {"function": "build", "kwargs": {"ED_1D": true}},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "setup", "kwargs": {"ED_1D": true}},
+      {"function": "initialize_system", "kind": "initialize"}
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "unfix": [
+      {"var": "fs.EDstack.cell_pair_num", "lb": 5, "ub": 500},
+      {"var": "fs.EDstack.voltage_applied[0.0]", "lb": 0.5, "ub": 20, "units": "V"}
+    ],
+    "fix": [
+      {"var": "fs.product.properties[0.0].conc_mass_phase_comp[Liq,Na_+]", "value": 0.393, "units": "kg/m**3"}
+    ],
+    "objective": {"expr": "{fs.costing.LCOW}", "sense": "minimize"}
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.separator.split_fraction[0.0,inlet_diluate]", "fix": "fs.EDstack.recovery_mass_H2O[0.0]"}]},
+      "target": {"var": "fs.EDstack.recovery_mass_H2O[0.0]"},
+      "values": {"base": 0.485, "small": 0.6, "medium": 0.96, "large": 0.975}
+    },
+    "optimize": {
+      "apply": {"swap": [{"unfix": "fs.separator.split_fraction[0.0,inlet_diluate]", "fix": "fs.EDstack.recovery_mass_H2O[0.0]"}]},
+      "target": {"var": "fs.EDstack.recovery_mass_H2O[0.0]"},
+      "values": {"base": 0.485, "small": 0.6, "medium": 0.84, "large": 0.88}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "water_recovery": "{fs.EDstack.recovery_mass_H2O[0.0]}",
+    "cell_pair_num": "{fs.EDstack.cell_pair_num}",
+    "voltage_applied": "{fs.EDstack.voltage_applied[0.0]}",
+    "product_salinity": "{fs.product_salinity}",
+    "disposal_salinity": "{fs.disposal_salinity}"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.ion_exchange",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Ion exchange (IonExchange0D, Langmuir, Ca2+ target ion, NaCl regenerant) with WaterTAP costing (ion_exchange_demo flowsheet).",
+  "tags": ["ion-exchange", "steady-state", "costing"],
+  "notes": {
+    "entry": "watertap 1.8 ion_exchange_demo has no build(); main() builds with ix_build(['Ca_2+']), then set_operating_conditions -> initialize_system -> solve. The config calls ix_build directly with the same ion list.",
+    "optimize": "The flowsheet's optimize_system() fixes the effluent Ca2+ concentration at 0.025 kg/m3, frees dimensionless_time, number_columns and bed_depth, adds an LCOW objective and solves inside the function, so it is not reused as a hook. The config writes the same formulation with an upper-bound effluent limit instead of an equality: minimize LCOW over dimensionless_time [0.1, 10], number_columns [1, 20] and bed_depth [0.5, 3] m, subject to effluent Ca2+ conc_mass <= conc_target (kg/m3). Tested 2026-12-02: interior optimum (number_columns 4.1-6.1, bed_depth 2.2-2.4 m, dimensionless_time ~1.0-1.33) with the limit active for targets 0.025 down to 1e-7 kg/m3.",
+    "step": "Effluent concentration target, easy to hard (tighter). Optimize form: conc_target from the flowsheet's 0.025 kg/m3 (25 mg/L) to 1e-5 / 1e-6 / 1e-7 kg/m3. Ground truth on 2026-12-02 solved all three directly in 82 / 1328 / 2672 iterations (the limit is 3000); iteration counts are erratic, not monotonic, between 3e-4 and 1e-7 (0.0002: 1790, 0.0001: 37). Below ~1e-6 the design stops changing (LCOW 0.2125, about 6.17 columns) because the effluent is effectively zero. At 1e-8 the direct solve ends 'optimal' but fails verification only marginally (abs residual 6.7e-10 against 1e-10), and continuation reaches it in 4 solves. It was not used as a HARD step because the solution is the same as at 1e-7. No genuinely harder but still meaningful target was found. Note the optimize cases start from the solved square point (effluent 0.00021 kg/m3), so the base target is the farthest from the start in effluent terms. Square form: swap dimensionless_time (freed) for the effluent concentration (fixed) at the square design (4 columns, 1.7 m bed), so the step sets the effluent directly. The response is mild (dimensionless_time changes by < 0.3 %) and every value down to 1e-20 solved directly in under 20 iterations, so this track has no hard step: it is a small perturbation test."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.ion_exchange.ion_exchange_demo",
+    "build": {"function": "ix_build", "kwargs": {"ions": ["Ca_2+"]}},
+    "steps": [
+      {"function": "set_operating_conditions", "kind": "initialize"},
+      {"function": "initialize_system", "kind": "initialize"}
+    ]
+  },
+  "params": {
+    "conc_target": {"value": 0.025}
+  },
+  "square": {},
+  "optimize": {
+    "unfix": [
+      {"var": "fs.ion_exchange.dimensionless_time", "lb": 0.1, "ub": 10},
+      {"var": "fs.ion_exchange.number_columns", "lb": 1, "ub": 20},
+      {"var": "fs.ion_exchange.bed_depth", "lb": 0.5, "ub": 3, "units": "m"}
+    ],
+    "constraints": {
+      "effluent_limit": "{fs.ion_exchange.process_flow.properties_out[0.0].conc_mass_phase_comp[Liq,Ca_2+]} <= {conc_target}"
+    },
+    "objective": {"expr": "{fs.costing.LCOW}", "sense": "minimize"}
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.ion_exchange.dimensionless_time", "fix": "fs.ion_exchange.process_flow.properties_out[0.0].conc_mass_phase_comp[Liq,Ca_2+]"}]},
+      "target": {"var": "fs.ion_exchange.process_flow.properties_out[0.0].conc_mass_phase_comp[Liq,Ca_2+]"},
+      "values": {"base": 0.000211438, "small": 0.0001, "medium": 1e-05, "large": 1e-06}
+    },
+    "optimize": {
+      "target": {"param": "conc_target"},
+      "values": {"base": 0.025, "small": 1e-05, "medium": 1e-06, "large": 1e-07}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "effluent_conc_Ca": "{fs.ion_exchange.process_flow.properties_out[0.0].conc_mass_phase_comp[Liq,Ca_2+]}",
+    "dimensionless_time": "{fs.ion_exchange.dimensionless_time}",
+    "number_columns": "{fs.ion_exchange.number_columns}",
+    "bed_depth": "{fs.ion_exchange.bed_depth}",
+    "t_breakthru": "{fs.ion_exchange.t_breakthru}"
+  }
+}

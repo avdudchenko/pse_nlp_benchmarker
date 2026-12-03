@@ -1,6 +1,6 @@
 # PSE NLP Solver Benchmarker — Plan
 
-Status: draft v3 (2026-12-02). M0–M2 are done; M3 (PR #4) and M4 are implemented; M5 is next.
+Status: draft v3 (2026-12-03). M0–M5 are done; M6 is implemented and in review; M7 (PrOMMiS) is next.
 
 ## Goal
 
@@ -91,12 +91,23 @@ stored, initialized state.
     fixes `conc_ratio_avg`.
   - Optimize: the target is a fixed variable, or a config Param used in a constraint
     (e.g. GAC's `conc_ratio_avg <= {conc_target}`).
-- **The target must be feasible.** In each (problem, track, step) group the ground
-  truth (ipopt-watertap) runs first. If it doesn't reach a verified solution, every
-  case in the group is marked `scored: false`, so infeasible steps don't penalize any
-  solver. `pse-bench config check` runs the ground truth on every case, which is how
-  step values get tuned (RO optimize at 65% recovery was infeasible, so the large step
-  is 62%).
+- **Steps are meant to be hard.** The benchmark looks for solvers that solve problems
+  the ground truth (ipopt-watertap) fails. So a step only has to be **feasible in
+  practice**, not solvable by the ground truth directly (rule changed 2026-12-02, see
+  section 4). Evidence of feasibility, in order of preference:
+  1. the ground truth solves it directly;
+  2. the ground truth reaches it by **continuation**: adaptive substeps from the solved
+     base point (`continuation.py`);
+  3. any solver in the run reaches a verified solution.
+
+  A step with no evidence is unscored. Step values are tuned with
+  `pse-bench config check`, which reports `HARD` for steps reached only by
+  continuation and `FAIL` for steps nothing reaches. Example: RO optimize at 65%
+  recovery is infeasible (continuation stalls at about 64%, where the salinity limit
+  binds). BSM2 at 1.5× influent fails directly with a restoration failure, but
+  continuation reaches it in 4 solves.
+- **Hard cases** (`hard.html` on the site) are the scored step cases the ground truth
+  fails directly. They show which solvers do better than it.
 - Where a flowsheet already has a sweep or a decision variable, we use it. Where it
   doesn't, we write one in the config.
 
@@ -388,12 +399,16 @@ It runs through the legacy Pyomo interface and is the "ipopt_v1" of the original
 WaterTAP and PrOMMiS flowsheets are written to solve with it by default, so it is the
 **ground truth**:
 
-- **Config acceptance.** Every problem config must solve with `ipopt-watertap` on every
-  track and every step (`config check`). If it doesn't, the config or the upstream
-  flowsheet is wrong. The case is fixed or excluded; it is never counted against other
-  solvers.
-- **Reference solution.** Step-target feasibility and solution agreement are both judged
-  against the `ipopt-watertap` solution.
+- **What the ground truth must solve** (rule changed 2026-12-02): the initialization,
+  the first square solve (`square/base`), and the first optimization
+  (`optimize/base`). If it fails one of these, the config or the upstream flowsheet is
+  wrong. The case is fixed or excluded, and never counted against other solvers.
+- **Harder step cases need not be solved by it.** They only have to be feasible in
+  practice (section 2: direct solve, continuation, or any solver), and they are meant to
+  include cases it fails. Those are the hard cases.
+- **Reference solution.** Solution agreement is judged against the ground truth's
+  direct solution. When the direct solve failed, it is judged against its continuation
+  solution, if one exists.
 - **No agreement tests.** We don't test that `ipopt-watertap` and the v2 interface agree.
   Differences between them are what the benchmark measures. Instead, every config's
   options are explicit, recorded with each run, and checked against the table below.
@@ -670,8 +685,11 @@ Every adapter returns the same RunResult. It contains:
 - **Status:** optimal / acceptable / infeasible / max_iter / time_limit /
   restoration_failed / solver_error / crash / build_failed / state_failed /
   config_failed.
-- **Scored:** false when the ground truth didn't reach a verified solution for that
-  (problem, track, step); `exclusion_reason` says why.
+- **Scored:** false when a base case wasn't solved by the ground truth, or when a step
+  target has no feasibility evidence (section 2); `exclusion_reason` says why.
+- **Feasibility:** `feasibility.evidence` (ground truth, continuation, or "solved by
+  <solver>"), `ground_truth_direct`, and the continuation summary (solves, iterations,
+  reached fraction, reference key outputs).
 - **Verified solved:** after the solution is loaded, the maximum *unscaled* constraint
   residual and bound violation are checked independently (PyNumero, `metrics.py`). A
   solver's own claim of success isn't counted without this check.
@@ -967,7 +985,7 @@ working on two problems that exercise every config feature.
   own `optimize_set_up` as its hook.
 - **First version-drift hook.** watertap 1.8 removed
   `seawater_RO_desalination.initialize_costing`, and CI caught it as `build_failed`.
-  `hooks/watertap.py:initialize_flowsheet_costing` handles both the 1.5 and the 1.8
+  `hooks/watertap/common.py:initialize_flowsheet_costing` handles both the 1.5 and the 1.8
   costing layout.
 - **CI environment findings:**
   - `ubuntu-latest` is now Ubuntu 26.04, which `idaes get-extensions` doesn't support.
@@ -985,7 +1003,7 @@ working on two problems that exercise every config feature.
 - `problems/config.py` (full specification from section 3.1)
 - `problems/expr.py` (restricted expression parser)
 - `configs/schema.json`
-- `problems/hooks/watertap.py` (GAC costing hook)
+- `problems/hooks/watertap/<config name>.py` (per-flowsheet hooks)
 - updated `ro_erd.json`
 - new `gac.json`
 - `pse-bench config scaffold` and `pse-bench config check`
@@ -1310,7 +1328,63 @@ stores the results on the `data` branch, and publishes the site.
 
 ---
 
-### M6 — WaterTAP coverage
+### M6 — WaterTAP coverage (implemented, 2026-12-03)
+
+**Outcome:** 18 WaterTAP problems, 132 cases per solver config. A ground-truth
+`config check` passes 132/132: 123 solved directly by ipopt-watertap and **9 hard**
+(continuation only), with no failures. It took 19 minutes locally (watertap 1.8.0,
+idaes 2.13.0).
+
+| Group | Problems | Hard steps |
+|---|---|---|
+| RO family | ro_erd, seawater_ro, lsrro, oaro | seawater_ro square 0.62 |
+| Membranes / ED | nf, nf_with_bypass, ed_1stack, ed_1stack_conc_recirc, md_recirc, mvc | nf_with_bypass optimize 0.895, ed_1stack_conc_recirc square 0.96, md_recirc square 0.68, mvc square 0.7 |
+| Separations / trains | gac, ion_exchange, dye_desalination, generic_train | none |
+| Biological | bsm2, bsm2_p, bsm2_electronp, adm1_translators | bsm2 square ×1.5, optimize ×1.2 and ×1.7; bsm2_electronp square ×2.0 |
+
+**Excluded,** with reasons in `benchmarks.yaml` and on the site: `oaro_multi` (no usable
+square problem), the electroNP unit (`has_electroNP=True` is unstable upstream; the
+config runs that flowsheet with it off), and the crystallizer (too simple).
+
+**How it was built:** four parallel batches, each tuned with `config check`, then
+integrated and re-checked together. Each config's `notes` records its formulation,
+step choice and direct-solve limits.
+
+**Findings that changed the core:**
+
+- **Ground-truth rule** (owner decision, 2026-12-02): only the base cases must be
+  solved by ipopt-watertap. Steps must be feasible in practice, shown by a direct
+  solve, by continuation, or by any solver (sections 2 and 4). Added
+  `continuation.py`, `feasibility` on every case, `HARD` lines in `config check`, and
+  the "Hard cases" page.
+- **Default-only scalar Params:** `ModelState` now recreates scalar mutable Params
+  declared with only `default=`, which are first set during initialization (BSM2,
+  ADM1). This replaced a workaround hook.
+- **Base cases are the plain problem:** `square/base` no longer runs the step's
+  `apply` section. A swap there had pinned the target at its unsolved value (OARO).
+- **Cache fingerprint:** cached states are keyed by a fingerprint of the config
+  content they depend on, so editing a config never reuses a stale state.
+- **Verification:** a 1e-10 absolute tolerance for numerically zero residuals (found
+  in the first CI run; section 6).
+- **Hooks layout:** hooks live in `problems/hooks/watertap/<config name>.py`, with
+  shared ones in `common.py` (owner decision).
+- **Exclusions:** `benchmarks.yaml` `excluded:` is carried into results and shown on
+  the overview page.
+
+**Most flowsheets have no hard step.** On most tracks ipopt-watertap solves directly
+right up to the feasibility limit (bounds, solubility, washout), and continuation
+confirms the wall rather than finding a gap beyond it. More hard cases would need
+different specifications, for example a lower fixed pump pressure in the square form.
+
+**Open:** the residual check on trace streams. The mvc square/medium "hard" case is a
+5e-9 kg/s residual on a near-zero water-flow equality, so it is likely an artifact.
+The ed_1stack_conc_recirc case is a genuine 5e-6 relative violation. Options are being
+discussed with the owner.
+
+**CI time budget:** about 8.6 s per case in the ground-truth check, including state
+builds and continuation. A monthly shard (one problem × 13 solvers, about 104 cases) is
+estimated at 10–30 minutes, well inside the 330-minute job limit. This needs a
+dispatched run to confirm.
 
 **Goal:** every listed WaterTAP flowsheet has a config that passes `config check`, or
 is documented as excluded with a reason.

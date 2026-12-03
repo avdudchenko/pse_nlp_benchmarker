@@ -151,3 +151,26 @@ def test_diff_reports_value_change():
     d = diff_states(a, ModelState.capture(m))
     assert [k for k, *_ in d["vars"]] == ["y[b]"]
     assert diff_states(a, ModelState.capture(m), rtol=1e-6) == {}
+
+
+@pytest.mark.unit
+def test_default_only_scalar_param_is_recreated():
+    """A mutable scalar Param with only default= has no data until set (IDAES
+    temperature_ref, CSTR S_O_eq). Initialization sets it, so the captured state has
+    it while a model rebuilt with setup steps only does not; restore must recreate it."""
+
+    def make():
+        m = ConcreteModel()
+        m.p = Param(mutable=True, default=2.0)
+        m.x = Var(initialize=0.0)
+        return m
+
+    m = make()
+    m.p.set_value(3.0)  # like an initialize step touching it
+    state = ModelState.capture(m)
+    assert "p" in state.data["params"]
+    m2 = make()
+    assert "p" not in {str(d) for d in m2.component_data_objects(Param)}
+    state.restore(m2)
+    assert value(m2.p) == 3.0
+    assert diff_states(state, ModelState.capture(m2)) == {}

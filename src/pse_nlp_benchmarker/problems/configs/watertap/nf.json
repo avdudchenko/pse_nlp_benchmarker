@@ -1,0 +1,51 @@
+{
+  "$schema": "../schema.json",
+  "id": "watertap.nf",
+  "schema_version": 1,
+  "package": "watertap",
+  "description": "Nanofiltration (DSPM-DE 0D, NF270) softening of a brackish multi-ion feed with a feed pump and costing (nf_dspmde.nf).",
+  "tags": ["NF", "DSPM-DE", "steady-state", "costing", "MCAS"],
+  "notes": {
+    "optimize": "The flowsheet's own optimization setup as hooks: unfix_opt_vars (frees pump pressure, NF area and inlet velocity, fixes product hardness <= 500 mg/L as CaCO3, caps NF recovery at 0.9) and add_objective (minimize LCOW). The flowsheet's optimize() only calls the solver. Unlike main(), the NF volumetric recovery is fixed (at the solved square value for the base case) so the step has a fixed target; this leaves 3 DOF. The config adds bounds on the decision variables (pressure 1.5-20 bar, area 1-1000 m2, velocity 0.1-0.25 m/s). Tested 2026-12-02: velocity sits at its upper bound (0.25), pressure and area are interior, hardness limit active from recovery 0.5 up.",
+    "step": "NF volumetric water recovery, easy to hard (higher). Square form: swap the NF area (freed) for the recovery (fixed) at fixed pump pressure (3 bar), so the step sizes the membrane. The base square recovery at 50 m2 is about 0.109. No hard step: ipopt-watertap solves directly up to the recovery bounds (0.95 square, 0.90 optimize)."
+  },
+  "entry": {
+    "module": "watertap.flowsheets.nf_dspmde.nf",
+    "build": {"function": "build"},
+    "steps": [
+      {"function": "pse_nlp_benchmarker.problems.hooks.watertap.nf_common:nf_touch_feed_properties", "kind": "setup"},
+      {"function": "initialize", "kind": "initialize"}
+    ]
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["unfix_opt_vars", "add_objective"],
+    "unfix": [
+      {"var": "fs.NF.pump.control_volume.properties_out[0.0].pressure", "lb": 1.5, "ub": 20, "units": "bar"},
+      {"var": "fs.NF.nfUnit.area", "lb": 1, "ub": 1000, "units": "m**2"},
+      {"var": "fs.NF.nfUnit.velocity[0.0,0]", "lb": 0.1, "ub": 0.25, "units": "m/s"}
+    ],
+    "fix": [
+      {"var": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"}
+    ]
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.NF.nfUnit.area", "fix": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"}]},
+      "target": {"var": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"},
+      "values": {"base": 0.1093, "small": 0.3, "medium": 0.55, "large": 0.8}
+    },
+    "optimize": {
+      "target": {"var": "fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]"},
+      "values": {"base": 0.1093, "small": 0.3, "medium": 0.6, "large": 0.85}
+    }
+  },
+  "key_outputs": {
+    "LCOW": "{fs.costing.LCOW}",
+    "SEC": "{fs.costing.specific_energy_consumption}",
+    "nf_recovery": "{fs.NF.nfUnit.recovery_vol_phase[0.0,Liq]}",
+    "pump_pressure": "{fs.NF.pump.control_volume.properties_out[0.0].pressure}",
+    "nf_area": "{fs.NF.nfUnit.area}",
+    "product_hardness": "{fs.product.properties[0.0].total_hardness}"
+  }
+}

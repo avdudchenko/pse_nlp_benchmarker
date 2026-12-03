@@ -24,6 +24,8 @@ Command line (used by the runner, so each expensive build runs in its own proces
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import platform
 import sys
@@ -42,11 +44,32 @@ def default_cache_dir() -> Path:
     return Path(os.environ.get("PSE_BENCH_STATE_CACHE", DEFAULT_CACHE_DIR))
 
 
+def state_fingerprint(cfg: ProblemConfig, stage: str) -> str:
+    """Hash of the config content a cached state depends on.
+
+    * initialized: the entry module, build call and steps.
+    * solved: those, plus the ``square`` section and ``params``.
+
+    Editing any of these invalidates the cache automatically. Other parts of a
+    config (steps, optimize, key outputs) don't affect cached states.
+    """
+    content = {
+        "module": cfg.module,
+        "build": [cfg.build.function, cfg.build.kwargs],
+        "steps": [[s.function, s.kwargs, s.kind] for s in cfg.steps],
+    }
+    if stage == "solved":
+        content.update(square=cfg.square, params=cfg.params)
+    blob = json.dumps(content, sort_keys=True, default=str).encode()
+    return hashlib.sha256(blob).hexdigest()[:12]
+
+
 def state_path(cfg: ProblemConfig, cache_dir: str | os.PathLike | None = None, stage: str = "initialized") -> Path:
     if stage not in STAGES:
         raise ValueError(f"stage must be one of {STAGES}")
     cache_dir = Path(cache_dir) if cache_dir is not None else default_cache_dir()
-    return cache_dir / cfg.id / f"{cfg.package}-{cfg.package_version()}" / f"{stage}.json"
+    return (cache_dir / cfg.id / f"{cfg.package}-{cfg.package_version()}"
+            / f"{stage}-{state_fingerprint(cfg, stage)}.json")
 
 
 def build_state(cfg: ProblemConfig, path: str | os.PathLike) -> ModelState:
