@@ -15,7 +15,8 @@
     "square": "main()'s single square solve (fixed KLa in R5-R7, no costing).",
     "optimize": "Not defined: the flowsheet has no costing, objective or optimization setup, so this config has the square track and square steps only.",
     "step": "Influent flow (fs.FeedWater.flow_vol), easy to hard (higher hydraulic and pollutant load at fixed influent concentrations and fixed KLa): x1.25 / x1.75 / x2.0 of 20935.15 m3/d. Small and medium solve directly (direct limit between x1.8 and x1.9); large fails directly and is reached by continuation (hard case; tested 2026-12-02).",
-    "electroNP": "has_electroNP=True is excluded: main(has_electroNP=True) itself fails in watertap 1.8.0 with Ipopt 3.13.2/MA27 (the closing-recycle solve hits max_iter 3000, stuck in restoration at inf_pr ~2e-7), and the upstream test of that case is skipped ('Model is unstable and needs permanent fix.'). The config check base solve failed the same way. With has_electroNP=False this is BSM2 on modified ASM2d/ADM1 with KLa-controlled aeration and equality-pressure mixers; it differs from watertap.bsm2_p in its scaling, mixers and aeration set-up."
+    "electroNP": "has_electroNP=True is excluded: main(has_electroNP=True) itself fails in watertap 1.8.0 with Ipopt 3.13.2/MA27 (the closing-recycle solve hits max_iter 3000, stuck in restoration at inf_pr ~2e-7), and the upstream test of that case is skipped ('Model is unstable and needs permanent fix.'). The config check base solve failed the same way. With has_electroNP=False this is BSM2 on modified ASM2d/ADM1 with KLa-controlled aeration and equality-pressure mixers; it differs from watertap.bsm2_p in its scaling, mixers and aeration set-up.",
+    "linux": "initialize_system is wrapped by a hook: on Linux, mixer MX2's initialization stalls at a 1.49e-8 round-off violation, just above ipopt-watertap's constr_viol_tol of 1e-8 (first CI run, 2026-12-03). A failed unit initialization is retried once with constr_viol_tol=1e-6, still with ipopt-watertap."
   },
   "entry": {
     "module": "watertap.flowsheets.electroNP.BSM2_electroNP_no_bioP",
@@ -39,7 +40,7 @@
         "kind": "setup"
       },
       {
-        "function": "initialize_system",
+        "function": "pse_nlp_benchmarker.problems.hooks.watertap.bsm2_electronp:initialize_system",
         "kwargs": {
           "has_electroNP": false
         },
@@ -58,7 +59,12 @@
         "var": "fs.FeedWater.flow_vol[0.0]"
       },
       "units": "m**3/day",
-      "values": {"base": 20935.15, "small": 26169, "medium": 36636, "large": 41870}
+      "values": {
+        "base": 20935.15,
+        "small": 26169,
+        "medium": 36636,
+        "large": 41870
+      }
     }
   },
   "key_outputs": {
