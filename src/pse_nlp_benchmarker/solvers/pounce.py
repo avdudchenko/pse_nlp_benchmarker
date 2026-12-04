@@ -90,6 +90,28 @@ def parse_pounce_report(path) -> dict | None:
     }
 
 
+@contextlib.contextmanager
+def _space_free_name(model):
+    """Give the model a name without spaces during the solve.
+
+    Pyomo's v2 Ipopt interface names its temporary files after the model
+    (``to_legal_filename(model.name)`` keeps spaces), and Pounce 0.20 splits the
+    ``option_file_name=<path>`` it receives at spaces ("Read Option: "Cycle". It is not
+    a valid option"), so it fails on any model named like IDAES's "Steam Cycle Model"
+    (found 2026-12-04, M10). Ipopt reads the same path fine. Only the label changes;
+    component names don't include the top-level model's name.
+    """
+    old = getattr(model, "_name", None)
+    if old is None or " " not in str(old):
+        yield
+        return
+    model._name = str(old).replace(" ", "_")
+    try:
+        yield
+    finally:
+        model._name = old
+
+
 class PounceV2(SolverAdapter):
     """``pounce`` through pyomo-pounce's v2 interface, for one (presolve, scaling) combination."""
 
@@ -131,7 +153,7 @@ class PounceV2(SolverAdapter):
                 if self.scaling == "user-jacobian"
                 else contextlib.nullcontext()
             )
-            with open(log_path, "w", encoding="utf-8", errors="replace") as log, scaling_ctx:
+            with open(log_path, "w", encoding="utf-8", errors="replace") as log, scaling_ctx, _space_free_name(model):
                 results = solver.solve(
                     model,
                     tee=[log],
