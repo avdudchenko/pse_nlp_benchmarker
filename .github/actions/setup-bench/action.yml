@@ -27,8 +27,8 @@ runs:
       env:
         EXTRAS: ${{ inputs.extras }}
       run: |
-        core=$(echo "$EXTRAS" | tr ',' '\n' | grep -v -x -e pounce -e uno | paste -sd, -)
-        pip install -e ".[${core}]"
+        core=$(echo "$EXTRAS" | tr ',' '\n' | { grep -v -x -e pounce -e uno || true; } | paste -sd, -)
+        if [ -n "$core" ]; then pip install -e ".[${core}]"; else pip install -e .; fi
         for opt in pounce uno; do
           if echo ",$EXTRAS," | grep -q ",$opt,"; then
             pip install -e ".[$opt]" || echo "::warning::pip install .[$opt] failed on $RUNNER_OS; its solver configs will report solver_unavailable"
@@ -50,7 +50,10 @@ runs:
           idaes get-extensions --verbose
         fi
         bin="$(idaes bin-directory)"
-        ls "$bin"/ipopt "$bin"/ipopt.exe 2>/dev/null | grep -q . || { echo "::error::IDAES binaries not installed in $bin"; ls -la "$bin" || true; exit 1; }
+        # Linux/macOS: ipopt; Windows: ipopt.exe (steps run with -eo pipefail, so test each name directly)
+        if [ ! -x "$bin/ipopt" ] && [ ! -f "$bin/ipopt.exe" ]; then
+          echo "::error::IDAES binaries not installed in $bin"; ls -la "$bin" || true; exit 1
+        fi
         echo "$bin" >> "$GITHUB_PATH"
 
     - name: Show environment
