@@ -165,6 +165,13 @@ def test_history_per_os_reads_the_old_layout_as_its_os(results, tmp_path):  # no
     latest = latest_runs(root)
     assert {o: m for o, (m, _) in latest.items()} == {"linux": "2026-10", "windows": "2026-10"}
 
+    # `latest --exclude` takes a comma-separated string: the OSes this run covered are skipped
+    from pse_nlp_benchmarker.cli import main
+
+    out = tmp_path / "prior"
+    assert main(["latest", str(root), "--out", str(out), "--exclude", "linux,macos"]) == 0
+    assert sorted(d.name for d in out.iterdir()) == ["windows"]
+
 
 @pytest.mark.unit
 def test_trends_leave_out_cold(results):  # noqa: F811

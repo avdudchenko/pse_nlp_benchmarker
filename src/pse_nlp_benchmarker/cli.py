@@ -25,6 +25,8 @@ DEFAULT_CONFIG = "benchmarks.yaml"
 def _split(values):
     if not values:
         return None
+    if isinstance(values, str):  # a plain option ("a,b"), not an append list
+        values = [values]
     out = []
     for v in values:
         out.extend(x.strip() for x in v.split(",") if x.strip())
