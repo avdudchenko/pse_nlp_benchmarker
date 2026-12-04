@@ -51,7 +51,9 @@ permissions:
 
 concurrency:
   group: benchmark-${{ github.ref }}
-  cancel-in-progress: false
+  # a new push to a PR cancels its older smoke run; scheduled and manual runs (which commit to
+  # the data branch and deploy) are never cancelled part-way, so they queue instead
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
