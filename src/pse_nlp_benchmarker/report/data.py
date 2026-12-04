@@ -52,6 +52,19 @@ FAMILIES = [
     # marker and a dashed line, so it needs no 9th hue (style.css .s9, svg.SHAPES)
     ("ipopt-idaes", "Ipopt-IDAES (IDAES default)"),
 ]
+# display order in tables, bars and pages (independent of the color slots)
+FAMILY_ORDER = ("ipopt-idaes", "ipopt-watertap", "ipopt_v2", "ipopt_v2_ma57", "ipopt_v2_ma97",
+                "ipopt_v2_mumps", "pounce_v2", "uno_ipopt", "uno_filtersqp")
+
+
+def solver_sort_key(solver: str) -> tuple:
+    """Sort key: family in FAMILY_ORDER (unknown families after, by name), then main,
+    presolve, wtscale."""
+    fam, var = family_and_variant(solver)
+    i = FAMILY_ORDER.index(fam) if fam in FAMILY_ORDER else len(FAMILY_ORDER)
+    return (i, fam, VARIANTS.index(var) if var in VARIANTS else len(VARIANTS), solver)
+
+
 MAX_SLOTS = 8  # real palette hues; families beyond FAMILIES share slot 0
 
 FAILED_STATUSES = {"infeasible", "max_iter", "time_limit", "restoration_failed", "solver_error", "crash"}

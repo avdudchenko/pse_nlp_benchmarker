@@ -40,6 +40,7 @@ from .data import (
     family_slots,
     load_results,
     package_label,
+    solver_sort_key,
     package_of,
 )
 
@@ -196,7 +197,7 @@ class SiteBuilder:
         body.append(self.coverage())
 
         summary = r.solved_summary()
-        order = sorted(summary, key=lambda x: (self.slots.get(x["solver"], 99), x["variant"] != "main", x["variant"]))
+        order = sorted(summary, key=lambda x: solver_sort_key(x["solver"]))
         packages = self.packages_sorted()
 
         # verified-solved rate per package (the main results table)
@@ -312,13 +313,23 @@ class SiteBuilder:
             s = x["solver"]
             rows.append(f"<tr><td><span class='key-rect s{self.slots.get(s, 0)}'></span> {e(self.labels[s])}</td>"
                         f"<td><code>{e(s)}</code></td>" + "".join(cell(d.get(s), p) for p, d in cols) + "</tr>")
+        note = ""
+        if "ipopt-idaes" in allx:
+            rtol = (r.results.get("settings") or {}).get("residual_tol") or 1e-6
+            note = ('<p class="key-note"><strong>Tolerances differ for ipopt-idaes.</strong> It runs IDAES '
+                    "<code>get_solver()</code> as shipped: Ipopt stops at <code>tol=1e-6</code> and "
+                    "<code>constr_viol_tol=1e-4</code> (Ipopt's default) within 200 iterations. Every other config uses "
+                    "<code>tol</code> and <code>constr_viol_tol</code> of 1e-8 and 3000 iterations. Every solution, "
+                    f"whatever the solver's own tolerance, must pass the same independent residual check ({rtol:g}) to "
+                    "count as verified, but ipopt-idaes can stop earlier on points the stricter configs keep "
+                    'iterating on. See <a href="solvers.html#fam-ipopt-idaes">Solvers</a>.</p>')
         return ('<div class="card"><h3>Verified-solved rate by package</h3>'
                 '<p class="sub">Share of scored solves (cases where the ground truth reached a verified solution) that '
                 'each solver config verified, per flowsheet package. The best rate in each column is bold. Packages '
                 'differ in size and difficulty, so compare a solver across columns, and solvers within one column. '
                 'The Results matrix filters by package.</p>'
                 '<div class=table-wrap><table><thead><tr><th>Solver</th><th>Config</th>'
-                f'{head}</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div></div>")
+                f'{head}</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>" + note + "</div>")
 
     def solved_table(self, order) -> str:
         rows = []
@@ -484,7 +495,7 @@ class SiteBuilder:
     def matrix(self):
         r = self.r
         bk = r.by_key()
-        solvers = sorted(r.solvers, key=lambda s: (self.slots.get(s, 99), family_and_variant(s)[1] != "main", s))
+        solvers = sorted(r.solvers, key=solver_sort_key)
         packages = sorted({p.split(".", 1)[0] for p in r.problems})
         filt = ('<div class="filters">'
                 f'<label>Package <select data-filter="package"><option value="">all</option>{"".join(f"<option>{e(p)}</option>" for p in packages)}</select></label>'
@@ -523,7 +534,7 @@ class SiteBuilder:
                 step_info = ((gt or next(iter(bk[k].values()))).get("case_info") or {}).get("step") or {}
                 target = f" · target {e(step_info.get('target'))} = {num(step_info.get('value'))}" if step_info.get("value") is not None else ""
                 rows = []
-                for s in sorted(bk[k], key=lambda s: (self.slots.get(s, 99), family_and_variant(s)[1] != "main", s)):
+                for s in sorted(bk[k], key=solver_sort_key):
                     c = bk[k][s]
                     agr = c.get("agreement") or {}
                     v = c.get("verification") or {}
@@ -764,7 +775,7 @@ class SiteBuilder:
         fams: dict[str, list] = {}
         for s in r.solvers:
             fams.setdefault(family_and_variant(s)[0], []).append(s)
-        order = sorted(fams, key=lambda f: self.slots_fam.get(f, 99))
+        order = sorted(fams, key=solver_sort_key)
 
         b = ['<p class="sub">Every solver config in this run. A config is a solver, an interface and a fixed set of '
              'options. The tables show what the run recorded: the options each solver reported using, the writer '
