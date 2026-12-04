@@ -1,4 +1,4 @@
-"""Expected options for every solver config: section 4 of PLAN.md, as data.
+"""Expected options for every solver config, as data.
 
 The worker reads the options Ipopt actually used from its log
 (``print_user_options``) and compares them with this table. Any difference, missing

@@ -364,7 +364,7 @@ def main(argv=None) -> int:
     p_run = sub.add_parser("run", help="run benchmark cases")
     p_run.add_argument("--problems", action="append", help="problem ids (comma separated, repeatable)")
     p_run.add_argument("--solvers", action="append", help="solver config ids (comma separated, repeatable)")
-    p_run.add_argument("--tracks", action="append", help="square, optimize")
+    p_run.add_argument("--tracks", action="append", help="square, optimize, cold")
     p_run.add_argument("--steps", action="append", help="base, small, medium, large")
     p_run.add_argument("--time-limit", type=float, help="solver time limit per case, seconds")
     p_run.add_argument("--out", help="output directory (default: results/local/<timestamp>)")

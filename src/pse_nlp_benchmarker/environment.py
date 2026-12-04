@@ -96,7 +96,7 @@ def run_os(results: dict) -> str | None:
 
 def capture_environment() -> dict:
     return {
-        "os": os_name(),  # each OS is a separate run (PLAN.md M11); added after v1.0, optional
+        "os": os_name(),  # each OS is a separate run; added after v1.0, optional
         "captured_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
         "python": platform.python_version(),
         "python_executable": sys.executable,

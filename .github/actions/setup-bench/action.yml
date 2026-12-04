@@ -2,7 +2,7 @@ name: Set up the benchmark environment
 description: >
   Python 3.12, the package with WaterTAP, PrOMMiS, the IDAES examples, Pounce and Uno, the system libraries the
   IDAES binaries need, and the IDAES binaries (Ipopt + MA27, PyNumero). Runs on Linux (ubuntu-24.04), macOS
-  (macos-14, arm64) and Windows (windows-2022); each OS is benchmarked separately (PLAN.md M11). Fails loudly if
+  (macos-14, arm64) and Windows (windows-2022); each OS is benchmarked separately. Fails loudly if
   Ipopt is missing: `idaes get-extensions` exits 0 even on an unsupported platform. Pounce and Uno are optional
   per OS: if a wheel doesn't exist for the runner, the job warns and their cases report solver_unavailable.
 inputs:

@@ -82,8 +82,12 @@ def test_cold_is_kept_out_of_the_aggregates(results, tmp_path):  # noqa: F811
     SiteBuilder(full, site, None).build()
     page = (site / "cold.html").read_text(encoding="utf-8")
     assert "Cold start against the initialized start" in page and "Cold-start cases" in page
+    assert "solved-bars" not in page  # rates and profiles are on the overview
     assert 'data-track="cold"' in (site / "matrix.html").read_text(encoding="utf-8")
-    assert "Cold start</a> page" in (site / "index.html").read_text(encoding="utf-8")
+    index = (site / "index.html").read_text(encoding="utf-8")
+    assert '<select data-scope-select="start">' in index  # Start: initialized / cold, on the overview
+    assert 'data-start="cold"' in index and 'id="solved-bars-cold-all"' in index
+    assert 'id="solved-bars-initialized-all"' in index
 
 
 # ------------------------------------------------------------------ OS
@@ -132,10 +136,11 @@ def test_site_per_os(results, tmp_path):  # noqa: F811
     assert "url=linux/index.html" in index.read_text(encoding="utf-8")  # Linux is the default
     for os_id in ("linux", "windows"):
         page = (tmp_path / "site" / os_id / "index.html").read_text(encoding="utf-8")
-        assert 'class="os-switch"' in page and 'href="../windows/index.html"' in page and 'href="../linux/index.html"' in page
+        assert "data-os-select" in page and 'value="../windows/index.html"' in page and 'value="../linux/index.html"' in page
+        assert f'value="../{os_id}/index.html" selected' in page
         assert (tmp_path / "site" / os_id / "os.html").exists()
     prob = (tmp_path / "site" / "linux" / "problems" / "watertap.x.html").read_text(encoding="utf-8")
-    assert 'href="../../windows/problems/watertap.x.html"' in prob
+    assert 'value="../../windows/problems/watertap.x.html"' in prob
     with pytest.raises(SystemExit, match="same OS"):
         build_site([dirs[0], dirs[0]], tmp_path / "site2")
 

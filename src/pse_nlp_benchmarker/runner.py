@@ -10,10 +10,10 @@ For each problem the runner:
 3. scores each group against the ground truth:
 
    - if the ground truth did not reach a verified solution, the case doesn't count
-     against the other solvers (``scored=false``, PLAN.md section 4);
+     against the other solvers (``scored=false``);
    - each solver's ``key_outputs`` are compared with the ground truth's to flag a
      different local solution (``agreement``);
-   - ``cold`` cases (the square problem from build + setup only, PLAN.md M11) take
+   - ``cold`` cases (the square problem from build + setup only) take
      their feasibility evidence and reference solution from the square/base ground
      truth, which already solved the same problem from the initialized point;
 4. merges the cases into ``<out_dir>/results.json`` and validates it against the
@@ -216,7 +216,7 @@ def score_group(cases: list[dict], rtol: float, step: str = "base", continuation
                 ground_truth: str = GROUND_TRUTH, reference: dict | None = None) -> None:
     """Scoring, feasibility evidence and solution agreement for one (problem, track, step) group.
 
-    Ground-truth rule (PLAN.md section 4):
+    Ground-truth rule:
 
     * **Base cases** (square/base, optimize/base): the ground truth must reach a
       verified solution itself, otherwise the group is unscored.

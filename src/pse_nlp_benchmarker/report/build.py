@@ -1,7 +1,7 @@
 """Build the static report site from one results directory per OS (``pse-bench report``).
 
 Each OS's run is its own benchmark (scored against its own ground truth), so each gets
-its own complete site; nothing is pooled across OSes (PLAN.md M11). A switch in every
+its own complete site; nothing is pooled across OSes. A switch in every
 page's header moves between them, and the root page opens Linux, the neutral default:
 
     site/
@@ -149,21 +149,26 @@ class SiteBuilder:
             f'<a href="{up}{href}"{" aria-current=page" if href == filename else ""}>{e(label)}</a>' for href, label in NAV
         )
         run = self.r.results
+        # OS selector, at the top of every page: each OS is its own site, so it opens the same page there
         if len(self.os_list) > 1:
-            links = "".join(
-                f'<a href="{up}../{e(o)}/{e(filename)}"{" aria-current=page" if o == self.os else ""}>{e(os_label(o))}</a>'
+            opts = "".join(
+                f'<option value="{up}../{e(o)}/{e(filename)}"{" selected" if o == self.os else ""}>{e(os_label(o))}</option>'
                 for o in self.os_list)
-            os_switch = f'<nav class="os-switch" aria-label="Operating system"><span class="sub">OS</span>{links}</nav>'
+            os_switch = ('<div class="filters os-switch"><label>Operating system <select data-os-select>'
+                         f'{opts}</select></label><span class="sub">Each OS is a separate run, scored on its own; '
+                         'results are never combined across OSes.</span></div>')
         else:
-            os_switch = f'<span class="os-switch sub">OS: {e(os_label(self.os))}</span>'
+            os_switch = (f'<div class="filters os-switch"><span class="sub">Operating system: '
+                         f'<strong>{e(os_label(self.os))}</strong> (the only OS in this site)</span></div>')
         doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)} · PSE NLP Benchmark</title>
 <link rel="stylesheet" href="{up}assets/style.css"></head>
 <body>
-<header class="site"><h1>PSE NLP Benchmark</h1><nav>{nav}</nav>{os_switch}
+<header class="site"><h1>PSE NLP Benchmark</h1><nav>{nav}</nav>
 <span class="sub">{e(os_label(self.os))} run {e(run.get("run_id"))} · {e(run.get("started_at"))}</span></header>
 <main>
+{os_switch}
 <h2>{e(title)}</h2>
 {body}
 </main>
@@ -239,34 +244,40 @@ class SiteBuilder:
         body = ['<div class="tiles">' + "".join(
             f'<div class="tile"><div class="label">{e(k)}</div><div class="value">{e(v)}</div></div>' for k, v in tiles) + "</div>"]
         body.append(f'<div class="caveat">{TIMING_CAVEAT}</div>')
-        if self.cold.cases:
-            body.append('<p class="sub">Every number on this page is over the initialized tracks (square, optimize). '
-                        'Cold starts, solved without initialization, are on the <a href="cold.html">Cold start</a> page.</p>')
         body.append(self.coverage())
 
         summary = r.solved_summary()
         order = sorted(summary, key=lambda x: solver_sort_key(x["solver"]))
         packages = self.packages_sorted()
 
-        # verified-solved rate per package (the main results table)
-        body.append(self.package_table(order, packages))
-
         body.append(self.scoped_charts(order, packages))
         self.page("index.html", "Overview", "\n".join(body))
 
-    def scoped_charts(self, order, packages, r: Report | None = None, prefix: str = "") -> str:
-        """Charts in one block per scope (all problems, then each package), switched by one selector."""
-        out = []
+    def scoped_charts(self, order, packages) -> str:
+        """The solved-rate chart and the performance profiles, in one block per (start, problems)
+        scope, switched by two selectors: Problems (all, or one package) and Start
+        (initialized tracks, or cold start). Cold starts are never mixed with the rest."""
+        starts = [("initialized", self.r)] + ([(COLD, self.cold)] if self.cold.cases else [])
         scopes = ["all"] + (packages if len(packages) > 1 else [])
+        sels = []
         if len(scopes) > 1:
             opts = "".join(f'<option value="{e(s)}">{e("All problems" if s == "all" else package_label(s))}</option>'
                            for s in scopes)
-            out.append('<div class="filters"><label>Problems <select data-package-select>' + opts + "</select></label>"
-                       '<span class="sub">Switches the solved-rate chart and the performance profiles below.</span>'
-                       "</div>")
-        for scope in scopes:
-            pkg = None if scope == "all" else scope
-            out.append(f'<div data-scope="{e(scope)}">' + self.overview_charts(order, pkg, prefix + scope, r) + "</div>")
+            sels.append(f'<label>Problems <select data-scope-select="package">{opts}</select></label>')
+        if len(starts) > 1:
+            sels.append('<label>Start <select data-scope-select="start">'
+                        '<option value="initialized">Initialized (square + optimize)</option>'
+                        '<option value="cold">Cold start (square, no initialization)</option></select></label>')
+        out = []
+        if sels:
+            out.append('<div class="filters scope-bar">' + "".join(sels) +
+                       '<span class="sub">Switch the solved-rate chart and the performance profiles below.</span></div>')
+        for start, rr in starts:
+            for scope in scopes:
+                pkg = None if scope == "all" else scope
+                out.append(f'<div data-scope-block data-package="{e(scope)}" data-start="{start}">'
+                           + self.overview_charts(order, pkg, f"{start}-{scope}", rr) + "</div>")
+        out.append(self.idaes_note(self.r))
         return "\n".join(out)
 
     def packages_sorted(self) -> list[str]:
@@ -276,8 +287,14 @@ class SiteBuilder:
         """Solved-rate bars and the performance profiles, over all problems or one package."""
         r = r or self.r
         where = "all problems" if package is None else f"{package_label(package)} problems"
+        if r.tracks == (COLD,):
+            where += ", cold start"
+        elif self.cold.cases:
+            where += ", initialized start"
         summ = {x["solver"]: x for x in r.solved_summary(package)}
-        ordered = [summ[x["solver"]] for x in order]
+        ordered = [summ[x["solver"]] for x in order if x["solver"] in summ]
+        if not any(x["n"] for x in ordered):
+            return f'<div class="card"><p class="sub">No scored solves for {e(where)}.</p></div>'
         rows = [{"label": self.labels[x["solver"]], "value": x["rate"], "slot": self.slots.get(x["solver"], 0),
                  "text": f"{x['verified']}/{x['n']} ({pct(x['rate'])})",
                  "tip": f"{self.labels[x['solver']]}: {x['verified']} of {x['n']} scored solves verified ({where})"}
@@ -334,42 +351,10 @@ class SiteBuilder:
                 '<th>Tracks</th><th class=num>Cases</th><th class=num>Variables</th><th class=num>Constraints</th>'
                 f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{ex_html}</div>')
 
-    def package_table(self, order, packages, r: Report | None = None) -> str:
-        """Verified-solved rate per solver config for each flowsheet package, then over all problems.
-
-        The best rate in each package column is bold, so it reads where a solver excels or
-        struggles; each cell also gives verified / scored solves.
-        """
-        r = r or self.r
-        scored = ("problems whose square/base case the ground truth solved from the initialized point"
-                  if r.tracks == (COLD,) else "cases where the ground truth reached a verified solution")
-        per = {p: {x["solver"]: x for x in r.solved_summary(p)} for p in packages}
-        allx = {x["solver"]: x for x in order}
-        cols = [(p, per[p]) for p in packages] + ([("all", allx)] if len(packages) > 1 else [])
-        best = {}
-        for p, d in cols:
-            rates = [y["rate"] for y in d.values() if y["n"]]
-            best[p] = max(rates) if rates else None
-
-        def cell(y, p):
-            if not y or not y["n"]:
-                return "<td class=num>–</td>"
-            strong = best[p] is not None and y["rate"] is not None and abs(y["rate"] - best[p]) < 1e-12
-            rate = f"<strong>{pct(y['rate'])}</strong>" if strong else pct(y["rate"])
-            return f"<td class=num>{rate} <span class=sub>{y['verified']}/{y['n']}</span></td>"
-
-        n_prob = {p: sum(1 for q in r.problems if package_of(q) == p) for p in packages}
-        head = "".join(f"<th class=num>{e(package_label(p))}<br><span class=sub>{n_prob[p]} problems</span></th>"
-                       for p in packages)
-        if len(packages) > 1:
-            head += f"<th class=num>All<br><span class=sub>{len(r.problems)} problems</span></th>"
-        rows = []
-        for x in order:
-            s = x["solver"]
-            rows.append(f"<tr><td><span class='key-rect s{self.slots.get(s, 0)}'></span> {e(self.labels[s])}</td>"
-                        f"<td><code>{e(s)}</code></td>" + "".join(cell(d.get(s), p) for p, d in cols) + "</tr>")
+    def idaes_note(self, r: Report) -> str:
+        """Why ipopt-idaes can stop earlier than the other configs (it runs IDAES's looser defaults)."""
         note = ""
-        if "ipopt-idaes" in allx:
+        if "ipopt-idaes" in r.solvers:
             rtol = (r.results.get("settings") or {}).get("residual_tol") or 1e-6
             note = ('<p class="key-note"><strong>Tolerances differ for ipopt-idaes.</strong> It runs IDAES '
                     "<code>get_solver()</code> as shipped: Ipopt stops at <code>tol=1e-6</code> and "
@@ -378,13 +363,7 @@ class SiteBuilder:
                     f"whatever the solver's own tolerance, must pass the same independent residual check ({rtol:g}) to "
                     "count as verified, but ipopt-idaes can stop earlier on points the stricter configs keep "
                     'iterating on. See <a href="solvers.html#fam-ipopt-idaes">Solvers</a>.</p>')
-        return ('<div class="card"><h3>Verified-solved rate by package</h3>'
-                f'<p class="sub">Share of scored solves ({scored}) that '
-                'each solver config verified, per flowsheet package. The best rate in each column is bold. Packages '
-                'differ in size and difficulty, so compare a solver across columns, and solvers within one column. '
-                'The Results matrix filters by package.</p>'
-                '<div class=table-wrap><table><thead><tr><th>Solver</th><th>Config</th>'
-                f'{head}</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>" + note + "</div>")
+        return note
 
     def solved_table(self, order) -> str:
         rows = []
@@ -448,7 +427,7 @@ class SiteBuilder:
                 '"Only main" means the main config solved a case the variant did not, and the reverse for '
                 '"only variant". The iteration ratio is variant ÷ main, over cases both solved; below 1 means the '
                 'variant needed fewer iterations. WaterTAP-scaling rows are expected to track ipopt-watertap '
-                'closely (PLAN.md section 4).</p>'
+                'closely.</p>'
                 '<div class="card table-wrap"><table><thead><tr><th>Solver</th><th>Variant</th><th class=num>Both solved</th>'
                 '<th class=num>Only main</th><th class=num>Only variant</th><th class=num>Neither</th>'
                 '<th class=num>Median iteration ratio</th><th class=num>Fewer / same / more iterations</th></tr></thead><tbody>'
@@ -611,7 +590,7 @@ class SiteBuilder:
             self.page(f"problems/{pid}.html", pid, "\n".join(parts), depth=1)
 
     def changes(self):
-        """Changes since the previous run in the history (PLAN.md M8)."""
+        """Changes since the previous run in the history."""
         from pse_nlp_benchmarker.versions import ITER_RTOL, result_diff
 
         if not self.history:
@@ -701,7 +680,7 @@ class SiteBuilder:
         self.page("trends.html", "Trends", "".join(body))
 
     def cold_page(self):
-        """Cold start: the square problem solved from build + setup only (PLAN.md M11)."""
+        """Cold start: the square problem solved from build + setup only."""
         r = self.cold
         intro = ('<p class="sub">A cold start solves each problem&#39;s square case straight from the flowsheet&#39;s '
                  'build and setup steps: no initialization routine and no restored state, so every solver starts from '
@@ -709,7 +688,7 @@ class SiteBuilder:
                  'The target is the same problem as square/base, which the ground truth already solved from the '
                  'initialized point, so a cold case is scored whenever square/base is, and every verified cold solution '
                  'is compared with that initialized-start solution: a disagreement means the solver found a different '
-                 'local solution. Cold results are kept out of every other page&#39;s totals.</p>')
+                 'local solution. Cold results are never mixed into the initialized-start numbers.</p>')
         if not r.cases:
             self.page("cold.html", "Cold start", intro + '<div class="card">No cold-start cases in this run.</div>')
             return
@@ -722,11 +701,9 @@ class SiteBuilder:
         body = [intro, '<div class="tiles">' + "".join(
             f'<div class="tile"><div class="label">{e(k)}</div><div class="value">{e(v)}</div></div>' for k, v in tiles)
             + "</div>"]
-        order = sorted(r.solved_summary(), key=lambda x: solver_sort_key(x["solver"]))
-        packages = sorted(r.packages, key=lambda p: package_label(p).lower())
-        body.append(self.package_table(order, packages, r))
+        body.append('<p class="sub">Solved rates and performance profiles for cold starts are on the '
+                    '<a href="index.html">Overview</a> (Start: cold start).</p>')
         body.append(self.cold_vs_initialized(keys))
-        body.append(self.scoped_charts(order, packages, r, prefix="cold-"))
 
         solvers = sorted(r.solvers, key=solver_sort_key)
         head = "<tr><th>Problem</th><th>Same problem from the initialized point (ground truth)</th>" + "".join(
@@ -780,7 +757,7 @@ class SiteBuilder:
                 + ("".join(rows) or "<tr><td colspan=7>No scored cold cases.</td></tr>") + "</tbody></table></div></div>")
 
     def os_page(self):
-        """Cases whose outcome differs between OS runs (PLAN.md M11). Never pooled or ranked."""
+        """Cases whose outcome differs between OS runs. Never pooled or ranked."""
         intro = ('<p class="sub">The benchmark runs separately on each operating system, and each run is scored against '
                  'its own ground truth on that OS. This page does not rank operating systems or combine their results. '
                  'It lists the cases whose outcome differs between OSes, so problems specific to one OS stand out: for '
@@ -891,9 +868,7 @@ class SiteBuilder:
                           f"<td>{', '.join(e(p) for p in ps)}</td></tr>" for g, ps in gts.items())
         n_cases = len(r.case_keys())
         b = []
-        b.append(f'<p class="sub">This page summarizes how a run works. Numbers on it come from this run\'s settings. '
-                 f'The full design is in <a href="https://github.com/avdudchenko/pse_nlp_benchmarker/blob/main/PLAN.md">'
-                 f'PLAN.md</a>.</p>')
+        b.append('<p class="sub">This page summarizes how a run works. Numbers on it come from this run\'s settings.</p>')
         b.append('<div class="card"><h3>Goal</h3><p>Find solvers and solver settings that solve process-engineering '
                  'flowsheets (WaterTAP, PrOMMiS) that the packages\' own solver fails on, without losing reliability on '
                  'the problems it already solves. Reliability is measured first, then effort (iterations), and wall time '

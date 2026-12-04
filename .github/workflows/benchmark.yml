@@ -1,6 +1,6 @@
 name: benchmark
 
-# The benchmark run (PLAN.md M5, M8, M9, M11).
+# The benchmark run.
 #
 # plan -> run (one job per problem and OS) -> merge (one per OS) -> publish (data branch + site) -> deploy (Pages)
 #
@@ -96,7 +96,7 @@ jobs:
           echo "$plan" | python -m json.tool
           echo "problems=$(echo "$plan" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["problems"]))')" >> "$GITHUB_OUTPUT"
           echo "solvers=$(echo "$plan" | python -c 'import json,sys; print(json.load(sys.stdin)["solvers_csv"])')" >> "$GITHUB_OUTPUT"
-          # OS id -> hosted runner. Each OS is its own run (PLAN.md M11).
+          # OS id -> hosted runner. Each OS is its own run.
           OSES="$oses" python - >> "$GITHUB_OUTPUT" <<'EOF'
           import json, os, sys
           runners = {"linux": "ubuntu-24.04", "macos": "macos-14", "windows": "windows-2022"}

@@ -1,4 +1,4 @@
-"""JSON problem configurations (PLAN.md section 3.1).
+"""JSON problem configurations.
 
 A config defines:
 
@@ -21,7 +21,7 @@ A config defines:
   ground truth.
 * ``cold_start``: whether the problem has a ``cold`` track (default true whenever it
   has a square track): the square problem solved straight from build + setup steps,
-  with no initialization and no restored state (PLAN.md M11).
+  with no initialization and no restored state.
 
 Files are validated against ``configs/schema.json``, then checked semantically
 (expression syntax, step definitions, hook references).
@@ -85,7 +85,7 @@ class ProblemConfig:
     key_outputs: dict = field(default_factory=dict)
     track_list: list | None = None  # config "tracks" (None: derived)
     cold_start: bool = True  # config "cold_start": add the cold track when there is a square track
-    # The solver the flowsheet's own package solves it with (PLAN.md section 4).
+    # The solver the flowsheet's own package solves it with.
     ground_truth: str = "ipopt-watertap"
 
     def package_version(self) -> str:

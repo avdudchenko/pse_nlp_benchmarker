@@ -1,6 +1,5 @@
 # Benchmark definition: problems x tracks x steps x solvers, plus limits.
-# See PLAN.md sections 2-5. Each problem config defines which tracks and steps it has;
-# the lists here select from those.
+# Each problem config defines which tracks and steps it has; the lists here select from those.
 schema_version: 1
 
 defaults:
@@ -69,7 +68,7 @@ excluded:
     Too simple to discriminate between solvers: 34 variables, every step solves in 1-2
     iterations (excluded by the project owner, 2026-12-04).
 
-# cold: the square problem from build + setup only, no initialization (PLAN.md M11);
+# cold: the square problem from build + setup only, no initialization;
 # scored against the square/base ground truth, and reported apart from the other tracks
 tracks: [square, optimize, cold]
 steps: [base, small, medium, large]

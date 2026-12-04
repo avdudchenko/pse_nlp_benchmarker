@@ -1,7 +1,7 @@
 name: config-check
 
 # Ground-truth check of the problem configs: every track and step of every config must
-# be solved by ipopt-watertap (PLAN.md section 3.1), plus the component tests that need
+# be solved by ipopt-watertap, plus the component tests that need
 # Ipopt, WaterTAP, Pounce and Uno.
 on:
   pull_request:

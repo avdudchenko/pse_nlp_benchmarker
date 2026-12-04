@@ -2,7 +2,7 @@ name: pages
 
 # Rebuild and redeploy the site from the latest results on the `data` branch, without
 # re-running the benchmark (e.g. after a change to the report code). Each OS shows its
-# own latest run (PLAN.md M11).
+# own latest run.
 on:
   workflow_dispatch:
 

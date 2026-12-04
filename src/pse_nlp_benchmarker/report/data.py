@@ -20,10 +20,10 @@ Definitions:
   with ``r[p,s] <= tau``. Iteration counts use ``max(t, 1)``, so a case fully
   eliminated by presolve (0 iterations) doesn't divide by zero. For time, ratios
   below the tie threshold (default 1.5x) count as 1: on shared CI runners, smaller
-  differences are noise (PLAN.md section 6).
+  differences are noise.
 * **Cold start.** The ``cold`` track (square problem from build + setup only) is kept
   apart: the site's aggregate views use ``Report.subset(INIT_TRACKS)``, and the cold
-  page uses ``subset((COLD,))`` (PLAN.md M11).
+  page uses ``subset((COLD,))``.
 * **One OS per report.** A results file holds one OS's run. Runs on different OSes
   are never pooled; ``os_differences`` lists the cases whose outcome differs between
   OSes, case by case.

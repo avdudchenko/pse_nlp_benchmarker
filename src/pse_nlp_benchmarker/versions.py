@@ -1,4 +1,4 @@
-"""Version tracking and change detection between benchmark runs (PLAN.md M8).
+"""Version tracking and change detection between benchmark runs.
 
 * ``version_diff(old_env, new_env)``: tracked packages, solver executables, Python, and
   the benchmarker's own commit that changed, old -> new.
@@ -18,7 +18,7 @@
   packages and executables its solver and its problem's package depend on
   (``relevant_versions``), plus the benchmarker's own code. An empty tag means no
   tracked dependency changed, so the change is likely run-to-run noise (results near
-  feasibility limits are not always reproducible; PLAN.md M7).
+  feasibility limits are not always reproducible).
 * ``load_history(dir, os_id=...)``: earlier runs of one OS from the ``data`` branch layout
   ``results/YYYY-MM/<os>/results.json``, oldest first. Months from before M11 have a
   single ``results/YYYY-MM/results.json``, read as the OS it records (Linux, in CI).

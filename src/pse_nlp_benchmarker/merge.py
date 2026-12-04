@@ -1,4 +1,4 @@
-"""Merge benchmark shards (one CI job per problem) into one run (PLAN.md M5).
+"""Merge benchmark shards (one CI job per problem) into one run.
 
 Each shard is a ``pse-bench run`` output directory, holding ``results.json`` plus its
 ``cases/`` and ``state/`` folders. The merged directory has the same layout, so log
@@ -10,9 +10,8 @@ paths stay valid.
 * **Environment.** Taken from the first shard. ``environment.shards`` lists each
   shard's packages and platform, and ``environment.consistent`` says whether every
   shard ran the same package versions.
-* **One OS per run.** Results from different operating systems are never pooled
-  (PLAN.md M11): each OS is merged into its own run, and shards from more than one
-  OS are refused.
+* **One OS per run.** Results from different operating systems are never pooled:
+  each OS is merged into its own run, and shards from more than one OS are refused.
 """
 
 from __future__ import annotations
