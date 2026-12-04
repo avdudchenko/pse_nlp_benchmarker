@@ -99,7 +99,7 @@ jobs:
           # OS id -> hosted runner. Each OS is its own run.
           OSES="$oses" python - >> "$GITHUB_OUTPUT" <<'EOF'
           import json, os, sys
-          runners = {"linux": "ubuntu-24.04", "macos": "macos-14", "windows": "windows-2022"}
+          runners = {"linux": "ubuntu-24.04", "macos": "macos-26", "windows": "windows-2022"}
           ids = [o.strip() for o in os.environ["OSES"].split(",") if o.strip()]
           bad = [o for o in ids if o not in runners]
           if bad or not ids:

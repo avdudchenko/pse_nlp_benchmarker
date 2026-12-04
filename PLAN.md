@@ -821,7 +821,7 @@ time, so each change can be attributed to the right package.
 
 - **Triggers:** `schedule: cron "0 6 1 */2 *"` (every two months since M11; monthly
   before) and `workflow_dispatch`, with inputs for a problem, solver or OS subset.
-- **OS matrix (M11):** every run job is (problem × OS) on `ubuntu-24.04`, `macos-14` and
+- **OS matrix (M11):** every run job is (problem × OS) on `ubuntu-24.04`, `macos-26` and
   `windows-2022`; see M11.
 - **Steps:**
   1. Install the latest releases and run `idaes get-extensions` (for MA27).
@@ -1756,7 +1756,7 @@ back burner.
 
 **Open:**
 - First CI run on macOS and Windows: whether `idaes get-extensions` provides working
-  binaries on `macos-14` (arm64) and which Pounce / Uno wheels install on each runner.
+  binaries on `macos-26` (arm64) and which Pounce / Uno wheels install on each runner.
 - Job time on macOS/Windows runners against the 330-minute limit (the slowest IDAES
   problems take about 60 minutes locally on Windows).
 - The cold track in the config check: which flowsheets don't build into a square problem

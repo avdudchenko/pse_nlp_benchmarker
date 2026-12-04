@@ -229,7 +229,7 @@ that month's results for the OSes it ran. The deploy step publishes the site to 
 Pages.
 
 - **Scheduled run:** every two months (06:00 UTC on the 1st of Jan, Mar, May, Jul, Sep
-  and Nov), with everything in `benchmarks.yaml`, on `ubuntu-24.04`, `macos-14` and
+  and Nov), with everything in `benchmarks.yaml`, on `ubuntu-24.04`, `macos-26` and
   `windows-2022`. It publishes, compares each OS with its previous run, and opens an
   issue when results changed.
 - **Manual run:** start it from the Actions tab (`workflow_dispatch`). Its inputs choose
