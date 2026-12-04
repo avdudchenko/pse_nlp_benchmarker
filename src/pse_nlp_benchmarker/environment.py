@@ -14,6 +14,7 @@ TRACKED_DISTRIBUTIONS = (
     "pse-nlp-benchmarker",
     "pyomo",
     "idaes-pse",
+    "idaes-examples",
     "watertap",
     "watertap-solvers",
     "prommis",

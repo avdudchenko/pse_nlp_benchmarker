@@ -1,0 +1,44 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.methanol_recycle",
+  "schema_version": 1,
+  "package": "idaes",
+  "distribution": "idaes-examples",
+  "ground_truth": "ipopt-idaes",
+  "description": "Methanol synthesis from syngas (H2 + CO) with unreacted-gas recycle: feed mixer, compressor, preheater, stoichiometric reactor, turbine, cooler, product flash, purge/recycle splitter and recycle compressor (modular ideal VLE properties), with operating costs, SSLW costing and a revenue objective (idaes-examples methanol_flowsheet_w_recycle).",
+  "tags": ["methanol", "reaction", "recycle", "flash", "steady-state", "costing"],
+  "tracks": ["square"],
+  "notes": {
+    "entry": "Follows main(): build_model (hook: main()'s ConcreteModel) -> set_inputs (purge split fraction 0.9999, 'initially no recycle') -> scale_flowsheet -> initialize_flowsheet (SequentialDecomposition, Wegstein, 5 iterations) -> solve (get_solver(), 3 iterations) -> add_costing (setup); main()'s second solve is square/base.",
+    "square": "main()'s square problem with costing (DOF 0), purge fraction 0.9999. add_costing's objective is active, as in main().",
+    "optimize": "Not included (owner decision, 2026-12-03). main()'s revenue maximization (methanol_flowsheet's block plus the purge fraction freed in 0.10-0.50) is solved upstream in two passes: pass 1 with the F101 VLE smoothing parameter eps_2_Vap_Liq x 2.5, pass 2 at its nominal value. The benchmark solves optimize/base once from the square point, and a single direct solve of the final problem ends 'infeasible' after 133 iterations (ipopt-idaes, and also upstream's SolverFactory('ipopt') with tol 1e-6, max_iter 500). Pass 1 solves in 86 iterations and pass 2 from there in 24 (objective 104.28e6), so the upstream optimum exists but is not a direct solve. Square track only.",
+    "step": "Purge split fraction fs.S101.split_fraction[0,purge] (set_inputs: 0.9999, no recycle), lowered (more gas recycle): 0.7 / 0.4 / 0.1; 0.1 is the lower purge limit of main()'s optimization. Tested 2026-12-03 with ipopt-idaes from the solved base: 0.9 (5 iterations) and 0.7 (11) solve directly; 0.5, 0.3, 0.2 and 0.1 end 'infeasible' directly (60-82 iterations). Continuation reaches all of them: 0.5 and 0.3 in 4 solves, 0.1 in 7 solves (60 iterations), and also 0.05 (6 solves) and 0.02 (6 solves), so no continuation limit was found down to 0.02; 0.1 leaves a wide margin.",
+    "ground_truth": "ipopt-idaes: main() uses get_solver() but replaces its options with {tol: 1e-6, max_iter: 500} (solver.options = optarg), which drops only the explicit nlp_scaling_method=gradient-based, Ipopt's default anyway; so it is the ground truth except for max_iter. Iterations: initialization solve 3, square/base 4."
+  },
+  "entry": {
+    "module": "idaes_examples.notebooks.docs.flowsheets.methanol_flowsheet_w_recycle",
+    "build": {"function": "pse_nlp_benchmarker.problems.hooks.idaes.methanol_recycle:build"},
+    "steps": [
+      {"function": "set_inputs", "kind": "setup"},
+      {"function": "scale_flowsheet", "kind": "setup"},
+      {"function": "initialize_flowsheet", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.methanol_recycle:solve_ground_truth", "kind": "initialize"},
+      {"function": "add_costing", "kind": "setup"}
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {"var": "fs.S101.split_fraction[0.0,purge]"},
+      "values": {"base": 0.9999, "small": 0.7, "medium": 0.4, "large": 0.1}
+    }
+  },
+  "key_outputs": {
+    "objective": "({fs.sales} - {fs.operating_cost} - {fs.annualized_capital_cost} - {fs.raw_mat_cost}) / 1000",
+    "methanol_product": "{fs.CH3OH.properties[0.0].flow_mol} * {fs.CH3OH.properties[0.0].mole_frac_comp[CH3OH]}",
+    "purge_fraction": "{fs.S101.split_fraction[0.0,purge]}",
+    "operating_cost": "{fs.operating_cost}",
+    "annualized_capital_cost": "{fs.annualized_capital_cost}",
+    "reactor_duty": "{fs.R101.heat_duty[0.0]}"
+  }
+}

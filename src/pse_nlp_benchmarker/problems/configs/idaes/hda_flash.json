@@ -1,0 +1,60 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.hda_flash",
+  "schema_version": 1,
+  "package": "idaes",
+  "distribution": "idaes-examples",
+  "ground_truth": "ipopt-idaes",
+  "description": "Toluene hydrodealkylation (HDA) to benzene with a second flash for product recovery: mixer, fired heater, stoichiometric reactor, flash, purge/recycle splitter, recycle compressor and product flash, with operating costs and SSLW capital costing (idaes-examples HDA costing notebook, hda_with_flash).",
+  "tags": ["HDA", "reaction", "recycle", "flash", "steady-state", "costing"],
+  "notes": {
+    "entry": "Follows hda_with_flash() and the costing notebook: hda_with_flash() runs unchanged up to its SequentialDecomposition.run (build, inputs, tear guesses), which is deferred to the initialize step (hooks/idaes/hda_common.py), so workers replay only the build. Then the full-flowsheet solve, the notebook's operating-cost expressions and SSLW costing (setup), and the notebook's costing solve as square/base.",
+    "square": "The costing notebook's square problem: hda_with_flash()'s specifications plus SSLW costing (DOF 0).",
+    "optimize": "The costing notebook has no objective. The HDA tutorial's optimization (tut/core/hda_flowsheet.py, the same process and the same operating-cost expression) as a hook: minimize operating cost over the H101 outlet temperature (500-600 K), the R101 heat duty (R101 outlet temperature fixed at 600 K), both flash temperatures (298-450 K) and the F102 pressure drop (F102 pressure 1.05-1.10 bar), with F101 overhead benzene loss <= 20 %, benzene vapor product >= product_min (0.15 mol/s in the tutorial) and benzene purity >= 0.80.",
+    "step": "Square: R101 toluene conversion (fs.R101.conversion, fixed at 0.75), lowered: 0.72 / 0.70 / 0.68. Lower conversion means more toluene recycled and less benzene, until the F102 vapor product vanishes at about 0.645 (benzene vapor 0.0059 mol/s at 0.645, 0 at 0.64). Raising conversion is not usable: the F102 liquid vanishes near 0.80 and the ground truth fails erratically from 0.79 up (0.79/0.80/0.84/0.86 max_iter or infeasible, 0.81/0.82 solve; continuation from 0.75 to 0.80 stalled at 0.76). Tested 2026-12-03 with ipopt-idaes from the solved base: 0.73-0.645 all solve directly but with erratic iteration counts (0.72: 154, 0.70: 49, 0.68: 173, 0.66: 15; 0.71: 128, 0.67: 152), so these steps may turn HARD on other platforms. Other square parameters were erratic for the ground truth (purge fraction 0.02-0.3, toluene feed 0.27-0.45 mol/s, H2 feed 0.33-0.45 mol/s: mostly infeasible or max_iter directly). Optimize: minimum benzene product (product_min, the tutorial's product_flow constraint, 0.15 mol/s), raised: 0.16 / 0.165 / 0.17. The largest product at these constraints (overhead loss <= 20 %, purity >= 0.80, conversion 0.75) is 0.1741 mol/s (maximized directly). 0.16-0.174 solve directly (18-24 iterations); 0.176 max_iter, 0.18 is infeasible (continuation stalls at 0.174). Raising the purity limit was not usable: the optimum purity is 0.8188, and 0.82-0.86 hit max_iter directly with continuation stalling.",
+    "ground_truth": "ipopt-idaes: IDAES get_solver() as shipped. Iterations: initialization solve 9, square/base 50 (the costing variables start at their defaults), optimize/base 23. hda_with_flash() itself solves with SolverFactory('ipopt') and {tol: 1e-6, max_iter: 5000} (the same options as get_solver() except max_iter); the costing notebook then solves with get_solver(). The max_iter difference therefore does not matter."
+  },
+  "entry": {
+    "module": "idaes_examples.notebooks.docs.flowsheets.hda_flowsheets_for_costing_notebook",
+    "build": {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_flash:build"},
+    "steps": [
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_flash:initialize", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_flash:solve", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_flash:add_costing", "kind": "setup"}
+    ]
+  },
+  "params": {
+    "product_min": {"value": 0.15}
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["pse_nlp_benchmarker.problems.hooks.idaes.hda_flash:optimize_set_up"],
+    "unfix": [
+      {"var": "fs.H101.control_volume.properties_out[0.0].temperature", "lb": 500, "ub": 600},
+      {"var": "fs.F101.control_volume.properties_out[0.0].temperature", "lb": 298, "ub": 450},
+      {"var": "fs.F102.control_volume.properties_out[0.0].temperature", "lb": 298, "ub": 450}
+    ],
+    "constraints": {
+      "product_flow": "{fs.F102.control_volume.properties_out[0.0].flow_mol_phase_comp[Vap,benzene]} >= {product_min}",
+      "product_purity": "{fs.purity} >= 0.8"
+    }
+  },
+  "step": {
+    "square": {
+      "target": {"var": "fs.R101.conversion"},
+      "values": {"base": 0.75, "small": 0.72, "medium": 0.7, "large": 0.68}
+    },
+    "optimize": {
+      "target": {"param": "product_min"},
+      "values": {"base": 0.15, "small": 0.16, "medium": 0.165, "large": 0.17}
+    }
+  },
+  "key_outputs": {
+    "operating_cost": "{fs.operating_cost}",
+    "benzene_product": "{fs.F102.control_volume.properties_out[0.0].flow_mol_phase_comp[Vap,benzene]}",
+    "benzene_purity": "{fs.F102.control_volume.properties_out[0.0].flow_mol_phase_comp[Vap,benzene]} / ({fs.F102.control_volume.properties_out[0.0].flow_mol_phase_comp[Vap,benzene]} + {fs.F102.control_volume.properties_out[0.0].flow_mol_phase_comp[Vap,toluene]})",
+    "H101_heat_duty": "{fs.H101.heat_duty[0.0]}",
+    "capital_cost_H101": "{fs.H101.costing.capital_cost}",
+    "capital_cost_F102": "{fs.F102.costing.capital_cost}"
+  }
+}

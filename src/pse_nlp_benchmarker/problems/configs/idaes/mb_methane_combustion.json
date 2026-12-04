@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.mb_methane_combustion",
+  "schema_version": 1,
+  "package": "idaes",
+  "ground_truth": "ipopt-idaes",
+  "description": "Steady-state moving bed fuel reactor for chemical looping combustion: methane reduces an Fe2O3/Al2O3 oxygen carrier in counter-current gas-solid flow (1-D, collocation; idaes.models_extra.gas_solid_contactors.flowsheets.ss_MB_methane_combustion); square only.",
+  "tags": [
+    "reactor",
+    "gas-solid",
+    "moving-bed",
+    "chemical-looping",
+    "steady-state",
+    "discretized"
+  ],
+  "notes": {
+    "entry": "main() builds, specifies, scales, initializes and solves in one function, so hooks in pse_nlp_benchmarker.problems.hooks.idaes.mb_methane_combustion split it at those points in main()'s order and with main()'s values: build (property packages, MBR with dae.collocation) -> set_inputs (setup: bed diameter/height, gas and solid inlets) -> calculate_scaling_factors (setup: iscale.calculate_scaling_factors(m); it also applies constraint scaling transforms, so it must be replayed before a state restore) -> initialize (initialize: m.fs.MB.initialize exactly as upstream, including optarg={'tol': 1e-5}, with main()'s state arguments). About 2,300 variables; initialization takes about 1.5 s.",
+    "square": "main()'s square simulation. After upstream's initialization the ground truth needs 0-1 iterations (constraint violation ~1e-11).",
+    "optimize": "None: the flowsheet has no costing or objective. Square track only.",
+    "step": "Fuel (gas) feed rate, fs.MB.gas_inlet.flow_mol[0] (mol/s), raised from 128.205 at fixed carrier feed: 132 / 136 / 139. main()'s design already uses about 90% of the Fe2O3 (solid-outlet Fe2O3 0.046 at base), so more methane per unit of carrier drives the outlet Fe2O3 towards zero (0.040 at 130, 0.030 at 133, 0.021 at 136). config check with ipopt-idaes from the solved base (2026-12-03): 132 and 136 solve directly but slowly (140 and 166 iterations, close to max_iter 200, so they may turn HARD on other platforms); 139 hits max_iter directly and is reached by continuation in 4 solves (HARD); 140 needs 6 continuation solves, 141 12, 143 55; for 145 and 148 continuation stalls at about 142 mol/s (FAIL). The feasible window ends near 142-143 mol/s, where the carrier's Fe2O3 is used up; 139 keeps about 3 mol/s (2%) from it, which is about 80% of the way across the whole 11% window. Carrier feed rate was also scanned: raising it (620-900 kg/s) is easy (15-38 iterations); lowering it solves directly down to 540 kg/s (71 iterations, outlet Fe2O3 0.0066) and hits max_iter from 535 kg/s, where Fe2O3 runs out (about 532 kg/s). Gas flow was chosen because it gives a HARD case with continuation evidence; the window is narrow by design of the base point.",
+    "ground_truth": "ipopt-idaes (vanilla get_solver(), unchanged). Upstream initializes with optarg {'tol': 1e-5} and solves with get_solver().solve(..., options={'tol': 1e-5}); the owner chose vanilla ipopt-idaes as the ground truth for every IDAES flowsheet whose upstream solver is a minor tweak of get_solver() (decision 2026-12-04). The initialization keeps upstream's tol 1e-5 (part of the initialization procedure); only the benchmark's solves use vanilla ipopt-idaes. Measured 2026-12-03: upstream's own tol=1e-5 final solve stops at 0 iterations with unscaled constraint violation 2.5e-5, while vanilla ipopt-idaes takes 1 iteration to 2e-11 and verifies."
+  },
+  "entry": {
+    "module": "pse_nlp_benchmarker.problems.hooks.idaes.mb_methane_combustion",
+    "build": {
+      "function": "build"
+    },
+    "steps": [
+      {
+        "function": "set_inputs",
+        "kind": "setup"
+      },
+      {
+        "function": "calculate_scaling_factors",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.MB.gas_inlet.flow_mol[0.0]"
+      },
+      "values": {
+        "base": 128.20513,
+        "small": 132,
+        "medium": 136,
+        "large": 139
+      }
+    }
+  },
+  "key_outputs": {
+    "gas_out_CH4": "{fs.MB.gas_outlet.mole_frac_comp[0.0,CH4]}",
+    "gas_out_CO2": "{fs.MB.gas_outlet.mole_frac_comp[0.0,CO2]}",
+    "solid_out_Fe2O3": "{fs.MB.solid_outlet.mass_frac_comp[0.0,Fe2O3]}",
+    "solid_out_temperature": "{fs.MB.solid_outlet.temperature[0.0]}",
+    "gas_out_pressure": "{fs.MB.gas_outlet.pressure[0.0]}"
+  }
+}

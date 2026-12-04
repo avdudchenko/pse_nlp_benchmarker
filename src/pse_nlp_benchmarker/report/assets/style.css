@@ -157,7 +157,12 @@ svg .mk { fill: var(--surface-1); stroke-width: 2; stroke-linejoin: round; }
 .s6 { stroke: var(--series-6); fill: var(--series-6); } .key-line.s6, .key-rect.s6 { background: var(--series-6); }
 .s7 { stroke: var(--series-7); fill: var(--series-7); } .key-line.s7, .key-rect.s7 { background: var(--series-7); }
 .s8 { stroke: var(--series-8); fill: var(--series-8); } .key-line.s8, .key-rect.s8 { background: var(--series-8); }
-.line.s0, .line.s1, .line.s2, .line.s3, .line.s4, .line.s5, .line.s6, .line.s7, .line.s8 { fill: none; }
+/* slot 9 (ipopt-idaes): slot 1's color, told apart by a star marker and a dashed line */
+.s9 { stroke: var(--series-1); fill: var(--series-1); } .key-line.s9, .key-rect.s9 { background: var(--series-1); }
+.line.s9 { stroke-dasharray: 6 4; }
+.key-line.s9 { background: repeating-linear-gradient(90deg, var(--series-1) 0 6px, transparent 6px 9px); }
+.key-rect.s9 { background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--series-1); }
+.line.s0, .line.s1, .line.s2, .line.s3, .line.s4, .line.s5, .line.s6, .line.s7, .line.s8, .line.s9 { fill: none; }
 
 /* tables */
 .table-wrap { overflow-x: auto; }

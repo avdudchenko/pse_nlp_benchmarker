@@ -7,7 +7,7 @@ configurations, so the most useful contributions are new flowsheets and new solv
 ## Set up
 
 ```bash
-conda env create -f environment.yml        # WaterTAP, PrOMMiS, Pounce, Uno
+conda env create -f environment.yml        # WaterTAP, PrOMMiS, IDAES examples, Pounce, Uno
 conda activate pse_nlp_benchmark_env
 idaes get-extensions                       # Ipopt (MA27/MA57/MA97/MUMPS) + PyNumero, if missing
 pytest -m unit                             # fast, no solver needed
@@ -45,7 +45,8 @@ explains every key.
    - `tracks`: set `["optimize"]` if the flowsheet has no usable square problem.
    - `ground_truth`: the solver the flowsheet's own package solves it with. The
      default is `ipopt-watertap`. PrOMMiS flowsheets whose `main()` uses IDAES
-     `get_solver("ipopt_v2")` use `ipopt_v2_presolve`. Don't rewrite the model so a
+     `get_solver("ipopt_v2")` use `ipopt_v2_presolve`. IDAES flowsheets solved with
+     the default `get_solver()` use `ipopt-idaes`, IDAES's solver as it ships. Don't rewrite the model so a
      different solver can solve it.
    - `notes`: record your decisions (formulation, step choice, the direct-solve
      limits you found). Reviewers read them.
@@ -93,8 +94,9 @@ explains every key.
    which ones the binary actually runs; option lists often name more.
 5. **Report family.** If it starts a new family (an id prefix before
    `_presolve` / `_wtscale`), add a label to `FAMILIES` in `report/data.py`. The
-   palette has 8 slots, and all 8 are in use; further families show in the neutral
-   "other" color.
+   palette has 8 hues, and all 8 are in use. `ipopt-idaes` has virtual slot 9 (slot
+   1's color, a star marker and a dashed line, in `style.css` and `svg.SHAPES`);
+   further families show in the neutral "other" color.
 6. **Test and enable.** Add a component test that solves the toy problem
    (`test.toy`), then add the id to `solvers:` in `benchmarks.yaml`.
 

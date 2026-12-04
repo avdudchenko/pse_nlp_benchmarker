@@ -1,0 +1,72 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.subcritical_boiler",
+  "schema_version": 1,
+  "package": "idaes",
+  "distribution": "idaes-pse",
+  "ground_truth": "ipopt-idaes",
+  "description": "Subcritical coal boiler water/steam recirculation loop: steam drum, downcomers and ten waterwall sections with fixed fire-side heat duties (IAPWS-95 water properties).",
+  "tags": [
+    "power generation",
+    "boiler",
+    "IAPWS-95",
+    "steady-state"
+  ],
+  "notes": {
+    "entry": "Follows main(): the hook build() creates the ConcreteModel, steady-state FlowsheetBlock and the IAPWS-95 and flue-gas property packages exactly as main(m=None) does; then create_model -> set_inputs -> initialize. initialize runs through a hook that calls upstream initialize(m) in an empty temporary directory: upstream loads subcritical_boiler_init.json.gz from the current directory if it exists (skipping initialization) and otherwise writes it there, so the hook always takes the from-scratch path and keeps the file out of the working tree (the upstream test does the same with run_module_in_tmp_path). Initialization from scratch takes about 1 s (whole build + initialize about 2.5 s). Its fire-side duties are upstream's, including Waterwalls[9].heat_fireside = 2.1 W (run_sensitivity and the notebook use 2.1e7 there; main() and its tests use 2.1, kept as is).",
+    "square": "main()'s square simulation as initialize leaves it: feedwater flow and enthalpy fixed, feedwater (drum) pressure free, fire-side duties fixed (430 unknowns). The scaling factors that run_sensitivity and the test set on heat_flux_conv before their re-solve are not part of main() and are not applied (they do not affect ipopt-idaes, which uses gradient-based scaling).",
+    "optimize": "None: the flowsheet has no costing, objective or optimization, and its tests and notebook only run simulations and sensitivities. Square track only.",
+    "step": "Drum (feedwater inlet) pressure, raised from the base 10.905 MPa toward the critical point: 15 / 19 / 21 MPa. The step swaps the specification as upstream's run_sensitivity does (feedwater flow freed, feedwater pressure fixed). Tested 2026-12-03 with ipopt-idaes from the solved base: direct solves converge at 13-21.7 MPa (5-9 iterations at 15-21 MPa, longer close to 21.7 MPa); at 21.9 MPa Ipopt ends in an error (status error, no solution), so the feasible limit is between 21.7 and 21.9 MPa (critical pressure 22.06 MPa); 21 MPa leaves about 0.7 MPa of margin. Lower pressures also solve (1-7 MPa). Other parameters tested and found trivially easy (all direct, < 0.5 s): boiler load, all fire-side duties scaled together as in run_sensitivity, x0.3-x10 (upstream sweeps to x3); slag thickness 0.001-0.009 m (the notebook's sweep; no effect on the solution at fixed duties); feedwater enthalpy 22724 -> 5000 J/mol; waterwall tube count 610 -> 150. No hard window found for this flowsheet.",
+    "ground_truth": "ipopt-idaes: upstream solves it with IDAES get_solver(). Note: initialize replaces the solver options with {'tol': 1e-6, 'max_iter': 40} (Ipopt's default nlp_scaling_method is gradient-based too, so it differs from ipopt-idaes only in max_iter 40 vs 200); the final full-space solve converges within that. The square/base re-solve by ipopt-idaes takes 0 iterations (residual 9.6e-7 unscaled, relative 8e-10). Verification note: on Windows, a fresh worker's first Helmholtz transport call through PyNumero failed (false residual 1318 on Waterwalls[3].hconv_lo_eqn); fixed in core by metrics.prime_external_functions (2026-12-04)."
+  },
+  "entry": {
+    "module": "idaes.models_extra.power_generation.flowsheets.subcritical_power_plant.subcritical_boiler",
+    "build": {
+      "function": "pse_nlp_benchmarker.problems.hooks.idaes.subcritical_boiler:build"
+    },
+    "steps": [
+      {
+        "function": "create_model",
+        "kind": "setup"
+      },
+      {
+        "function": "set_inputs",
+        "kind": "setup"
+      },
+      {
+        "function": "pse_nlp_benchmarker.problems.hooks.idaes.subcritical_boiler:initialize",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "apply": {
+        "swap": [
+          {
+            "unfix": "fs.drum.feedwater_inlet.flow_mol[0.0]",
+            "fix": "fs.drum.feedwater_inlet.pressure[0.0]"
+          }
+        ]
+      },
+      "target": {
+        "var": "fs.drum.feedwater_inlet.pressure[0.0]"
+      },
+      "units": "Pa",
+      "values": {
+        "base": 10905129.2,
+        "small": 15000000.0,
+        "medium": 19000000.0,
+        "large": 21000000.0
+      }
+    }
+  },
+  "key_outputs": {
+    "feedwater_flow": "{fs.drum.feedwater_inlet.flow_mol[0.0]}",
+    "feedwater_pressure": "{fs.drum.feedwater_inlet.pressure[0.0]}",
+    "steam_outlet_flow": "{fs.drum.steam_outlet.flow_mol[0.0]}",
+    "recirculation_flow": "{fs.downcomer.inlet.flow_mol[0.0]}",
+    "ww10_vapor_frac": "{fs.Waterwalls[10].control_volume.properties_out[0.0].vapor_frac}"
+  }
+}

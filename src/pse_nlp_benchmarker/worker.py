@@ -63,7 +63,7 @@ def _write(case_dir: Path, result: dict) -> None:
 
 
 def run_case(spec: dict) -> dict:
-    from pse_nlp_benchmarker.metrics import objective_value, verify_solution
+    from pse_nlp_benchmarker.metrics import objective_value, prime_external_functions, verify_solution
     from pse_nlp_benchmarker.problems.apply import CaseSetupError, key_outputs
     from pse_nlp_benchmarker.problems.config import BuildError, ConfigError, load_problem
     from pse_nlp_benchmarker.solvers import get_adapter
@@ -79,6 +79,7 @@ def run_case(spec: dict) -> dict:
     try:
         cfg = load_problem(spec["problem"])
         m, timings, case_info = prepare_case(cfg, spec)
+        prime_external_functions(m)  # before any PyNumero use (wtscale scaling, Uno, verification)
         result["build_time_s"] = timings["total"]
         result["case_info"] = case_info
     except BuildError:

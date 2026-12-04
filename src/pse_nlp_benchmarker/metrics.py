@@ -74,6 +74,40 @@ def _variable_scaling(variables) -> np.ndarray:
     return np.array([abs(get_scaling_factor(v, default=1) or 1.0) for v in variables], dtype=float)
 
 
+def prime_external_functions(m) -> int:
+    """Evaluate the model's constraints once in Python if it calls external functions.
+
+    Changes no values. Returns the number of constraints evaluated (0 if the model has
+    no ``ExternalFunction`` or was primed already).
+
+    Why: on Windows, the IDAES Helmholtz library (IAPWS-95 water, including its
+    thermal conductivity and viscosity) misbehaves when its first call in a process
+    comes through PyNumero's ASL. It prints "Data file not found: h2o_parameters.json",
+    returns wrong values or fails with Windows error 0xc0000028, and Pyomo's own
+    evaluation is wrong afterwards too (a false residual of 1318 on the subcritical
+    boiler's ``hconv_lo_eqn`` at a converged point; found 2026-12-04, M10). Once the
+    library has been called through Pyomo in the process, both evaluate correctly. A
+    worker restoring a stored state otherwise makes its first call through PyNumero:
+    in verification, in the ``_wtscale`` Jacobian scaling, or in Uno's in-process
+    evaluation.
+    """
+    from pyomo.core.base.external import ExternalFunction
+
+    if getattr(m, "_pse_externals_primed", False):
+        return 0
+    if next(m.component_objects(ExternalFunction, descend_into=True), None) is None:
+        return 0
+    n = 0
+    for c in m.component_data_objects(pyo.Constraint, active=True, descend_into=True):
+        try:
+            pyo.value(c.body, exception=False)
+        except Exception:  # an expression that can't be evaluated at this point
+            pass
+        n += 1
+    m._pse_externals_primed = True
+    return n
+
+
 def _verify_pynumero(m, abs_floor: float = DEFAULT_ABS_FLOOR, abs_tol: float = DEFAULT_ABS_TOL) -> dict:
     from pyomo.contrib.pynumero.interfaces.pyomo_nlp import PyomoNLP
 
@@ -191,6 +225,7 @@ def verify_solution(m, tol: float = DEFAULT_TOL, method: str = "auto", abs_floor
     largest per-constraint minimum of the relative and scaled residuals).
     """
     result = None
+    prime_external_functions(m)
     if method in ("auto", "pynumero"):
         try:
             from pyomo.contrib.pynumero.asl import AmplInterface

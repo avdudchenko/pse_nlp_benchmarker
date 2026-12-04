@@ -46,6 +46,16 @@ problems:
   - prommis.cmi_process
   - prommis.ix_freundlich
   - prommis.flotation_kinetic
+  # IDAES (ground truth: ipopt-idaes, IDAES get_solver() as shipped)
+  - idaes.hda_flash
+  - idaes.hda_distillation
+  - idaes.methanol
+  - idaes.methanol_recycle       # square only (upstream's optimization needs two passes)
+  - idaes.bfb_methane_combustion
+  - idaes.bfb_oc_oxidation
+  - idaes.mb_methane_combustion
+  - idaes.supercritical_steam_cycle
+  - idaes.subcritical_boiler
 
 # Flowsheets deliberately not benchmarked (shown on the site with the reason).
 excluded:
@@ -55,12 +65,16 @@ excluded:
     the same flowsheet with has_electroNP=False (main()'s default).
   watertap.flowsheets.crystallization.sim_simple_crystallizer: >-
     Too simple to discriminate between solvers (removed from scope by the project owner).
+  idaes_examples.notebooks.docs.unit_models.custom_unit_models.liquid_extraction.liq_liq_extractor_flowsheet: >-
+    Too simple to discriminate between solvers: 34 variables, every step solves in 1-2
+    iterations (excluded by the project owner, 2026-12-04).
 
 tracks: [square, optimize]
 steps: [base, small, medium, large]
 
 solvers:
   - ipopt-watertap         # default ground truth (a config's ground_truth overrides); it runs first in its groups
+  - ipopt-idaes            # IDAES get_solver() as shipped; ground truth of the IDAES flowsheets
   - ipopt_v2
   - ipopt_v2_presolve
   - ipopt_v2_wtscale
