@@ -74,8 +74,29 @@ def _pounce_info() -> dict | None:
     return {k: info.get(k) for k in ("resolved_executable", "resolved_build_id", "using_bundled", "shadowing_path_binaries")}
 
 
+def os_name(system: str | None = None) -> str:
+    """``linux`` / ``macos`` / ``windows`` (else the lower-cased ``platform.system()``)."""
+    system = (system if system is not None else platform.system()).lower()
+    return {"darwin": "macos"}.get(system, system)
+
+
+OS_ORDER = ("linux", "macos", "windows")  # Linux first: the neutral default on the site
+OS_LABELS = {"linux": "Linux", "macos": "macOS", "windows": "Windows"}
+
+
+def run_os(results: dict) -> str | None:
+    """The OS a run (or shard) ran on: ``environment.os``, else parsed from
+    ``environment.platform`` (runs before M11 don't record it)."""
+    env = results.get("environment") or {}
+    if env.get("os"):
+        return env["os"]
+    plat = (env.get("platform") or "").split("-", 1)[0]
+    return os_name(plat) if plat else None
+
+
 def capture_environment() -> dict:
     return {
+        "os": os_name(),  # each OS is a separate run (PLAN.md M11); added after v1.0, optional
         "captured_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
         "python": platform.python_version(),
         "python_executable": sys.executable,

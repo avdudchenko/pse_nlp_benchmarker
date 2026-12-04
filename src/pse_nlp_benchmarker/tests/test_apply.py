@@ -35,7 +35,8 @@ def toy_model(cfg=None):
 @pytest.mark.unit
 def test_toy_cases():
     cfg = load_problem("test.toy")
-    assert cfg.cases() == [(t, s) for t in ("square", "optimize") for s in ("base", "small", "medium", "large")]
+    assert cfg.cases() == [(t, s) for t in ("square", "optimize") for s in ("base", "small", "medium", "large")] + [
+        ("cold", "base")]
     assert not cfg.needs_solved_state("square", "base") and cfg.needs_solved_state("optimize", "base")
 
 

@@ -69,7 +69,9 @@ excluded:
     Too simple to discriminate between solvers: 34 variables, every step solves in 1-2
     iterations (excluded by the project owner, 2026-12-04).
 
-tracks: [square, optimize]
+# cold: the square problem from build + setup only, no initialization (PLAN.md M11);
+# scored against the square/base ground truth, and reported apart from the other tracks
+tracks: [square, optimize, cold]
 steps: [base, small, medium, large]
 
 solvers:

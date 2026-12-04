@@ -19,10 +19,13 @@
   (``relevant_versions``), plus the benchmarker's own code. An empty tag means no
   tracked dependency changed, so the change is likely run-to-run noise (results near
   feasibility limits are not always reproducible; PLAN.md M7).
-* ``load_history(dir)``: earlier runs from the ``data`` branch layout
-  ``results/YYYY-MM/results.json``, oldest first.
-* ``trends(runs)``: verified-solved counts per solver per run, and the version changes
-  between consecutive runs (markers on the trend chart).
+* ``load_history(dir, os_id=...)``: earlier runs of one OS from the ``data`` branch layout
+  ``results/YYYY-MM/<os>/results.json``, oldest first. Months from before M11 have a
+  single ``results/YYYY-MM/results.json``, read as the OS it records (Linux, in CI).
+  Runs are only ever compared with earlier runs of the same OS.
+* ``trends(runs)``: verified-solved counts per solver per run over the initialized
+  tracks (cold starts are reported apart), and the version changes between
+  consecutive runs (markers on the trend chart).
 * ``issue_markdown(changes)``: the body of the "results changed" GitHub issue.
 """
 
@@ -181,21 +184,34 @@ def run_month(results: dict) -> str | None:
     return started[:7] or None
 
 
-def load_history(path: str | Path, before: str | None = None) -> list[tuple[str, dict]]:
-    """``[(month, results)]`` from ``<path>/YYYY-MM/results.json`` (or ``<path>/results/...``),
-    oldest first, only months before ``before`` (``YYYY-MM``) if given."""
+def load_history(path: str | Path, before: str | None = None, os_id: str | None = "linux") -> list[tuple[str, dict]]:
+    """``[(month, results)]`` of one OS, oldest first, only months before ``before``
+    (``YYYY-MM``) if given.
+
+    Reads ``<path>/YYYY-MM/<os_id>/results.json`` (or ``<path>/results/...``). A month in
+    the pre-M11 layout (``YYYY-MM/results.json``) counts if the OS it records is
+    ``os_id``. ``os_id=None`` keeps every OS (for tests and tools that filter themselves).
+    """
+    from pse_nlp_benchmarker.environment import run_os
+
     root = Path(path)
     if (root / "results").is_dir() and not any(root.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]")):
         root = root / "results"
     runs = []
-    for f in sorted(root.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]/results.json")):
-        month = f.parent.name
+    for month_dir in sorted(root.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]")):
+        month = month_dir.name
         if before and month >= before:
             continue
-        try:
-            runs.append((month, migrate_results(json.loads(f.read_text(encoding="utf-8")))))
-        except (OSError, json.JSONDecodeError, SchemaVersionError):
-            continue
+        files = sorted(month_dir.glob("*/results.json")) or [month_dir / "results.json"]
+        for f in files:
+            if not f.is_file():
+                continue
+            try:
+                res = migrate_results(json.loads(f.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError, SchemaVersionError):
+                continue
+            if os_id is None or (run_os(res) or "linux") == os_id:
+                runs.append((month, res))
     return runs
 
 
@@ -210,7 +226,7 @@ def trends(runs: list[tuple[str, dict]]) -> dict:
     series = {s: [] for s in solvers}
     rates = {s: [] for s in solvers}
     for _, r in runs:
-        cs = [c for c in r.get("cases", []) if c.get("scored") is not False]
+        cs = [c for c in r.get("cases", []) if c.get("scored") is not False and c.get("track") != "cold"]
         for s in solvers:
             mine = [c for c in cs if c["solver"] == s]
             n_ok = sum(bool(c.get("verified_solved")) for c in mine)

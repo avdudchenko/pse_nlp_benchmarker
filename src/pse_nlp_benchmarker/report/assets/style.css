@@ -202,3 +202,8 @@ code { font-size: 12px; }
 .annot { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 4 3; }
 .annot-label { fill: var(--text-secondary); font-size: 12px; }
 .change.solved { color: var(--good, #2e7d32); } .change.lost { color: var(--critical, #c62828); }
+/* OS switch (header): each OS is a separate run; this moves between their sites */
+header.site .os-switch { display: inline-flex; align-items: baseline; gap: 4px 12px; padding: 2px 10px;
+  border: 1px solid var(--border); border-radius: 6px; }
+header.site .os-switch a[aria-current="page"] { border-bottom: none; }
+tr.differs td:first-child { font-weight: 600; }

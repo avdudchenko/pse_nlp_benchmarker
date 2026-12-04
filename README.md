@@ -3,7 +3,8 @@
 Benchmarks NLP solvers on real process models from [WaterTAP](https://github.com/watertap-org/watertap)
 and [PrOMMiS](https://github.com/prommis/prommis). The aim is to find solvers that solve
 the hard problems the standard setup fails on. A GitHub workflow re-runs everything on
-the latest releases each month and publishes the results:
+the latest releases every two months, separately on Linux, macOS and Windows, and
+publishes the results:
 
 **Results: <https://avdudchenko.github.io/pse_nlp_benchmarker/>**
 
@@ -35,7 +36,14 @@ the latest releases each month and publishes the results:
   along with bound violations. Solutions are also compared with the ground truth's.
 - **Reliability first:** the main metrics are verified-solved counts and iterations.
   Hosted runners vary, so wall time is only meaningful when differences are large.
-- **Change tracking:** each run is compared with the previous month's. Changed cases
+- **Cold starts:** each square problem is also solved straight from the flowsheet's
+  build and setup steps, with no initialization. These results are scored against the
+  initialized-start solution and reported on their own page, apart from the other tracks.
+- **Operating systems:** Linux, macOS and Windows are separate runs, each scored against
+  its own ground truth. Results are never pooled across OSes. The site shows one OS at a
+  time (Linux by default), and an **OS differences** page lists the cases whose outcome
+  differs between them, e.g. where a flowsheet's scaling holds on one OS but not another.
+- **Change tracking:** each run is compared with the same OS's previous run. Changed cases
   are tagged with the package and solver versions that changed, and a "results changed"
   issue is opened.
 
@@ -97,6 +105,8 @@ and it works from `file://`:
 
 ```bash
 pse-bench report results/local/<timestamp> --out site
+# one results directory per OS: site/<os>/ each, with an OS switch in the header
+pse-bench report linux-run/ macos-run/ windows-run/ --out site
 ```
 
 The site has these pages:
@@ -106,11 +116,15 @@ The site has these pages:
 - **Step robustness:** solved rate by step size.
 - **Presolve & scaling:** paired effects of presolve and of WaterTAP scaling.
 - **Hard cases:** steps the ground truth fails directly, and which solvers solve them.
+- **Cold start:** solved rates, profiles and a case table for the cold track, and each
+  solver's cold start against its own initialized start.
 - **Pounce retries.**
 - **Results matrix:** filterable by package, problem, track and step.
 - **Problems:** one page per problem, with solver logs.
 - **Changes** and **Trends:** changes since the previous run, and solved rates over
-  months. These need `--history <dir of YYYY-MM/results.json>`.
+  months, per OS. These need `--history <dir of YYYY-MM/<os>/results.json>`.
+- **OS differences:** versions per OS, and the cases solved on some OSes only or whose
+  iterations differ by 2× or more.
 - **Environment.**
 
 Colors and marker shapes identify solver families. Every chart has a table with the same
@@ -172,21 +186,24 @@ The output includes each case's solver log and worker output.
 `.github/workflows/benchmark.yml` runs the benchmark on GitHub Actions:
 
 ```
-plan -> run (one job per problem) -> merge -> deploy
+plan -> run (one job per problem and OS) -> merge (one per OS) -> publish -> deploy
 ```
 
-The merge step combines the per-problem shards with `pse-bench merge`, builds the site,
-and commits `results/YYYY-MM/` to the `data` branch. Re-running a month replaces it.
-The deploy step publishes the site to GitHub Pages.
+Each merge job combines one OS's per-problem shards with `pse-bench merge` and compares
+the result with that OS's previous run. The publish job builds the site (one per OS)
+and commits `results/YYYY-MM/<os>/` to the `data` branch. Re-running a month replaces
+that month's results for the OSes it ran. The deploy step publishes the site to GitHub
+Pages.
 
-- **Monthly run:** scheduled at 06:00 UTC on the 1st, with everything in
-  `benchmarks.yaml`. It publishes, compares with the previous month, and opens an issue
-  when results changed.
+- **Scheduled run:** every two months (06:00 UTC on the 1st of Jan, Mar, May, Jul, Sep
+  and Nov), with everything in `benchmarks.yaml`, on `ubuntu-24.04`, `macos-14` and
+  `windows-2022`. It publishes, compares each OS with its previous run, and opens an
+  issue when results changed.
 - **Manual run:** start it from the Actions tab (`workflow_dispatch`). Its inputs choose
-  problems and solvers, and `publish` turns committing and deploying on or off. With
+  problems, solvers and OSes, and `publish` turns committing and deploying on or off. With
   publishing off, the issue text appears in the job summary only.
-- **Smoke run:** a pull request runs the same pipeline on the toy problem, without
-  publishing.
+- **Smoke run:** a pull request runs the same pipeline on the toy problem on every OS,
+  without publishing.
 - **Pages:** the first deploy needs Settings → Pages → **Source: GitHub Actions**.
   `pages.yml` redeploys from the `data` branch without re-running the benchmark.
 

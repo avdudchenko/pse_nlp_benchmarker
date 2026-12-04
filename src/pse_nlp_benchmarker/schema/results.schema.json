@@ -53,7 +53,8 @@
           "items": {
             "enum": [
               "square",
-              "optimize"
+              "optimize",
+              "cold"
             ]
           }
         },
@@ -180,7 +181,8 @@
         "track": {
           "enum": [
             "square",
-            "optimize"
+            "optimize",
+            "cold"
           ]
         },
         "step": {
@@ -380,6 +382,7 @@
               "enum": [
                 "initialized",
                 "solved",
+                "cold",
                 null
               ]
             },

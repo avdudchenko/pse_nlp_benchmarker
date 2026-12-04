@@ -1,19 +1,24 @@
 name: benchmark
 
-# The benchmark run (PLAN.md M5, M8, M9).
+# The benchmark run (PLAN.md M5, M8, M9, M11).
 #
-# plan -> run (one job per problem) -> merge (+ commit to the `data` branch) -> deploy (Pages)
+# plan -> run (one job per problem and OS) -> merge (one per OS) -> publish (data branch + site) -> deploy (Pages)
 #
-# - schedule: the monthly run, 06:00 UTC on the 1st, everything in benchmarks.yaml,
-#   published. Results go to data:results/YYYY-MM/.
-# - workflow_dispatch: a manual run. Problems and solvers default to benchmarks.yaml;
-#   publish=false runs everything without committing or deploying. Re-running a month
-#   replaces it.
-# - pull_request (smoke): the whole pipeline on the toy problem with a few solvers.
-#   It builds the site as an artifact and does not commit or deploy.
+# Each OS (Linux, macOS, Windows) is a separate run, scored against its own ground truth
+# and stored on its own (data:results/YYYY-MM/<os>/). Results are never pooled across
+# OSes; the site has one complete set of pages per OS, with Linux as the default.
+#
+# - schedule: every two months (06:00 UTC on the 1st of Jan, Mar, May, Jul, Sep, Nov),
+#   everything in benchmarks.yaml, on all three OSes, published.
+# - workflow_dispatch: a manual run. Problems and solvers default to benchmarks.yaml, OSes
+#   to all three; publish=false runs everything without committing or deploying.
+#   Re-running a month replaces that month's results for the OSes it ran; the other OSes
+#   keep theirs, and the site shows each OS's latest run.
+# - pull_request (smoke): the whole pipeline on the toy problem with a few solvers, on
+#   every OS. It builds the site as an artifact and does not commit or deploy.
 on:
   schedule:
-    - cron: "0 6 1 * *"
+    - cron: "0 6 1 */2 *"
   workflow_dispatch:
     inputs:
       problems:
@@ -24,6 +29,10 @@ on:
         description: "Solver configs, comma separated (default: benchmarks.yaml)"
         required: false
         default: ""
+      os:
+        description: "Operating systems, comma separated: linux, macos, windows"
+        required: false
+        default: "linux,macos,windows"
       publish:
         description: "Commit results to the data branch and deploy the site"
         type: boolean
@@ -50,6 +59,8 @@ jobs:
     outputs:
       problems: ${{ steps.plan.outputs.problems }}
       solvers: ${{ steps.plan.outputs.solvers }}
+      oses: ${{ steps.plan.outputs.oses }}
+      os_ids: ${{ steps.plan.outputs.os_ids }}
       month: ${{ steps.plan.outputs.month }}
       run_id: ${{ steps.plan.outputs.run_id }}
       publish: ${{ steps.plan.outputs.publish }}
@@ -65,41 +76,60 @@ jobs:
           EVENT: ${{ github.event_name }}
           IN_PROBLEMS: ${{ inputs.problems }}
           IN_SOLVERS: ${{ inputs.solvers }}
+          IN_OS: ${{ inputs.os }}
           IN_PUBLISH: ${{ inputs.publish }}
         run: |
           args=()
+          oses="linux,macos,windows"
           if [ "$EVENT" = "pull_request" ]; then
             args+=(--problems test.toy --solvers ipopt-watertap,ipopt_v2,pounce_v2,uno_ipopt)
             publish=false
           elif [ "$EVENT" = "schedule" ]; then
-            publish=true                      # the monthly run: everything, published
+            publish=true                      # the scheduled run: everything, every OS, published
           else
             [ -n "$IN_PROBLEMS" ] && args+=(--problems "$IN_PROBLEMS")
             [ -n "$IN_SOLVERS" ] && args+=(--solvers "$IN_SOLVERS")
+            [ -n "$IN_OS" ] && oses="$IN_OS"
             publish="$IN_PUBLISH"
           fi
           plan=$(pse-bench plan "${args[@]}" 2>/dev/null | tail -1)
           echo "$plan" | python -m json.tool
           echo "problems=$(echo "$plan" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["problems"]))')" >> "$GITHUB_OUTPUT"
           echo "solvers=$(echo "$plan" | python -c 'import json,sys; print(json.load(sys.stdin)["solvers_csv"])')" >> "$GITHUB_OUTPUT"
+          # OS id -> hosted runner. Each OS is its own run (PLAN.md M11).
+          OSES="$oses" python - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, os, sys
+          runners = {"linux": "ubuntu-24.04", "macos": "macos-14", "windows": "windows-2022"}
+          ids = [o.strip() for o in os.environ["OSES"].split(",") if o.strip()]
+          bad = [o for o in ids if o not in runners]
+          if bad or not ids:
+              sys.exit(f"unknown OS {bad} (choose from {', '.join(runners)})")
+          ids = list(dict.fromkeys(ids))
+          print("oses=" + json.dumps([{"id": o, "runner": runners[o]} for o in ids]))
+          print("os_ids=" + json.dumps(ids))
+          EOF
           echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
           echo "run_id=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
   run:
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os.runner }}
     timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
+        os: ${{ fromJSON(needs.plan.outputs.oses) }}
         problem: ${{ fromJSON(needs.plan.outputs.problems) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bench
         with:
           extras: "watertap,prommis,pounce,uno"
-      - name: Run ${{ matrix.problem }}
+      - name: Run ${{ matrix.problem }} (${{ matrix.os.id }})
         env:
           PROBLEM: ${{ matrix.problem }}
           SOLVERS: ${{ needs.plan.outputs.solvers }}
@@ -112,12 +142,73 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shard-${{ matrix.problem }}
+          name: shard-${{ matrix.os.id }}-${{ matrix.problem }}
           path: shard/
           retention-days: 30
 
   merge:
     needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os_ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-${{ matrix.os }}-*
+          path: shards
+          merge-multiple: true
+      - name: Merge shards (${{ matrix.os }})
+        env:
+          PROBLEMS: ${{ needs.plan.outputs.problems }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+        run: |
+          expect=$(echo "$PROBLEMS" | python -c 'import json,sys; print(",".join(json.load(sys.stdin)))')
+          dirs=$(find shards -mindepth 1 -maxdepth 1 -type d | sort)
+          pse-bench merge $dirs --out "merged/${{ matrix.os }}" --expect-problems "$expect" --run-id "$RUN_ID"
+      - name: Fetch earlier runs (data branch)
+        id: history
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch -q origin data
+            git worktree add -q data-wt origin/data
+            echo "dir=data-wt/results" >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Changes since this OS's previous run
+        if: steps.history.outputs.dir != ''
+        env:
+          HISTORY: ${{ steps.history.outputs.dir }}
+          OS_ID: ${{ matrix.os }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ matrix.os }}/changes.html
+        run: |
+          set +e
+          pse-bench changes "merged/$OS_ID" --history "$HISTORY" --markdown "merged/$OS_ID/changes.md" \
+            --json "merged/$OS_ID/changes.json" --site-url "$SITE_URL"
+          rc=$?
+          set -e
+          if [ "$rc" = 0 ]; then touch "merged/$OS_ID/CHANGED"; fi
+          if [ -f "merged/$OS_ID/changes.md" ]; then
+            { echo "## $OS_ID: results changed since the previous run (issue body)"; echo; cat "merged/$OS_ID/changes.md"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          [ "$rc" = 0 ] || [ "$rc" = 3 ]   # 3 = no change / nothing to compare; anything else is an error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: merged-${{ matrix.os }}
+          path: merged/
+          retention-days: 90
+
+  publish:
+    needs: [plan, merge]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
@@ -132,20 +223,13 @@ jobs:
       - run: pip install -e .
       - uses: actions/download-artifact@v4
         with:
-          pattern: shard-*
-          path: shards
+          pattern: merged-*
+          path: merged
           merge-multiple: true
-      - name: Merge shards
-        env:
-          PROBLEMS: ${{ needs.plan.outputs.problems }}
-          RUN_ID: ${{ needs.plan.outputs.run_id }}
-        run: |
-          expect=$(echo "$PROBLEMS" | python -c 'import json,sys; print(",".join(json.load(sys.stdin)))')
-          dirs=$(find shards -mindepth 1 -maxdepth 1 -type d | sort)
-          pse-bench merge $dirs --out merged --expect-problems "$expect" --run-id "$RUN_ID"
       - name: Fetch earlier runs (data branch)
         id: history
         run: |
+          ls merged
           if git ls-remote --exit-code --heads origin data >/dev/null; then
             git fetch -q origin data
             git worktree add -q data-wt origin/data
@@ -153,35 +237,17 @@ jobs:
           else
             echo "dir=" >> "$GITHUB_OUTPUT"
           fi
-      - name: Build the report site
+      - name: Build the report site (one site per OS)
         env:
           HISTORY: ${{ steps.history.outputs.dir }}
-        run: pse-bench report merged --out site ${HISTORY:+--history "$HISTORY"}
-      - name: Changes since the previous run
-        id: changes
-        if: steps.history.outputs.dir != ''
-        env:
-          HISTORY: ${{ steps.history.outputs.dir }}
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/changes.html
         run: |
-          set +e
-          pse-bench changes merged --history "$HISTORY" --markdown changes.md --json changes.json --site-url "$SITE_URL"
-          rc=$?
-          set -e
-          if [ "$rc" = 0 ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
-          if [ -f changes.md ]; then
-            { echo "## Results changed since the previous run (issue body)"; echo; cat changes.md; } >> "$GITHUB_STEP_SUMMARY"
+          ran=$(ls merged | paste -sd, -)
+          dirs=$(find merged -mindepth 1 -maxdepth 1 -type d | sort)
+          # OSes this run didn't cover keep their latest published run on the site
+          if [ -n "$HISTORY" ]; then
+            dirs="$dirs $(pse-bench latest "$HISTORY" --out prior --exclude "$ran")"
           fi
-          [ "$rc" = 0 ] || [ "$rc" = 3 ]   # 3 = no change / nothing to compare; anything else is an error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: benchmark-results
-          path: |
-            merged/results.json
-            merged/environment.json
-            changes.json
-            changes.md
-          retention-days: 90
+          pse-bench report $dirs --out site ${HISTORY:+--history "$HISTORY"}
       - uses: actions/upload-artifact@v4
         with:
           name: site
@@ -201,32 +267,60 @@ jobs:
             git worktree add --detach data-wt
             cd data-wt && git checkout -q --orphan data && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           fi
-          rm -rf "results/$MONTH"            # re-running a month replaces it
-          mkdir -p "results/$MONTH"
-          cp ../merged/results.json ../merged/environment.json "results/$MONTH/"
-          [ -f ../changes.json ] && cp ../changes.json "results/$MONTH/"
-          [ -d ../merged/pip-freeze ] && cp -r ../merged/pip-freeze "results/$MONTH/"
-          tar -czf "results/$MONTH/logs.tar.gz" -C ../merged cases state
-          printf '{"month": "%s", "run_id": "%s", "results": "results/%s/results.json"}\n' "$MONTH" "$RUN_ID" "$MONTH" > latest.json
+          # a month in the pre-M11 single-OS layout: move it under its OS (always linux in CI)
+          if [ -f "results/$MONTH/results.json" ]; then
+            mkdir -p "results/$MONTH/.legacy" && find "results/$MONTH" -mindepth 1 -maxdepth 1 ! -name .legacy -exec mv {} "results/$MONTH/.legacy/" \;
+            mv "results/$MONTH/.legacy" "results/$MONTH/linux"
+          fi
+          for d in ../merged/*/; do
+            os=$(basename "$d")
+            rm -rf "results/$MONTH/$os"         # re-running a month replaces that OS's results
+            mkdir -p "results/$MONTH/$os"
+            cp "$d/results.json" "$d/environment.json" "results/$MONTH/$os/"
+            [ -f "$d/changes.json" ] && cp "$d/changes.json" "results/$MONTH/$os/"
+            [ -d "$d/pip-freeze" ] && cp -r "$d/pip-freeze" "results/$MONTH/$os/"
+            tar -czf "results/$MONTH/$os/logs.tar.gz" -C "$d" cases state
+          done
+          python - <<'EOF'
+          import json, os
+          month, run_id = os.environ["MONTH"], os.environ["RUN_ID"]
+          oses = sorted(d for d in os.listdir(f"results/{month}") if os.path.isfile(f"results/{month}/{d}/results.json"))
+          latest = {"month": month, "run_id": run_id, "results": {o: f"results/{month}/{o}/results.json" for o in oses}}
+          open("latest.json", "w").write(json.dumps(latest) + "\n")
+          EOF
           git add -A
-          git commit -q -m "Benchmark results $MONTH ($RUN_ID)"
+          git commit -q -m "Benchmark results $MONTH ($RUN_ID, $(ls ../merged | paste -sd, -))"
           git push -q origin data
       - name: Open a "results changed" issue
-        if: needs.plan.outputs.publish == 'true' && steps.changes.outputs.changed == 'true'
+        if: needs.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           MONTH: ${{ needs.plan.outputs.month }}
-        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Benchmark results changed ($MONTH)" --body-file changes.md
+        run: |
+          : > issue.md
+          for d in merged/*/; do
+            os=$(basename "$d")
+            [ -f "$d/CHANGED" ] && { echo "## $os"; echo; cat "$d/changes.md"; echo; } >> issue.md
+          done
+          if [ -s issue.md ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Benchmark results changed ($MONTH)" --body-file issue.md
+          else
+            echo "No OS's results changed; no issue."
+          fi
       - name: Issue (dry run)
-        if: needs.plan.outputs.publish != 'true' && steps.changes.outputs.changed == 'true'
-        run: echo "Results changed; a publishing run would open an issue with the body shown in the job summary."
+        if: needs.plan.outputs.publish != 'true'
+        run: |
+          for d in merged/*/; do
+            [ -f "$d/CHANGED" ] && echo "$(basename "$d"): results changed; a publishing run would open an issue (see the merge job summary)."
+          done
+          true
       - uses: actions/upload-pages-artifact@v3
         if: needs.plan.outputs.publish == 'true'
         with:
           path: site/
 
   deploy:
-    needs: [plan, merge]
+    needs: [plan, publish]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:

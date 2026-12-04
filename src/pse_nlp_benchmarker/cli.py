@@ -159,6 +159,9 @@ def cmd_config_check(args) -> int:
       continuation. A step that only continuation reaches is a *hard* case, which is
       what the step track is for. A step that neither reaches is infeasible and fails
       the check.
+    * Cold cases (build + setup only) must build into a square problem (DOF 0). Whether
+      the ground truth then solves them is a result, not a config error: it is listed
+      as COLD, and doesn't fail the check.
     """
     from pse_nlp_benchmarker.problems import load_problem
     from pse_nlp_benchmarker.runner import run_benchmark
@@ -167,15 +170,20 @@ def cmd_config_check(args) -> int:
     args.rebuild_state = True  # configs under test may have changed their steps
     settings = _settings(args, problems=ids, solvers=[])
     settings.ground_truth_only = True
-    settings.tracks, settings.steps = ["square", "optimize"], ["base", "small", "medium", "large"]
+    settings.tracks, settings.steps = ["square", "optimize", "cold"], ["base", "small", "medium", "large"]
     out = _out_dir(args, prefix="config-check-")
     gts = sorted({load_problem(i).ground_truth for i in ids})
     print(f"config check: {len(ids)} problem(s), ground truth {', '.join(gts)} -> {out}")
     results = run_benchmark(settings, out, args.state_cache)
     cases = results["cases"]
-    failed, hard = [], []
+    failed, hard, cold = [], [], []
     for c in cases:
-        if c["step"] == "base":
+        if c["track"] == "cold":
+            if c["status"] in ("build_failed", "config_failed"):
+                failed.append(c)
+            elif not c["verified_solved"]:
+                cold.append(c)
+        elif c["step"] == "base":
             if not c["verified_solved"]:
                 failed.append(c)
         elif not c["verified_solved"]:
@@ -185,19 +193,23 @@ def cmd_config_check(args) -> int:
     print()
     for c in failed:
         first = (c.get("error") or c.get("termination_message") or "").strip().splitlines()
-        what = "base case not solved by the ground truth" if c["step"] == "base" else "step target not reached by continuation either"
+        what = ("cold start does not build into a square problem" if c["track"] == "cold"
+                else "base case not solved by the ground truth" if c["step"] == "base"
+                else "step target not reached by continuation either")
         print(f"FAIL {c['case_id']}: {what} ({c['status']}) {first[-1] if first else ''}")
     for c in hard:
         cont = c["feasibility"]["continuation"]
         print(f"HARD {c['case_id']}: ground truth fails directly ({c['status']}); feasible by continuation "
               f"({cont['solves']} solves, {cont['total_iterations']} iterations)")
+    for c in cold:
+        print(f"COLD {c['case_id']}: ground truth fails from a cold start ({c['status']}); not a config error")
     for c in base_changed:
         st = c["case_info"]["step"]
         print(f"WARN {c['case_id']}: step base value {st['base_value']:.6g} != config base {st['base_expected']}")
     n = len(cases)
     direct = sum(c["verified_solved"] for c in cases)
     print(f"\n{n - len(failed)}/{n} cases pass: {direct} solved directly by the ground truth, {len(hard)} hard "
-          f"(continuation only), {len(failed)} failing. Results: {out / 'results.json'}")
+          f"(continuation only), {len(cold)} cold starts the ground truth fails, {len(failed)} failing. Results: {out / 'results.json'}")
     return 1 if failed else 0
 
 
@@ -244,7 +256,9 @@ def cmd_changes(args) -> int:
 
     p = Path(args.results)
     new = _json.loads(((p / "results.json") if p.is_dir() else p).read_text(encoding="utf-8"))
-    hist = load_history(args.history, before=run_month(new))
+    from pse_nlp_benchmarker.environment import run_os
+
+    hist = load_history(args.history, before=run_month(new), os_id=run_os(new) or "linux")
     if not hist:
         print("changes: no earlier run in the history; nothing to compare")
         return 3
@@ -266,6 +280,61 @@ def cmd_report(args) -> int:
 
     index = build_site(args.results, args.out, history=args.history)
     print(f"report written to {index.parent} (open {index})")
+    return 0
+
+
+def latest_runs(history: str | Path) -> dict:
+    """``{os: (month, run directory)}``: each OS's latest run in a data-branch ``results/``.
+
+    Reads ``YYYY-MM/<os>/results.json``, and pre-M11 months (``YYYY-MM/results.json``)
+    as the OS they record. A later month replaces an earlier one per OS.
+    """
+    import json as _json
+
+    from pse_nlp_benchmarker.environment import run_os
+
+    root = Path(history)
+    if (root / "results").is_dir() and not any(root.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]")):
+        root = root / "results"
+    found = {}
+    for month_dir in sorted(root.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]")):
+        subs = sorted(d for d in month_dir.iterdir() if d.is_dir() and (d / "results.json").is_file())
+        if subs:
+            for d in subs:
+                found[d.name] = (month_dir.name, d)
+        elif (month_dir / "results.json").is_file():
+            res = _json.loads((month_dir / "results.json").read_text(encoding="utf-8"))
+            found[run_os(res) or "linux"] = (month_dir.name, month_dir)
+    return found
+
+
+def cmd_latest(args) -> int:
+    """Copy each OS's latest published run (results + extracted logs) to ``<out>/<os>/``
+    and print the directories, space separated, for ``pse-bench report``."""
+    import shutil
+    import sys
+    import tarfile
+
+    exclude = set(_split(args.exclude) or [])
+    out = Path(args.out)
+    dirs = []
+    for os_id, (month, src) in sorted(latest_runs(args.history).items()):
+        if os_id in exclude:
+            continue
+        dst = out / os_id
+        dst.mkdir(parents=True, exist_ok=True)
+        for name in ("results.json", "environment.json"):
+            if (src / name).is_file():
+                shutil.copyfile(src / name, dst / name)
+        if (src / "logs.tar.gz").is_file():
+            with tarfile.open(src / "logs.tar.gz") as tar:
+                try:
+                    tar.extractall(dst, filter="data")
+                except TypeError:  # Python without extraction filters
+                    tar.extractall(dst)
+        print(f"latest {os_id}: {month} ({src})", file=sys.stderr)
+        dirs.append(dst.as_posix())
+    print(" ".join(dirs))
     return 0
 
 
@@ -339,19 +408,27 @@ def main(argv=None) -> int:
     p_merge.add_argument("--run-id")
     p_merge.set_defaults(func=cmd_merge)
 
-    p_rep = sub.add_parser("report", help="build the static report site from a results directory")
-    p_rep.add_argument("results", help="results directory (containing results.json) or results.json")
+    p_rep = sub.add_parser("report", help="build the static report site from one results directory per OS")
+    p_rep.add_argument("results", nargs="+",
+                       help="results directory (containing results.json) or results.json; one per OS (each gets <out>/<os>/)")
     p_rep.add_argument("--out", default="site", help="output directory (default: %(default)s)")
-    p_rep.add_argument("--history", help="directory of earlier runs (YYYY-MM/results.json), e.g. the data branch's results/")
+    p_rep.add_argument("--history", help="directory of earlier runs (YYYY-MM/<os>/results.json), e.g. the data branch's results/")
     p_rep.set_defaults(func=cmd_report)
 
     p_chg = sub.add_parser("changes", help="compare this run with the previous one; write the issue body")
     p_chg.add_argument("results", help="this run's results directory or results.json")
-    p_chg.add_argument("--history", required=True, help="directory of earlier runs (YYYY-MM/results.json)")
+    p_chg.add_argument("--history", required=True,
+                       help="directory of earlier runs (YYYY-MM/<os>/results.json); compared with the same OS only")
     p_chg.add_argument("--markdown", help="write the issue body (Markdown) here")
     p_chg.add_argument("--json", dest="json_out", help="write the full diff (JSON) here")
     p_chg.add_argument("--site-url", help="site URL to link from the issue")
     p_chg.set_defaults(func=cmd_changes)
+
+    p_lat = sub.add_parser("latest", help="copy each OS's latest run from a data-branch results/ (for the site)")
+    p_lat.add_argument("history", help="the data branch's results/ directory")
+    p_lat.add_argument("--out", required=True, help="write <out>/<os>/ here")
+    p_lat.add_argument("--exclude", help="OSes to skip, comma separated (e.g. the ones this run covered)")
+    p_lat.set_defaults(func=cmd_latest)
 
     p_list = sub.add_parser("list", help="list problems and solvers")
     p_list.set_defaults(func=cmd_list)

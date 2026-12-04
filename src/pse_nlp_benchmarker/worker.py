@@ -224,7 +224,16 @@ def prepare_case(cfg, spec: dict):
         ensure_benchmark_block(m, cfg)
         apply_section(m, cfg, cfg.square, "square")
 
-    if not cfg.needs_solved_state(track, step):
+    if track == "cold":
+        # cold start: build + setup steps only, no initialization and no restored state
+        from pse_nlp_benchmarker.problems.config import build_model
+
+        t0 = time.perf_counter()
+        m, timings = build_model(cfg, kinds=("setup",))
+        square_section(m)
+        timings["total"] = time.perf_counter() - t0
+        info["start"] = "cold"
+    elif not cfg.needs_solved_state(track, step):
         m, timings = restore_model(cfg, paths["initialized"])
         square_section(m)
         info["start"] = "initialized"
@@ -240,7 +249,7 @@ def prepare_case(cfg, spec: dict):
         # base case: record the target's base value / mismatch without running the
         # step's apply section (continuation asks for it, to start from the stepped form)
         info["step"] = apply_step(m, cfg, track, "base", run_apply=bool(spec.get("step_apply_at_base")))
-    if track == "square":
+    if track in ("square", "cold"):
         info["dof"] = check_square(m)
     else:
         from pse_nlp_benchmarker.problems.apply import SectionInfo
