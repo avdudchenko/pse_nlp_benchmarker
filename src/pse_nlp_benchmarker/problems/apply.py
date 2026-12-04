@@ -18,7 +18,8 @@ square / <size>       setup steps -> square section -> restore *solved*
 optimize / base       setup steps -> square section -> restore *solved*
                       -> optimize section
 optimize / <size>     ... optimize section -> step.optimize.apply -> target value
-cold / base           setup steps -> square section (no initialize, no restore)
+cold / base           setup steps -> restore *initialized* -> square section
+                      -> free variables reset to their setup-step values
 ====================  =========================================================
 """
 

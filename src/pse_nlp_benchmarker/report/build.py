@@ -13,7 +13,7 @@ page's header moves between them, and the root page opens Linux, the neutral def
       solvers.html        every solver config: interface, scaling, presolve, options used
       steps.html          step robustness: solved rate vs step size
       presolve.html       paired effect of presolve and of WaterTAP scaling, per family
-      cold.html           cold start: square problems solved from build + setup only
+      cold.html           cold start: square problems solved from an uninitialized point
       retries.html        Pounce internal retries
       matrix.html         problem x case x solver states, with filters
       problems/<id>.html  per-problem detail tables with log links
@@ -680,12 +680,13 @@ class SiteBuilder:
         self.page("trends.html", "Trends", "".join(body))
 
     def cold_page(self):
-        """Cold start: the square problem solved from build + setup only."""
+        """Cold start: the square/base problem solved from an uninitialized point."""
         r = self.cold
-        intro = ('<p class="sub">A cold start solves each problem&#39;s square case straight from the flowsheet&#39;s '
-                 'build and setup steps: no initialization routine and no restored state, so every solver starts from '
-                 'the variables&#39; default values. That is the start a user without a working initialization gets. '
-                 'The target is the same problem as square/base, which the ground truth already solved from the '
+        intro = ('<p class="sub">A cold start solves each problem&#39;s square/base case from an uninitialized point. '
+                 'The problem is exactly square/base (the same fixed values, parameters and active constraints), but '
+                 'every free variable starts where the flowsheet&#39;s build and setup steps leave it, before any '
+                 'initialization routine runs. That is the start a user without a working initialization gets. '
+                 'Because the problem is the same as square/base, which the ground truth already solved from the '
                  'initialized point, so a cold case is scored whenever square/base is, and every verified cold solution '
                  'is compared with that initialized-start solution: a disagreement means the solver found a different '
                  'local solution. Cold results are never mixed into the initialized-start numbers.</p>')
@@ -893,8 +894,8 @@ class SiteBuilder:
                  '<li><strong>square</strong>: the flowsheet\'s simulation with zero degrees of freedom.</li>'
                  '<li><strong>optimize</strong>: the flowsheet\'s optimization problem, e.g. minimum levelized cost. '
                  'Some flowsheets have no usable square problem and run this track only.</li>'
-                 '<li><strong>cold</strong>: the square problem solved straight from the flowsheet\'s build and setup '
-                 'steps, with no initialization (base step only). It is scored against the initialized-start solution '
+                 '<li><strong>cold</strong>: the square/base problem solved from an uninitialized point: every free '
+                 'variable starts where the flowsheet\'s build and setup steps leave it (base step only). It is scored against the initialized-start solution '
                  'and reported on the <a href="cold.html">Cold start</a> page, apart from the other tracks.</li>'
                  '<li><strong>base</strong> solves the problem as written, from the initialized state.</li>'
                  '<li><strong>small / medium / large</strong> move one key design parameter (water recovery, feed '

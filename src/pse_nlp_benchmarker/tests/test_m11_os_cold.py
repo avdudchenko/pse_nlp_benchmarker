@@ -30,7 +30,7 @@ def test_cold_track_follows_square():
     cfg = _cfg()
     assert cfg.tracks() == ["square", "cold"]
     assert cfg.steps_for(COLD) == ["base"]
-    assert not cfg.needs_solved_state(COLD, "base") and not cfg.needs_initialized_state(COLD)
+    assert not cfg.needs_solved_state(COLD, "base") and cfg.needs_initialized_state(COLD)
     assert ("cold", "base") in cfg.cases()
     assert _cfg(cold_start=False).tracks() == ["square"]
     # an explicit track list keeps cold while it has square; optimize-only problems have none
@@ -197,3 +197,25 @@ def test_merge_refuses_mixed_os(tmp_path):
         shards.append(d)
     with pytest.raises(SystemExit, match="more than one OS"):
         merge_shards(shards, tmp_path / "out")
+
+
+@pytest.mark.unit
+def test_cold_resets_only_free_variables():
+    """Cold start: the square/base problem with each free variable back at its
+    pre-initialization value; fixed values (the specifications) are kept."""
+    import pyomo.environ as pyo
+
+    from pse_nlp_benchmarker.worker import _reset_free_vars, _var_values
+
+    m = pyo.ConcreteModel()
+    m.spec = pyo.Var(initialize=1.0)
+    m.x = pyo.Var([1, 2])
+    m.x[1].set_value(0.5)
+    before = _var_values(m)  # what the setup steps leave
+    m.spec.fix(3.0)  # initialization fixes a specification ...
+    m.x[1].set_value(7.0)  # ... and moves the free variables to a solved point
+    m.x[2].set_value(8.0)
+    m.extra = pyo.Var(initialize=2.0)  # not in the setup-step model: kept
+    assert _reset_free_vars(m, before) == 2
+    assert m.spec.value == 3.0 and m.spec.fixed
+    assert m.x[1].value == 0.5 and m.x[2].value is None and m.extra.value == 2.0

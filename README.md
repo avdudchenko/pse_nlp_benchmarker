@@ -15,8 +15,8 @@ publishes the results:
   forms (tracks):
   - **square:** the simulation, from the initialized state;
   - **optimize:** the flowsheet's own design optimization;
-  - **cold:** the square problem straight from the flowsheet's build and setup steps,
-    with no initialization (see Cold starts below).
+  - **cold:** the square/base problem from an uninitialized point (see Cold starts
+    below).
 
   Square and optimize have a base case and three steps from easy to hard in a key
   design parameter, such as water recovery, feed rate or effluent concentration.
@@ -42,8 +42,13 @@ publishes the results:
   along with bound violations. Solutions are also compared with the ground truth's.
 - **Reliability first:** the main metrics are verified-solved counts and iterations.
   Hosted runners vary, so wall time is only meaningful when differences are large.
-- **Cold starts:** each square problem is also solved straight from the flowsheet's
-  build and setup steps, with no initialization and no restored state.
+- **Cold starts:** each square/base problem is also solved from an uninitialized point.
+  - The problem is the same: fixed values, parameters and active constraints come
+    from the initialized state. Initialization routines often fix the flowsheet's
+    specifications or compute parameters from the solved point, so the setup steps
+    alone don't give the same problem.
+  - Only the starting point changes: every free variable is put back where the build
+    and setup steps leave it, before any initialization runs.
   - A cold case is scored whenever square/base is, because the ground truth already
     solved that problem from the initialized point. It still counts when the ground
     truth fails cold.

@@ -20,8 +20,10 @@ A config defines:
 * ``key_outputs``: numeric expressions recorded per case and compared with the
   ground truth.
 * ``cold_start``: whether the problem has a ``cold`` track (default true whenever it
-  has a square track): the square problem solved straight from build + setup steps,
-  with no initialization and no restored state.
+  has a square track): the square/base problem solved from an uninitialized point.
+  Fixed values, params and active constraints come from the initialized state, as
+  in square/base; every free variable is put back at the value the build and setup
+  steps leave it, before any initialization.
 
 Files are validated against ``configs/schema.json``, then checked semantically
 (expression syntax, step definitions, hook references).
@@ -44,7 +46,7 @@ from typing import Any, Callable
 SCHEMA_VERSION = 1
 STEP_KINDS = ("setup", "initialize")
 TRACKS = ("square", "optimize", "cold")
-COLD = "cold"  # square problem from build + setup only (no initialize, no restored state)
+COLD = "cold"  # square/base problem, free variables at their pre-initialization values
 STEP_SIZES = ("base", "small", "medium", "large")
 
 
@@ -138,8 +140,9 @@ class ProblemConfig:
         return not (track == "square" and step == "base")
 
     def needs_initialized_state(self, track: str) -> bool:
-        """Every track except ``cold`` starts from a cached state."""
-        return track != COLD
+        """Every track needs the cached initialized state: ``cold`` takes the
+        square/base problem from it and resets only the free variables' values."""
+        return True
 
 
 def parse_call(obj: Any, where: str) -> Call:
