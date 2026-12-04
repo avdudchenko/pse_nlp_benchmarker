@@ -93,6 +93,18 @@
     });
   }
 
+  // package selector (overview): <select data-package-select> toggles [data-scope] blocks
+  function attachPackages() {
+    document.querySelectorAll("select[data-package-select]").forEach(function (sel) {
+      function apply() {
+        document.querySelectorAll("[data-scope]").forEach(function (blk) {
+          blk.hidden = blk.getAttribute("data-scope") !== sel.value;
+        });
+      }
+      sel.addEventListener("change", apply); apply();
+    });
+  }
+
   // matrix filters: <select data-filter="problem|track|step|package"> hide rows by data-*
   function attachFilters() {
     var sels = document.querySelectorAll("select[data-filter]");
@@ -112,6 +124,7 @@
     document.querySelectorAll(".chart[data-chart]").forEach(attachChart);
     document.querySelectorAll(".chart.bars").forEach(attachBars);
     attachVariants();
+    attachPackages();
     attachFilters();
   });
 })();

@@ -221,5 +221,10 @@ def test_package_breakdown(results, tmp_path):
     assert (pr["ipopt_v2"]["verified"], pr["ipopt_v2"]["n"]) == (0, 1)
     assert pr["pounce_v2"]["n"] == 0
     index = SiteBuilder(r, tmp_path / "site", None).build().read_text(encoding="utf-8")
-    assert "Verified-solved by package" in index and "<th class=num>prommis</th>" in index
+    assert "Verified-solved rate by package" in index and "<th class=num>PrOMMiS<br>" in index
+    assert "<th class=num>All<br>" in index  # all-problems column after the packages
+    assert '<select data-package-select>' in index and '<div data-scope="prommis">' in index
+    assert 'id="prof-it-main-all-t"' in index and 'id="prof-it-main-prommis-t"' in index  # profiles per scope
+    # package-only profile counts just that package's cases
+    assert r.profile([gt, "ipopt_v2"], package="prommis")["n_cases"] == 1
     assert "<th>Ground truth</th>" in index and "<code>ipopt_v2_presolve</code>" in index

@@ -62,6 +62,13 @@ def package_of(problem: str) -> str:
     return problem.split(".", 1)[0]
 
 
+PACKAGE_LABELS = {"watertap": "WaterTAP", "prommis": "PrOMMiS", "idaes": "IDAES"}
+
+
+def package_label(package: str) -> str:
+    return PACKAGE_LABELS.get(package, package)
+
+
 def family_and_variant(solver: str) -> tuple[str, str]:
     for suffix, variant in (("_presolve", "presolve"), ("_wtscale", "wtscale")):
         if solver.endswith(suffix):
@@ -198,9 +205,11 @@ class Report:
             out[s] = rates
         return out
 
-    def profile(self, solvers: list[str], metric: str = "iterations", tie: float = 1.0) -> dict:
-        """Performance profile over the scored cases solved by at least one solver."""
-        keys = [k for k in self.case_keys() if k not in set(self.unscored_keys())]
+    def profile(self, solvers: list[str], metric: str = "iterations", tie: float = 1.0,
+                package: str | None = None) -> dict:
+        """Performance profile over the scored cases (of one package, if given)."""
+        unscored = set(self.unscored_keys())
+        keys = [k for k in self.case_keys() if k not in unscored and (package is None or package_of(k[0]) == package)]
         bk = self.by_key()
         ratios = {s: [] for s in solvers}
         n_cases = 0
