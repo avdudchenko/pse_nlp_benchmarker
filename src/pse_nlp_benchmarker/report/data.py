@@ -38,7 +38,7 @@ VARIANT_LABELS = {"main": "Main (presolve off)", "presolve": "Linear presolve on
 STEP_ORDER = ("base", "small", "medium", "large")
 TRACK_ORDER = ("square", "optimize")
 
-# family id -> display name, in categorical-slot order (palette slots 1..5)
+# family id -> display name, in categorical-slot order (palette slots 1..8, plus virtual slot 9)
 FAMILIES = [
     ("ipopt-watertap", "ipopt-watertap"),
     ("ipopt_v2", "Ipopt v2"),
@@ -48,8 +48,11 @@ FAMILIES = [
     ("ipopt_v2_ma57", "Ipopt v2, MA57"),
     ("ipopt_v2_ma97", "Ipopt v2, MA97"),
     ("ipopt_v2_mumps", "Ipopt v2, MUMPS"),
+    # slot 9 is virtual: slot 1's color (both are a package's default legacy Ipopt), a star
+    # marker and a dashed line, so it needs no 9th hue (style.css .s9, svg.SHAPES)
+    ("ipopt-idaes", "Ipopt-IDAES (IDAES default)"),
 ]
-MAX_SLOTS = 8
+MAX_SLOTS = 8  # real palette hues; families beyond FAMILIES share slot 0
 
 FAILED_STATUSES = {"infeasible", "max_iter", "time_limit", "restoration_failed", "solver_error", "crash"}
 SETUP_STATUSES = {"build_failed", "state_failed", "config_failed"}
@@ -70,7 +73,7 @@ def family_slots(solvers) -> dict[str, int]:
     """Family -> categorical slot (1-based), fixed by FAMILIES order; unknown families
     take the next free slots; beyond 8 they share slot 0 ("other", neutral)."""
     slots = {fam: i + 1 for i, (fam, _) in enumerate(FAMILIES)}
-    nxt = len(FAMILIES) + 1
+    nxt = len(slots) + 1
     for s in solvers:
         fam, _ = family_and_variant(s)
         if fam not in slots:

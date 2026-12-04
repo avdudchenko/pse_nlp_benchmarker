@@ -16,6 +16,15 @@ FAMILY_NOTES: dict[str, tuple[str, str, str]] = {
         "The default ground truth: the solver WaterTAP flowsheets are written for. A problem's base cases "
         "must be solved by it directly.",
     ),
+    "ipopt-idaes": (
+        "Legacy Pyomo <code>ipopt</code> interface, through IDAES <code>get_solver()</code>, unmodified",
+        "Ipopt as IDAES ships it: IDAES's configured defaults (gradient-based scaling, <code>tol=1e-6</code>, "
+        "<code>max_iter=200</code>) and Ipopt's own defaults for everything else, including "
+        "<code>constr_viol_tol=1e-4</code> and MA27. Its options are not aligned with the other configs on "
+        "purpose. Drawn in the ipopt-watertap color with a star marker and a dashed line.",
+        "The ground truth for the IDAES flowsheets, which are solved with it upstream. On the other problems "
+        "it shows how IDAES's out-of-the-box settings compare with WaterTAP's and the tuned configs.",
+    ),
     "ipopt_v2": (
         "Pyomo's <code>ipopt_v2</code> interface via IDAES <code>get_solver(\"ipopt_v2\")</code> (NL writer v2)",
         "The same Ipopt executable, driven through the newer interface. The NL writer applies the model's "

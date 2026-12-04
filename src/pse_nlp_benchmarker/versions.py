@@ -39,12 +39,14 @@ ITER_RTOL = 0.10
 # dependencies that can change a case's result, by solver family prefix and by package
 _SOLVER_DEPS = (
     ("ipopt-watertap", ("pyomo", "idaes-pse", "watertap", "watertap-solvers", "exe:ipopt")),
+    ("ipopt-idaes", ("pyomo", "idaes-pse", "exe:ipopt")),
     ("ipopt_v2", ("pyomo", "idaes-pse", "exe:ipopt")),
     ("pounce", ("pyomo", "idaes-pse", "pounce-solver", "pyomo-pounce", "exe:pounce")),
     ("uno", ("pyomo", "unopy")),
 )
 _COMMON_DEPS = ("numpy", "scipy", "python", "benchmarker")
-_PACKAGE_DEPS = {"watertap": ("watertap", "idaes-pse", "pyomo"), "prommis": ("prommis", "idaes-pse", "pyomo")}
+_PACKAGE_DEPS = {"watertap": ("watertap", "idaes-pse", "pyomo"), "prommis": ("prommis", "idaes-pse", "pyomo"),
+                 "idaes": ("idaes-examples", "idaes-pse", "pyomo")}
 
 
 # ------------------------------------------------------------------------ versions

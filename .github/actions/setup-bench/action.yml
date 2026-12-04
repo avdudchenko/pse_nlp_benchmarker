@@ -1,6 +1,6 @@
 name: Set up the benchmark environment
 description: >
-  Python 3.12, the package with WaterTAP, Pounce and Uno, the system libraries the
+  Python 3.12, the package with WaterTAP, PrOMMiS, the IDAES examples, Pounce and Uno, the system libraries the
   IDAES binaries need, and the IDAES binaries (Ipopt + MA27, PyNumero). Fails loudly
   if Ipopt is missing. Run on ubuntu-24.04: the IDAES binaries are built per
   distribution, and `idaes get-extensions` exits 0 even on an unsupported platform.
@@ -23,6 +23,12 @@ runs:
     - name: Install package
       shell: bash
       run: pip install -e ".[${{ inputs.extras }}]"
+
+    # The IDAES example flowsheets are plain modules; the package's own dependencies are
+    # Jupyter (for the notebooks), which the benchmark doesn't need.
+    - name: Install IDAES examples (no dependencies)
+      shell: bash
+      run: pip install --no-deps idaes-examples
 
     - name: Install IDAES binaries
       shell: bash

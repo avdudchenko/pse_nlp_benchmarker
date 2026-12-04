@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.bfb_oc_oxidation",
+  "schema_version": 1,
+  "package": "idaes",
+  "ground_truth": "ipopt-idaes",
+  "description": "Steady-state bubbling fluidized bed air reactor for chemical looping combustion: air re-oxidizes a reduced Fe3O4/Fe2O3/Al2O3 oxygen carrier (co-current, 1-D two-region bubble/emulsion model, 5 collocation finite elements; idaes.models_extra.gas_solid_contactors.flowsheets.ss_BFB_OC_oxidation); square only.",
+  "tags": [
+    "reactor",
+    "gas-solid",
+    "fluidized-bed",
+    "chemical-looping",
+    "steady-state",
+    "discretized"
+  ],
+  "notes": {
+    "entry": "main() builds, specifies, scales, initializes and solves in one function, so hooks in pse_nlp_benchmarker.problems.hooks.idaes.bfb_oc_oxidation split it at those points in main()'s order and with main()'s values: build (property packages, BubblingFluidizedBed co-current, 5 collocation elements) -> set_inputs (setup: orifices, bed diameter/height, gas and solid inlets) -> calculate_scaling_factors (setup: iscale.calculate_scaling_factors(m); it also applies constraint scaling transforms, so it must be replayed before a state restore) -> initialize (initialize: m.fs.BFB.initialize with main()'s state arguments). main()'s final get_solver() solve is the square/base solve. About 2,300 variables; initialization takes about 2 s.",
+    "square": "main()'s square simulation. The ground truth needs 0 iterations after the reactor's own initialization.",
+    "optimize": "None: the flowsheet has no costing or objective. Square track only.",
+    "step": "Air feed rate, fs.BFB.gas_inlet.flow_mol[0] (mol/s), lowered from 1567.79 at fixed carrier feed: 1000 / 700 / 500. Less air means less O2 for the same carrier and a slower, thinner bubble region: gas-outlet O2 0.175 at base, 0.155 / 0.133 / 0.107 at the steps; superficial gas velocity at the inlet 0.80 -> 0.26 m/s at 500. Scan with ipopt-idaes from the solved base (2026-12-03): 1200-445 mol/s reach 'Optimal' directly in 14-16 iterations (some points, e.g. 1000, 500 and 460, end with relative residuals of 1e-5 to 7e-5 under Ipopt's 1e-4 constr_viol_tol in a plain pyomo residual check; config check's verification passed 1000/700/500); 400 mol/s hits max_iter 200, and continuation from the base towards 400 and 300 stalls at about 440 mol/s (FAIL), where the bubble velocity reaches about 0.5 m/s. So the large step (500) keeps about 13% margin from that limit. The carrier feed rate was also scanned (1230.9 -> 1800-10000 kg/s): all solve directly in 3-12 iterations with almost no change in outlet O2 (the oxidation is rate-limited), so it was not used.",
+    "ground_truth": "ipopt-idaes: main() solves with IDAES get_solver() with no arguments (legacy Pyomo ipopt, gradient-based scaling, tol 1e-6, max_iter 200)."
+  },
+  "entry": {
+    "module": "pse_nlp_benchmarker.problems.hooks.idaes.bfb_oc_oxidation",
+    "build": {
+      "function": "build"
+    },
+    "steps": [
+      {
+        "function": "set_inputs",
+        "kind": "setup"
+      },
+      {
+        "function": "calculate_scaling_factors",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "target": {
+        "var": "fs.BFB.gas_inlet.flow_mol[0.0]"
+      },
+      "values": {
+        "base": 1567.79,
+        "small": 1000,
+        "medium": 700,
+        "large": 500
+      }
+    }
+  },
+  "key_outputs": {
+    "gas_out_O2": "{fs.BFB.gas_outlet.mole_frac_comp[0.0,O2]}",
+    "solid_out_Fe3O4": "{fs.BFB.solid_outlet.mass_frac_comp[0.0,Fe3O4]}",
+    "solid_out_Fe2O3": "{fs.BFB.solid_outlet.mass_frac_comp[0.0,Fe2O3]}",
+    "solid_out_temperature": "{fs.BFB.solid_outlet.temperature[0.0]}",
+    "gas_out_pressure": "{fs.BFB.gas_outlet.pressure[0.0]}"
+  }
+}

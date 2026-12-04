@@ -1,0 +1,70 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.hda_distillation",
+  "schema_version": 1,
+  "package": "idaes",
+  "distribution": "idaes-examples",
+  "ground_truth": "ipopt-idaes",
+  "description": "Toluene hydrodealkylation (HDA) to benzene with a 10-tray distillation column for product recovery: mixer, fired heater, CSTR, flash, purge/recycle splitter, recycle compressor, property-package translator, heater and TrayColumn, with operating costs and SSLW capital costing (idaes-examples HDA costing notebook, hda_with_distillation).",
+  "tags": ["HDA", "reaction", "recycle", "distillation", "steady-state", "costing"],
+  "notes": {
+    "entry": "Follows hda_with_distillation(), which builds, initializes and solves in one call. The upstream function runs unchanged up to its SequentialDecomposition.run (build, inputs, scaling factors, tear guesses), which is deferred to the first initialize step (hooks/idaes/hda_common.py). The rest of the function is copied into hooks in its own order: solve -> add_column (setup: TrayColumn D101, arc, feed propagation, specifications, scaling) -> D101.initialize -> solve -> add_costing (setup: operating-cost expressions, SSLW costing); its final solve is square/base. Workers replay only build + the two setup steps.",
+    "square": "hda_with_distillation()'s final square problem with SSLW costing (DOF 0).",
+    "optimize": "The flowsheet function has costing but no objective. The optimization of the HDA-with-distillation notebook (flowsheets/hda_flowsheet_with_distillation, the same flowsheet and operating-cost expression, solved there with get_solver()) as a hook: minimize operating cost + the notebook's capital cost (1e5 x R101 volume) over the H101 outlet temperature (500-600 K), R101 conversion (0-1), F101 vapor temperature (298-450 K), H102 outlet temperature (350-400 K), condenser pressure (101325-150000 Pa), reflux and boilup ratios (0.1-5), with R101 outlet temperature 600-900 K, F101 overhead benzene loss <= 20 %, distillate flow >= 0.18 mol/s and distillate benzene purity >= purity_min (0.99 in the notebook). The SSLW capital costs stay in the model (key outputs) but not in the objective, as in the notebook. Base optimum (ipopt-idaes, 80 iterations): conversion 0.934, reflux 0.80, boilup 1.16, condenser at 1 atm, operating cost 408884 $/yr.",
+    "step": "Square: distillate benzene purity (liquid mole fraction in the condenser, 0.8949 at base), swapped in for the fixed reflux ratio, raised: 0.95 / 0.98 / 0.99 (reflux 3.19 at 0.99). At the fixed boilup ratio of 0.5 the purity is limited by total reflux: 0.997 needs reflux 36, 0.998 is infeasible. Tested 2026-12-03 with ipopt-idaes from the solved base: 0.95 and 0.98 solve directly (9 and 20 iterations); 0.99 hits max_iter directly and is reached by continuation (HARD, 4 solves, 37 iterations). Fixing the overall condenser mole fraction instead, 0.92-0.997 solved directly in 9-10 iterations; the liquid-phase mole fraction is used because the notebook's purity (distillate port) is defined on it. Optimize: the notebook's distillate purity limit purity_min, raised: 0.995 / 0.998 / 0.999. 0.98-0.999 solve directly (53-100 iterations); 0.9995 and 0.9999 hit max_iter. Also tested: minimum distillate flow 0.17-0.28 mol/s and toluene feed 0.31-0.33 mol/s solve directly (0.35: max_iter). Note: optimize cases started from the optimum instead of the square point fail for almost any perturbation (max_iter, objective diverging), but the benchmark starts every optimize case from the solved square point.",
+    "ground_truth": "ipopt-idaes: hda_with_distillation() solves all three times with IDAES get_solver() as shipped, which is the ground truth. Initialization solves: 9 and 9 iterations; square/base: 9; optimize/base: 80."
+  },
+  "entry": {
+    "module": "idaes_examples.notebooks.docs.flowsheets.hda_flowsheets_for_costing_notebook",
+    "build": {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:build"},
+    "steps": [
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:initialize", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:solve", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:add_column", "kind": "setup"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:initialize_column", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:solve", "kind": "initialize"},
+      {"function": "pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:add_costing", "kind": "setup"}
+    ]
+  },
+  "params": {
+    "purity_min": {"value": 0.99}
+  },
+  "square": {},
+  "optimize": {
+    "hooks": ["pse_nlp_benchmarker.problems.hooks.idaes.hda_distillation:optimize_set_up"],
+    "unfix": [
+      {"var": "fs.H101.control_volume.properties_out[0.0].temperature", "lb": 500, "ub": 600},
+      {"var": "fs.R101.conversion", "lb": 0, "ub": 1},
+      {"var": "fs.F101.control_volume.properties_out[0.0].temperature", "lb": 298, "ub": 450},
+      {"var": "fs.H102.control_volume.properties_out[0.0].temperature", "lb": 350, "ub": 400},
+      {"var": "fs.D101.condenser.control_volume.properties_out[0.0].pressure", "lb": 101325, "ub": 150000},
+      {"var": "fs.D101.condenser.reflux_ratio", "lb": 0.1, "ub": 5},
+      {"var": "fs.D101.reboiler.boilup_ratio", "lb": 0.1, "ub": 5}
+    ],
+    "constraints": {
+      "product_purity": "{fs.D101.condenser.control_volume.e_mole_frac_distillate[0.0,benzene]} >= {purity_min}"
+    }
+  },
+  "step": {
+    "square": {
+      "apply": {"swap": [{"unfix": "fs.D101.condenser.reflux_ratio", "fix": "fs.D101.condenser.control_volume.properties_out[0.0].mole_frac_phase_comp[Liq,benzene]"}]},
+      "target": {"var": "fs.D101.condenser.control_volume.properties_out[0.0].mole_frac_phase_comp[Liq,benzene]"},
+      "values": {"small": 0.95, "medium": 0.98, "large": 0.99}
+    },
+    "optimize": {
+      "target": {"param": "purity_min"},
+      "values": {"base": 0.99, "small": 0.995, "medium": 0.998, "large": 0.999}
+    }
+  },
+  "key_outputs": {
+    "operating_cost": "{fs.operating_cost}",
+    "distillate_flow": "{fs.D101.condenser.control_volume.e_flow_distillate[0.0]}",
+    "distillate_benzene": "{fs.D101.condenser.control_volume.e_mole_frac_distillate[0.0,benzene]}",
+    "R101_volume": "{fs.R101.volume[0.0]}",
+    "R101_conversion": "{fs.R101.conversion}",
+    "reflux_ratio": "{fs.D101.condenser.reflux_ratio}",
+    "reboiler_duty": "{fs.D101.reboiler.heat_duty[0.0]}",
+    "capital_cost_D101": "{fs.D101.costing.capital_cost}",
+    "capital_cost_R101": "{fs.R101.costing.capital_cost}"
+  }
+}

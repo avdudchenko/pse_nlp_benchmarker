@@ -538,6 +538,7 @@ the `pyomo-pounce` v2 route turns out not to fit.
 | Config id | Interface | Scaling | Presolve | Linear solver |
 |---|---|---|---|---|
 | `ipopt-watertap` | WaterTAP `get_solver()`, legacy Pyomo ipopt (**ground truth**) | user-scaling + Jacobian factors | — | MA27 |
+| `ipopt-idaes` | IDAES `get_solver()` as shipped, legacy Pyomo ipopt (ground truth of the IDAES flowsheets; `tol` 1e-6, `max_iter` 200, Ipopt defaults otherwise) | gradient-based | — | MA27 |
 | `ipopt_v2` | `ipopt_v2` via the v2 factory | gradient-based | off | MA27 |
 | `ipopt_v2_presolve` | same | gradient-based | on | MA27 |
 | `pounce_v2` | `pounce_v2` via the v2 factory (`pyomo-pounce`) | gradient-based | off | FERAL |
@@ -572,6 +573,12 @@ the `pyomo-pounce` v2 route turns out not to fit.
   component test `test_linear_solvers.py` checks on each CI platform that the binary
   runs each one (the options check compares Ipopt's banner). With the 8 solver families
   the palette is full, so a new family gets the neutral "other" color.
+- **`ipopt-idaes`** (added 2026-12-04, owner decision): IDAES's default solver exactly
+  as it ships, for ground-truthing the IDAES flowsheets. Its options are not aligned
+  with the other rows (the owner judged WaterTAP's settings better than IDAES's
+  defaults, so no `ipopt-idaes` variants are added). On WaterTAP and PrOMMiS problems it
+  shows what IDAES's out-of-the-box settings do. On the site it has virtual slot 9:
+  slot 1's color with a star marker and a dashed line.
 
 ### Uno specifics ([cvanaret/Uno](https://github.com/cvanaret/Uno), MIT)
 
@@ -1630,6 +1637,34 @@ others to contribute.
 **Depends on:** M6, M7, M8.
 
 ---
+
+### M10 — IDAES flowsheets (in progress, 2026-12-04)
+
+**Goal:** add the IDAES example flowsheets as a third problem package, ground-truthed
+with IDAES's own default solver.
+
+**Decisions (owner, 2026-12-04):**
+- New solver config `ipopt-idaes`: IDAES `get_solver()` with no arguments, unmodified
+  (legacy Pyomo ipopt, `nlp_scaling_method=gradient-based`, `tol=1e-6`, `max_iter=200`;
+  Ipopt's defaults otherwise, including `constr_viol_tol=1e-4`). It is the ground truth
+  of every `idaes.*` problem, because those flowsheets are solved with it upstream, and
+  it runs on every problem like any other config. No presolve or WaterTAP-scaling
+  variants: WaterTAP's settings are judged better, and they're already covered.
+- Problems use package prefix `idaes`. Sources: `idaes.models_extra` (in idaes-pse) and
+  the `idaes-examples` package, which CI installs with `--no-deps` (its dependencies
+  are Jupyter, for the notebooks).
+- First batch (about 10): HDA with flash and with distillation, methanol and methanol
+  with recycle, the liquid-liquid extractor, the supercritical steam cycle, the
+  subcritical boiler, and the BFB and moving-bed gas-solid contactors. Flowsheets that
+  need another upstream solver, or that ipopt-idaes can't solve directly at base, are
+  excluded with the reason.
+- Site: `ipopt-idaes` uses slot 1's color with a star marker and dashed line (palette
+  full).
+
+**Done:** the `ipopt-idaes` adapter, options table, version tags and report styling;
+`idaes-examples` tracked in the environment and installed in CI.
+
+**Open:** the configs, a Linux config check, and the first run with them.
 
 ### Later milestones (after v1.0)
 

@@ -39,6 +39,8 @@ _UNO_INSTRUMENTATION = {"time_limit"}
 EXPECTED_SOLVER_OPTIONS: dict[str, dict] = {
     # WaterTAP sets no max_iter / linear_solver: Ipopt defaults (3000, ma27 with HSL)
     "ipopt-watertap": {**_COMMON_TOL, "nlp_scaling_method": "user-scaling"},
+    # IDAES get_solver() as shipped: IDAES config defaults only; Ipopt's own defaults otherwise
+    "ipopt-idaes": {"nlp_scaling_method": "gradient-based", "tol": 1e-6, "max_iter": 200},
     "ipopt_v2": {**_V2, "nlp_scaling_method": "gradient-based"},
     "ipopt_v2_presolve": {**_V2, "nlp_scaling_method": "gradient-based"},
     "ipopt_v2_wtscale": {**_V2, "nlp_scaling_method": "user-scaling"},
@@ -60,6 +62,7 @@ for _ls in ("ma57", "ma97", "mumps"):
 
 EXPECTED_WRITER_CONFIG: dict[str, dict | None] = {
     "ipopt-watertap": None,  # legacy interface: suffixes exported, no v2 writer config
+    "ipopt-idaes": None,
     "ipopt_v2": {"scale_model": True, "linear_presolve": False, "skip_trivial_constraints": True},
     "ipopt_v2_presolve": {"scale_model": True, "linear_presolve": True, "skip_trivial_constraints": True},
     "ipopt_v2_wtscale": {"scale_model": False, "linear_presolve": False, "skip_trivial_constraints": True},
@@ -83,6 +86,7 @@ for _ls in ("ma57", "ma97", "mumps"):
 # linear solver Ipopt reports in its banner ("running with linear solver ma27")
 EXPECTED_LINEAR_SOLVER: dict[str, str] = {
     "ipopt-watertap": "ma27",
+    "ipopt-idaes": "ma27",  # Ipopt's default in the idaes-ext build
     "ipopt_v2": "ma27",
     "ipopt_v2_presolve": "ma27",
     "ipopt_v2_wtscale": "ma27",

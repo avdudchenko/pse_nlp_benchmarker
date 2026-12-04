@@ -1,0 +1,87 @@
+{
+  "$schema": "../schema.json",
+  "id": "idaes.supercritical_steam_cycle",
+  "schema_version": 1,
+  "package": "idaes",
+  "distribution": "idaes-pse",
+  "ground_truth": "ipopt-idaes",
+  "description": "Supercritical pulverized-coal steam cycle (about 620 MW gross): multistage HP/IP/LP turbine with pressure-driven throttle valves, NTU condenser, seven feedwater heaters, deaerator and turbine-driven boiler feed pump (IAPWS-95 water properties).",
+  "tags": [
+    "power generation",
+    "steam cycle",
+    "IAPWS-95",
+    "steady-state"
+  ],
+  "notes": {
+    "entry": "Follows main() with initialize_from_file=None: create_model -> set_model_input -> initialize (from scratch; it also sets the flowsheet's scaling factors and runs the final full solve). _stream_dict (display only) and the stored-initialization options are skipped. Timings (2026-12-03, Windows): build 6.8 s, initialize 11.2 s, total 18 s.",
+    "square": "main()'s square simulation (858 unknowns): main steam enthalpy and pressure fixed, main steam flow pressure-driven, four throttle valves at 0.9 open. Gross power 622.39 MW, matching the upstream test.",
+    "optimize": "None: the flowsheet, its test and its notebook have no objective or optimization (only a simulation and a throttle-valve change). Square track only. A possible formulation of ours, not upstream's (not added): maximize steam_cycle_eff over feedwater-heater areas or the condenser cooling-water flow, with bounds.",
+    "step": "Throttle valve opening (load control by throttling), all four valves together through the param valve_opening (apply unfixes the four openings and adds valve_i_opening == {valve_opening}), lowered from 0.9: 0.7 / 0.5 / 0.3. The upstream test and notebook make this change on valve 1 only (0.25, 622 -> 595 MW); moving all four gives a real load change (0.3: about 465 MW). Tested 2026-12-03 with ipopt-idaes from the solved base (fixing the openings directly in a probe, 120 s CPU limit): 0.7 and 0.5 in 3 iterations, 0.3 in 14 (38 s), 0.2 in 15 (41 s); 0.1 and 0.05 stopped at the 120 s limit after 35 iterations (not solved), so the limit is between 0.2 and 0.1. In config check (constraint form) 0.5 and 0.3 take 15 and 22 iterations, about 30 s each: function evaluations (Helmholtz) dominate, about 0.25 s each, with 5 line-search backtracks per iteration. Other parameters tested and found easy (direct, 3-6 iterations, 1-3 s): main steam (throttle) pressure 8-36 MPa (power 190-950 MW, nearly linear), condenser cooling-water flow 2.5e6 -> 8e5 mol/s.",
+    "ground_truth": "ipopt-idaes: main() and initialize solve with IDAES get_solver() and its default options (upstream passes solver.options only to the unit initializations). square/base converges in 0 iterations after initialize (relative residual 2.7e-14).",
+    "cost": "Slow per function evaluation (IAPWS-95 external functions). A step solve that fails can run long: in a probe without a time limit, valve opening 0.1 ran over 6 minutes in one Ipopt solve."
+  },
+  "entry": {
+    "module": "idaes.models_extra.power_generation.flowsheets.supercritical_steam_cycle.supercritical_steam_cycle",
+    "build": {
+      "function": "create_model"
+    },
+    "steps": [
+      {
+        "function": "set_model_input",
+        "kind": "setup"
+      },
+      {
+        "function": "initialize",
+        "kind": "initialize"
+      }
+    ]
+  },
+  "square": {},
+  "step": {
+    "square": {
+      "apply": {
+        "unfix": [
+          {
+            "var": "fs.turb.throttle_valve[1].valve_opening[0.0]"
+          },
+          {
+            "var": "fs.turb.throttle_valve[2].valve_opening[0.0]"
+          },
+          {
+            "var": "fs.turb.throttle_valve[3].valve_opening[0.0]"
+          },
+          {
+            "var": "fs.turb.throttle_valve[4].valve_opening[0.0]"
+          }
+        ],
+        "constraints": {
+          "valve_1_opening": "{fs.turb.throttle_valve[1].valve_opening[0.0]} == {valve_opening}",
+          "valve_2_opening": "{fs.turb.throttle_valve[2].valve_opening[0.0]} == {valve_opening}",
+          "valve_3_opening": "{fs.turb.throttle_valve[3].valve_opening[0.0]} == {valve_opening}",
+          "valve_4_opening": "{fs.turb.throttle_valve[4].valve_opening[0.0]} == {valve_opening}"
+        }
+      },
+      "target": {
+        "param": "valve_opening"
+      },
+      "values": {
+        "base": 0.9,
+        "small": 0.7,
+        "medium": 0.5,
+        "large": 0.3
+      }
+    }
+  },
+  "key_outputs": {
+    "gross_power": "{fs.turb.power[0.0]}",
+    "steam_cycle_eff": "{fs.steam_cycle_eff[0.0]}",
+    "boiler_heat": "{fs.boiler_heat[0.0]}",
+    "main_steam_flow": "{fs.turb.inlet_split.mixed_state[0.0].flow_mol}",
+    "condenser_pressure": "{fs.condenser.hot_side.properties_in[0.0].pressure}"
+  },
+  "params": {
+    "valve_opening": {
+      "value": 0.9
+    }
+  }
+}
