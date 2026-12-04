@@ -7,6 +7,7 @@ flexcache==0.3
 flexparser==0.4
 fonttools==4.69.1
 h5py==3.16.0
+idaes-examples==2.10.0
 idaes-pse==2.13.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -23,7 +24,7 @@ Pint==0.24.4
 platformdirs==4.14.9
 pounce-solver==0.20.0
 prommis==1.1.0
--e git+https://github.com/avdudchenko/pse_nlp_benchmarker@8e51f37a0b372541c5f8a9dd79fc765f81bf46c8#egg=pse_nlp_benchmarker
+-e git+https://github.com/avdudchenko/pse_nlp_benchmarker@e245628f89b97f5966656fef99c71938eedc9b93#egg=pse_nlp_benchmarker
 pydantic==2.14.4
 pydantic_core==2.50.5
 pyomo==6.11.0

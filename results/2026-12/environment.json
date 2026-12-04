@@ -1,16 +1,17 @@
 {
-  "captured_at": "2026-12-04T02:38:40+00:00",
+  "captured_at": "2026-12-04T06:35:18+00:00",
   "python": "3.12.16",
   "python_executable": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
   "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
   "machine": "x86_64",
   "processor": "x86_64",
   "cpu_count": 4,
-  "git_sha": "8e51f37a0b372541c5f8a9dd79fc765f81bf46c8",
+  "git_sha": "e245628f89b97f5966656fef99c71938eedc9b93",
   "packages": {
     "pse-nlp-benchmarker": "0.0.1",
     "pyomo": "6.11.0",
     "idaes-pse": "2.13.0",
+    "idaes-examples": "2.10.0",
     "watertap": "1.8.0",
     "watertap-solvers": "24.12.9",
     "prommis": "1.1.0",
@@ -34,14 +35,15 @@
   },
   "shards": [
     {
-      "shard": "prommis.cmi_process",
+      "shard": "idaes.bfb_methane_combustion",
       "problems": [
-        "prommis.cmi_process"
+        "idaes.bfb_methane_combustion"
       ],
       "packages": {
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -52,7 +54,205 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:40+00:00"
+      "captured_at": "2026-12-04T06:35:18+00:00"
+    },
+    {
+      "shard": "idaes.bfb_oc_oxidation",
+      "problems": [
+        "idaes.bfb_oc_oxidation"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:48+00:00"
+    },
+    {
+      "shard": "idaes.hda_distillation",
+      "problems": [
+        "idaes.hda_distillation"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:36:20+00:00"
+    },
+    {
+      "shard": "idaes.hda_flash",
+      "problems": [
+        "idaes.hda_flash"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:37:19+00:00"
+    },
+    {
+      "shard": "idaes.mb_methane_combustion",
+      "problems": [
+        "idaes.mb_methane_combustion"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:42:12+00:00"
+    },
+    {
+      "shard": "idaes.methanol",
+      "problems": [
+        "idaes.methanol"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:37:35+00:00"
+    },
+    {
+      "shard": "idaes.methanol_recycle",
+      "problems": [
+        "idaes.methanol_recycle"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:41:51+00:00"
+    },
+    {
+      "shard": "idaes.subcritical_boiler",
+      "problems": [
+        "idaes.subcritical_boiler"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:38:16+00:00"
+    },
+    {
+      "shard": "idaes.supercritical_steam_cycle",
+      "problems": [
+        "idaes.supercritical_steam_cycle"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:41:40+00:00"
+    },
+    {
+      "shard": "prommis.cmi_process",
+      "problems": [
+        "prommis.cmi_process"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:12+00:00"
     },
     {
       "shard": "prommis.diafiltration",
@@ -63,6 +263,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -73,7 +274,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:44:44+00:00"
+      "captured_at": "2026-12-04T06:42:09+00:00"
     },
     {
       "shard": "prommis.diafiltration_cascade",
@@ -84,6 +285,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -94,7 +296,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:46:22+00:00"
+      "captured_at": "2026-12-04T06:26:16+00:00"
     },
     {
       "shard": "prommis.diafiltration_two_salt",
@@ -105,6 +307,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -115,7 +318,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:21+00:00"
+      "captured_at": "2026-12-04T06:35:36+00:00"
     },
     {
       "shard": "prommis.flotation_kinetic",
@@ -126,6 +329,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -136,7 +340,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:46:28+00:00"
+      "captured_at": "2026-12-04T06:26:44+00:00"
     },
     {
       "shard": "prommis.ix_freundlich",
@@ -147,6 +351,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -157,7 +362,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:44:52+00:00"
+      "captured_at": "2026-12-04T06:26:48+00:00"
     },
     {
       "shard": "prommis.mixer_settler",
@@ -168,6 +373,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -178,7 +384,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:10+00:00"
+      "captured_at": "2026-12-04T06:42:01+00:00"
     },
     {
       "shard": "prommis.solvent_extraction",
@@ -189,6 +395,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -198,8 +405,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:46:41+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:33:04+00:00"
     },
     {
       "shard": "prommis.uky",
@@ -210,6 +417,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -220,7 +428,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:46:43+00:00"
+      "captured_at": "2026-12-04T06:26:22+00:00"
     },
     {
       "shard": "watertap.adm1_translators",
@@ -231,6 +439,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -240,8 +449,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:45:24+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:41:04+00:00"
     },
     {
       "shard": "watertap.bsm2",
@@ -252,6 +461,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -261,8 +471,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:33+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:25+00:00"
     },
     {
       "shard": "watertap.bsm2_electronp",
@@ -273,6 +483,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -282,8 +493,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:15+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:41:36+00:00"
     },
     {
       "shard": "watertap.bsm2_p",
@@ -294,6 +505,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -303,8 +515,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:46:13+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:14+00:00"
     },
     {
       "shard": "watertap.dye_desalination",
@@ -315,6 +527,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -324,8 +537,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:30+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:38:52+00:00"
     },
     {
       "shard": "watertap.ed_1stack",
@@ -336,6 +549,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -345,8 +559,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:26+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:25+00:00"
     },
     {
       "shard": "watertap.ed_1stack_conc_recirc",
@@ -357,6 +571,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -366,8 +581,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:11+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:43+00:00"
     },
     {
       "shard": "watertap.gac",
@@ -378,6 +593,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -388,7 +604,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:23+00:00"
+      "captured_at": "2026-12-04T06:31:34+00:00"
     },
     {
       "shard": "watertap.generic_train",
@@ -399,6 +615,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -408,8 +625,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:31+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:24+00:00"
     },
     {
       "shard": "watertap.ion_exchange",
@@ -420,6 +637,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -430,7 +648,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:32+00:00"
+      "captured_at": "2026-12-04T06:26:42+00:00"
     },
     {
       "shard": "watertap.lsrro",
@@ -441,6 +659,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -451,7 +670,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:32+00:00"
+      "captured_at": "2026-12-04T06:26:38+00:00"
     },
     {
       "shard": "watertap.md_recirc",
@@ -462,6 +681,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -472,7 +692,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:30+00:00"
+      "captured_at": "2026-12-04T06:26:36+00:00"
     },
     {
       "shard": "watertap.mvc",
@@ -483,6 +703,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -493,7 +714,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:40+00:00"
+      "captured_at": "2026-12-04T06:26:46+00:00"
     },
     {
       "shard": "watertap.nf",
@@ -504,6 +725,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -513,8 +735,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:34+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:22+00:00"
     },
     {
       "shard": "watertap.nf_with_bypass",
@@ -525,6 +747,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -534,8 +757,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:40+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:15+00:00"
     },
     {
       "shard": "watertap.oaro",
@@ -546,6 +769,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -555,8 +779,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:13+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:34:23+00:00"
     },
     {
       "shard": "watertap.oaro_multi",
@@ -567,6 +791,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -577,7 +802,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:31+00:00"
+      "captured_at": "2026-12-04T06:26:47+00:00"
     },
     {
       "shard": "watertap.ro_erd",
@@ -588,27 +813,7 @@
         "pse-nlp-benchmarker": "0.0.1",
         "pyomo": "6.11.0",
         "idaes-pse": "2.13.0",
-        "watertap": "1.8.0",
-        "watertap-solvers": "24.12.9",
-        "prommis": "1.1.0",
-        "pounce-solver": "0.20.0",
-        "pyomo-pounce": "0.20.0",
-        "unopy": "0.4.17",
-        "numpy": "2.5.5",
-        "scipy": "1.18.1"
-      },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:37+00:00"
-    },
-    {
-      "shard": "watertap.seawater_ro",
-      "problems": [
-        "watertap.seawater_ro"
-      ],
-      "packages": {
-        "pse-nlp-benchmarker": "0.0.1",
-        "pyomo": "6.11.0",
-        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
         "watertap": "1.8.0",
         "watertap-solvers": "24.12.9",
         "prommis": "1.1.0",
@@ -619,7 +824,29 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T02:38:22+00:00"
+      "captured_at": "2026-12-04T06:26:27+00:00"
+    },
+    {
+      "shard": "watertap.seawater_ro",
+      "problems": [
+        "watertap.seawater_ro"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.13.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": "0.4.17",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T06:26:37+00:00"
     }
   ],
   "consistent": true
