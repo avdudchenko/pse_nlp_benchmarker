@@ -162,6 +162,27 @@ def test_site_builds_and_escapes(results, tmp_path):
 
 
 @pytest.mark.unit
+def test_about_and_solver_pages(results, tmp_path):
+    c = results["cases"][1]  # ipopt_v2 square/base: recorded options and writer config
+    c["options"] = {"effective": {"tol": 1e-8, "linear_solver": "ma27", "output_file": "/x/solver.log"},
+                    "writer_config": {"scale_model": True, "linear_presolve": False}, "scaling_mode": "gradient-based"}
+    c["options_check"] = {"ok": True, "checked": True}
+    c["solver_info"] = {"name": "ipopt", "version": "3.13.2", "linear_solver": "ma27"}
+    results["settings"].update(time_limit_s=900.0, residual_tol=1e-6, residual_abs_floor=1e-8, residual_abs_tol=1e-10,
+                               ground_truth={"watertap.y": "ipopt_v2_presolve"})
+    SiteBuilder(Report(results), tmp_path / "site", None).build()
+    about = (tmp_path / "site" / "about.html").read_text(encoding="utf-8")
+    assert "900 s" in about and "1e-06" in about and 'href="solvers.html"' in about
+    assert "<code>ipopt_v2_presolve</code></td><td class=num>1" in about  # per-problem ground truths
+    solvers = (tmp_path / "site" / "solvers.html").read_text(encoding="utf-8")
+    assert 'id="fam-ipopt_v2"' in solvers and 'id="fam-pounce_v2"' in solvers
+    assert "<code>linear_solver</code></td><td><code>ma27</code>" in solvers
+    assert "output_file" not in solvers  # instrumentation options left out
+    assert "ground truth: 1 problems" in solvers and "Ground truth for: watertap.y" in solvers
+    assert "<td class=num>1/1</td>" in solvers  # options check count
+
+
+@pytest.mark.unit
 def test_hard_cases(results):
     # mark watertap.x/optimize/large as a hard case proven by continuation
     for c in results["cases"]:

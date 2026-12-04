@@ -2,6 +2,8 @@
 
     site/
       index.html          overview: solved counts, performance profiles, timing caveat
+      about.html          how the benchmark runs: tracks, steps, verification, scoring
+      solvers.html        every solver config: interface, scaling, presolve, options used
       steps.html          step robustness: solved rate vs step size
       presolve.html       paired effect of presolve and of WaterTAP scaling, per family
       retries.html        Pounce internal retries
@@ -41,6 +43,8 @@ from .data import (
 
 NAV = [
     ("index.html", "Overview"),
+    ("about.html", "How it works"),
+    ("solvers.html", "Solvers"),
     ("steps.html", "Step robustness"),
     ("presolve.html", "Presolve & scaling"),
     ("hard.html", "Hard cases"),
@@ -142,6 +146,8 @@ class SiteBuilder:
         (self.out / "data" / "results.json").write_text(json.dumps(self.r.results, indent=1, default=str), encoding="utf-8")
         self.log_links = self.copy_logs()
         self.overview()
+        self.about()
+        self.solvers_page()
         self.steps()
         self.presolve()
         self.hard()
@@ -577,6 +583,206 @@ class SiteBuilder:
                     f"<details><summary>Table: verified / scored per run</summary><div class=table-wrap><table><thead><tr><th>Solver</th>{head}"
                     f"</tr></thead><tbody>{crow}</tbody></table></div></details>")
         self.page("trends.html", "Trends", "".join(body))
+
+    # ---------------------------------------------------------------- docs
+    def about(self):
+        r = self.r
+        st = r.results.get("settings", {})
+        tracks = st.get("tracks") or ["square", "optimize"]
+        steps = st.get("steps") or list(STEP_ORDER)
+        limit = st.get("time_limit_s")
+        rtol, floor, atol = st.get("residual_tol"), st.get("residual_abs_floor"), st.get("residual_abs_tol")
+        agree = st.get("agreement_rtol")
+        gts = {}
+        for p in r.problems:
+            gts.setdefault(r.ground_truth(p), []).append(p)
+        gt_rows = "".join(f"<tr><td><code>{e(g)}</code></td><td class=num>{len(ps)}</td>"
+                          f"<td>{', '.join(e(p) for p in ps)}</td></tr>" for g, ps in gts.items())
+        n_cases = len(r.case_keys())
+        b = []
+        b.append(f'<p class="sub">This page summarizes how a run works. Numbers on it come from this run\'s settings. '
+                 f'The full design is in <a href="https://github.com/avdudchenko/pse_nlp_benchmarker/blob/main/PLAN.md">'
+                 f'PLAN.md</a>.</p>')
+        b.append('<div class="card"><h3>Goal</h3><p>Find solvers and solver settings that solve process-engineering '
+                 'flowsheets (WaterTAP, PrOMMiS) that the packages\' own solver fails on, without losing reliability on '
+                 'the problems it already solves. Reliability is measured first, then effort (iterations), and wall time '
+                 'only where differences are large.</p></div>')
+        b.append(f'<div class="tiles">'
+                 + "".join(f'<div class="tile"><div class="label">{e(k)}</div><div class="value">{e(v)}</div></div>'
+                           for k, v in [("Problems", len(r.problems)), ("Cases per solver", n_cases),
+                                        ("Solver configs", len(r.solvers)), ("Solves in this run", len(r.cases)),
+                                        ("Time limit per solve", f"{limit:g} s" if limit else "–")]) + "</div>")
+
+        b.append('<h2>1. Problems</h2><div class="card"><p>Each problem is an upstream flowsheet, described by a JSON '
+                 'config: how to build and initialize it (following the flowsheet\'s own <code>main()</code>), its square '
+                 'simulation, its optimization (decision variables, constraints, objective), the step targets, and the '
+                 'key outputs to compare. Small hooks cover logic JSON can\'t express; they stay faithful to the '
+                 'upstream code. Flowsheets that can\'t be made to work are listed as excluded on the overview.</p>'
+                 '<p>Each problem is built and initialized <strong>once</strong>. Its initialized state is stored, and '
+                 'every case starts from that state, so all solvers start from the same point.</p></div>')
+
+        b.append(f'<h2>2. Tracks and steps</h2><div class="card"><p>Every problem runs on up to {len(tracks)} '
+                 f'tracks ({", ".join(e(t) for t in tracks)}), each at {len(steps)} steps '
+                 f'({", ".join(e(s) for s in steps)}):</p><ul>'
+                 '<li><strong>square</strong>: the flowsheet\'s simulation with zero degrees of freedom.</li>'
+                 '<li><strong>optimize</strong>: the flowsheet\'s optimization problem, e.g. minimum levelized cost. '
+                 'Some flowsheets have no usable square problem and run this track only.</li>'
+                 '<li><strong>base</strong> solves the problem as written, from the initialized state.</li>'
+                 '<li><strong>small / medium / large</strong> move one key design parameter (water recovery, feed '
+                 'flow, an effluent target, an acid strength...) further from the base value, starting from the solved '
+                 'base point. That is how these models are used in sweeps and design studies, and the large steps are '
+                 'meant to be hard.</li></ul>'
+                 f'<p>One case is one (problem, track, step). This run has {n_cases} cases, each solved by every '
+                 f'solver config.</p></div>')
+
+        b.append(f'<h2>3. One solve</h2><div class="card"><ol>'
+                 '<li>A fresh subprocess loads the stored starting state (initialized, or solved base for a step) and '
+                 'applies the case: the step value and the track\'s fixes, constraints and objective.</li>'
+                 f'<li>The solver config runs with a limit of {e(f"{limit:g}") if limit else "–"} s, passed to the solver '
+                 'and enforced on the subprocess. A crash or hang affects only that case.</li>'
+                 '<li>The worker records the status, iterations, times, the full solver log (linked from the problem '
+                 'pages) and the options the solver reports it actually used.</li>'
+                 '<li>The <strong>options check</strong> compares those options with the expected table for the config '
+                 '(see <a href="solvers.html">Solvers</a>). A mismatch is flagged, so an upstream default change can\'t '
+                 'move results silently.</li>'
+                 '<li>The solution is <strong>verified</strong> independently, then <strong>scored</strong>.</li>'
+                 '</ol></div>')
+
+        b.append(f'<h2>4. Verification</h2><div class="card"><p>A solver saying it succeeded doesn\'t count. After '
+                 'the solution is loaded into the model, every constraint and bound is checked on the unscaled model '
+                 '(PyNumero). A constraint passes if either measure of its violation is small enough:</p><ul>'
+                 f'<li><strong>Relative residual</strong>: violation ÷ max({e(floor)}, |bound|, the largest term '
+                 '|J<sub>ij</sub>·x<sub>j</sub>|).</li>'
+                 '<li><strong>Scaled residual</strong>: violation ÷ max |J<sub>ij</sub> / s<sub>j</sub>|, with '
+                 's<sub>j</sub> the variable\'s IDAES scaling factor: the residual in the model\'s own scaled '
+                 'variables.</li></ul>'
+                 f'<p>The tolerance is {e(rtol)}; violations under {e(atol)} count as zero. A case is '
+                 '<strong>verified solved</strong> when the solver returned a solution and every constraint and bound '
+                 'passes.'
+                 + (f' Key outputs are also compared with the reference solution (relative tolerance {e(agree)}) to '
+                    'flag a different local optimum.' if agree else "") + '</p></div>')
+
+        b.append('<h2>5. Ground truth and scoring</h2><div class="card"><p>Each problem has a '
+                 '<strong>ground truth</strong>: the solver its own package solves it with. It must solve the base cases '
+                 'directly, or the problem is fixed or excluded rather than counted against other solvers.</p>'
+                 '<div class="table-wrap"><table><thead><tr><th>Ground truth</th><th class=num>Problems</th>'
+                 f'<th></th></tr></thead><tbody>{gt_rows}</tbody></table></div>'
+                 '<p>Step cases only need to be <strong>feasible in practice</strong>. The evidence, in order: the ground '
+                 'truth solves it directly; it reaches it by <strong>continuation</strong> (adaptive substeps from the '
+                 'base point); or any solver in the run reaches a verified solution. A case with no evidence is '
+                 '<strong>unscored</strong>: no solver is counted on it.</p>'
+                 '<p>A <strong>hard case</strong> is a scored case the ground truth fails directly. Those are what the '
+                 'benchmark is looking for: see <a href="hard.html">Hard cases</a>. A solver isn\'t scored on the hard '
+                 'cases of problems it is the ground truth for.</p></div>')
+
+        b.append(f'<h2>6. Reading the results</h2><div class="card"><ul>'
+                 '<li><strong>Reliability first</strong>: verified-solved counts and rates (Overview, Step robustness, '
+                 'Hard cases).</li>'
+                 '<li><strong>Iterations second</strong>: deterministic on a platform and comparable between runs '
+                 '(performance profiles, Results matrix).</li>'
+                 '<li><strong>Wall time last</strong>: see the caveat below.</li>'
+                 '<li><strong>Paired comparisons</strong> (Presolve &amp; scaling) show what presolve or WaterTAP '
+                 'scaling changes within one solver family.</li></ul>'
+                 f'<div class="caveat">{TIMING_CAVEAT}</div></div>')
+
+        b.append('<h2>7. Schedule and history</h2><div class="card"><p>The benchmark runs on GitHub Actions on the '
+                 'first of every month, with the latest releases of every package and solver, one job per problem. '
+                 'Each month\'s results, environment and logs are stored on the repository\'s <code>data</code> branch. '
+                 'The <a href="changes.html">Changes</a> page compares this run with the previous one and tags each '
+                 'change with the version updates that could explain it; <a href="trends.html">Trends</a> follows the '
+                 'solved rates over time. Exact versions are on <a href="environment.html">Environment</a>.</p></div>')
+        self.page("about.html", "How it works", "".join(b))
+
+    def solvers_page(self):
+        from .docs import FAMILY_NOTES, OPTION_NOTES, VARIANT_NOTES, WRITER_NOTES
+        from pse_nlp_benchmarker.solvers.base import INSTRUMENTATION_OPTIONS
+
+        r = self.r
+        skip = set(INSTRUMENTATION_OPTIONS) | {"time_limit"}
+        by_solver: dict[str, list] = {}
+        for c in r.cases:
+            by_solver.setdefault(c["solver"], []).append(c)
+        gt_of: dict[str, list] = {}
+        for p in r.problems:
+            gt_of.setdefault(r.ground_truth(p), []).append(p)
+
+        def rep(cases):  # a case whose recorded options can stand for the config
+            withopt = [c for c in cases if (c.get("options") or {}).get("effective")]
+            ok = [c for c in withopt if (c.get("options_check") or {}).get("ok")]
+            return (ok or withopt or cases or [None])[0]
+
+        fams: dict[str, list] = {}
+        for s in r.solvers:
+            fams.setdefault(family_and_variant(s)[0], []).append(s)
+        order = sorted(fams, key=lambda f: self.slots_fam.get(f, 99))
+
+        b = ['<p class="sub">Every solver config in this run. A config is a solver, an interface and a fixed set of '
+             'options. The tables show what the run recorded: the options each solver reported using, the writer '
+             'settings, the linear solver, and how many solves passed the options check. Logging and time-limit '
+             'options are left out.</p>']
+        vrows = "".join(f"<tr><td>{e(VARIANT_LABELS[v])}</td><td>{VARIANT_NOTES[v][0]}</td><td>{VARIANT_NOTES[v][1]}</td></tr>"
+                        for v in VARIANTS)
+        b.append('<div class="card"><h3>Naming and variants</h3><p>Most families come in three variants, so the site can '
+                 'pair them and show what presolve or scaling changes on its own:</p><div class="table-wrap"><table>'
+                 f'<thead><tr><th>Variant</th><th>Id</th><th>What changes</th></tr></thead><tbody>{vrows}</tbody>'
+                 '</table></div><p>Shared by every config: the same starting point, the same verification, the same '
+                 'time limit, and tolerances of 1e-8. Only linear solvers shipped with the solver as installed are '
+                 'used.</p></div>')
+        b.append('<div class="card"><h3>Families</h3><div class="table-wrap"><table><thead><tr><th>Family</th>'
+                 '<th>Configs</th><th>Interface</th></tr></thead><tbody>'
+                 + "".join(f'<tr><td><span class="key-rect s{self.slots_fam.get(f, 0)}"></span> '
+                           f'<a href="#fam-{e(f)}">{e(family_label(f))}</a></td><td class=num>{len(fams[f])}</td>'
+                           f'<td>{FAMILY_NOTES.get(f, ("–",))[0]}</td></tr>' for f in order)
+                 + "</tbody></table></div></div>")
+
+        for f in order:
+            iface, what, why = FAMILY_NOTES.get(f, ("–", "", ""))
+            rows, details = [], []
+            for s in sorted(fams[f], key=lambda s: VARIANTS.index(family_and_variant(s)[1])):
+                cases = by_solver.get(s, [])
+                c = rep(cases)
+                opts = (c or {}).get("options") or {}
+                info = (c or {}).get("solver_info") or {}
+                wc = opts.get("writer_config")
+                checked = [x for x in cases if (x.get("options_check") or {}).get("checked")]
+                n_ok = sum(bool(x["options_check"].get("ok")) for x in checked)
+                ver = " ".join(str(v) for v in (info.get("name"), info.get("version")) if v)
+                presolve = "on" if (wc or {}).get("linear_presolve") else "off"
+                gt = gt_of.get(s)
+                rows.append(
+                    f"<tr><td><code>{e(s)}</code>{' <span class=sub>(ground truth: ' + str(len(gt)) + ' problems)</span>' if gt else ''}</td>"
+                    f"<td>{e(info.get('linear_solver') or '–')}</td><td>{e(opts.get('scaling_mode') or '–')}</td>"
+                    f"<td>{presolve if wc is not None else 'n/a'}</td><td>{e(ver or '–')}</td>"
+                    f"<td class=num>{n_ok}/{len(checked)}</td></tr>")
+                eff = {k: v for k, v in (opts.get("effective") or {}).items() if k not in skip}
+                orow = "".join(f"<tr><td><code>{e(k)}</code></td><td><code>{e(v)}</code></td>"
+                               f"<td class=sub>{e(OPTION_NOTES.get(k, ''))}</td></tr>" for k, v in sorted(eff.items()))
+                wrow = "".join(f"<tr><td><code>{e(k)}</code></td><td><code>{e(v)}</code></td>"
+                               f"<td class=sub>{e(WRITER_NOTES.get(k, ''))}</td></tr>" for k, v in (wc or {}).items())
+                extra = ""
+                if info.get("method"):
+                    extra += f"<p class=sub>Method reported: {e(info['method'])}</p>"
+                if info.get("subproblem_solvers"):
+                    extra += f"<p class=sub>Subproblem solvers: {e(', '.join(info['subproblem_solvers']))}</p>"
+                if gt:
+                    extra += f"<p class=sub>Ground truth for: {e(', '.join(gt))}</p>"
+                details.append(f"<details><summary>Options used by <code>{e(s)}</code></summary>{extra}"
+                               "<div class=table-wrap><table><thead><tr><th>Option</th><th>Value</th><th></th></tr></thead>"
+                               f"<tbody>{orow or '<tr><td colspan=3>not recorded</td></tr>'}</tbody></table></div>"
+                               + (f"<div class=table-wrap><table><thead><tr><th>NL writer</th><th>Value</th><th></th></tr>"
+                                  f"</thead><tbody>{wrow}</tbody></table></div>" if wrow else "")
+                               + "</details>")
+            b.append(f'<div class="card" id="fam-{e(f)}"><h3><span class="key-rect s{self.slots_fam.get(f, 0)}"></span> '
+                     f'{e(family_label(f))}</h3><p><strong>Interface:</strong> {iface}</p><p>{what}</p>'
+                     f'<p><strong>What it tests:</strong> {why}</p>'
+                     '<div class="table-wrap"><table><thead><tr><th>Config</th><th>Linear solver</th><th>Scaling</th>'
+                     '<th>Presolve</th><th>Version</th><th class=num>Options check</th></tr></thead>'
+                     f'<tbody>{"".join(rows)}</tbody></table></div>{"".join(details)}</div>')
+        b.append('<p class="sub">Options check: solves whose reported options matched the expected table, out of the '
+                 'solves where options were captured. Scaling: <code>user-scaling+jacobian</code> is WaterTAP\'s wrapper, '
+                 '<code>gradient-based</code> the solver\'s own, <code>user-jacobian</code> the WaterTAP factors '
+                 'reproduced for the v2 interface.</p>')
+        self.page("solvers.html", "Solvers", "".join(b))
 
     def environment(self):
         env = self.r.results.get("environment", {})
