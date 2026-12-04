@@ -1,12 +1,12 @@
 {
-  "captured_at": "2026-12-04T06:35:18+00:00",
+  "captured_at": "2026-12-04T19:02:20+00:00",
   "python": "3.12.16",
   "python_executable": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
   "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
   "machine": "x86_64",
   "processor": "x86_64",
   "cpu_count": 4,
-  "git_sha": "e245628f89b97f5966656fef99c71938eedc9b93",
+  "git_sha": "6284e4f2fdb31a5ca8bcce4d0ba46a500ca4fd23",
   "packages": {
     "pse-nlp-benchmarker": "0.0.1",
     "pyomo": "6.11.0",
@@ -54,7 +54,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:35:18+00:00"
+      "captured_at": "2026-12-04T19:02:20+00:00"
     },
     {
       "shard": "idaes.bfb_oc_oxidation",
@@ -76,7 +76,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:48+00:00"
+      "captured_at": "2026-12-04T18:54:01+00:00"
     },
     {
       "shard": "idaes.hda_distillation",
@@ -97,8 +97,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:36:20+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:01:45+00:00"
     },
     {
       "shard": "idaes.hda_flash",
@@ -120,7 +120,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:37:19+00:00"
+      "captured_at": "2026-12-04T19:07:23+00:00"
     },
     {
       "shard": "idaes.mb_methane_combustion",
@@ -141,8 +141,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:42:12+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:07:18+00:00"
     },
     {
       "shard": "idaes.methanol",
@@ -164,7 +164,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:37:35+00:00"
+      "captured_at": "2026-12-04T19:00:57+00:00"
     },
     {
       "shard": "idaes.methanol_recycle",
@@ -185,8 +185,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:41:51+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:53:57+00:00"
     },
     {
       "shard": "idaes.subcritical_boiler",
@@ -207,8 +207,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:38:16+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:08:50+00:00"
     },
     {
       "shard": "idaes.supercritical_steam_cycle",
@@ -229,8 +229,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:41:40+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:58:53+00:00"
     },
     {
       "shard": "prommis.cmi_process",
@@ -252,7 +252,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:12+00:00"
+      "captured_at": "2026-12-04T19:01:41+00:00"
     },
     {
       "shard": "prommis.diafiltration",
@@ -273,8 +273,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:42:09+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:53:54+00:00"
     },
     {
       "shard": "prommis.diafiltration_cascade",
@@ -296,7 +296,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:16+00:00"
+      "captured_at": "2026-12-04T18:53:49+00:00"
     },
     {
       "shard": "prommis.diafiltration_two_salt",
@@ -318,7 +318,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:35:36+00:00"
+      "captured_at": "2026-12-04T18:54:04+00:00"
     },
     {
       "shard": "prommis.flotation_kinetic",
@@ -339,8 +339,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:44+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:05:04+00:00"
     },
     {
       "shard": "prommis.ix_freundlich",
@@ -362,7 +362,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:48+00:00"
+      "captured_at": "2026-12-04T18:54:17+00:00"
     },
     {
       "shard": "prommis.mixer_settler",
@@ -383,8 +383,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:42:01+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:06:58+00:00"
     },
     {
       "shard": "prommis.solvent_extraction",
@@ -406,7 +406,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:33:04+00:00"
+      "captured_at": "2026-12-04T19:05:02+00:00"
     },
     {
       "shard": "prommis.uky",
@@ -428,7 +428,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:22+00:00"
+      "captured_at": "2026-12-04T18:53:46+00:00"
     },
     {
       "shard": "watertap.adm1_translators",
@@ -450,7 +450,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:41:04+00:00"
+      "captured_at": "2026-12-04T19:02:31+00:00"
     },
     {
       "shard": "watertap.bsm2",
@@ -471,8 +471,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:25+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:54:23+00:00"
     },
     {
       "shard": "watertap.bsm2_electronp",
@@ -494,7 +494,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:41:36+00:00"
+      "captured_at": "2026-12-04T19:10:00+00:00"
     },
     {
       "shard": "watertap.bsm2_p",
@@ -516,7 +516,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:14+00:00"
+      "captured_at": "2026-12-04T18:53:42+00:00"
     },
     {
       "shard": "watertap.dye_desalination",
@@ -537,8 +537,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:38:52+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:02:32+00:00"
     },
     {
       "shard": "watertap.ed_1stack",
@@ -560,7 +560,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:25+00:00"
+      "captured_at": "2026-12-04T19:10:25+00:00"
     },
     {
       "shard": "watertap.ed_1stack_conc_recirc",
@@ -581,8 +581,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:43+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:54:06+00:00"
     },
     {
       "shard": "watertap.gac",
@@ -604,7 +604,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:31:34+00:00"
+      "captured_at": "2026-12-04T18:54:04+00:00"
     },
     {
       "shard": "watertap.generic_train",
@@ -626,7 +626,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:24+00:00"
+      "captured_at": "2026-12-04T18:53:46+00:00"
     },
     {
       "shard": "watertap.ion_exchange",
@@ -648,7 +648,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:42+00:00"
+      "captured_at": "2026-12-04T18:54:08+00:00"
     },
     {
       "shard": "watertap.lsrro",
@@ -669,8 +669,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:38+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:53:54+00:00"
     },
     {
       "shard": "watertap.md_recirc",
@@ -692,7 +692,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:36+00:00"
+      "captured_at": "2026-12-04T18:54:08+00:00"
     },
     {
       "shard": "watertap.mvc",
@@ -714,7 +714,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:46+00:00"
+      "captured_at": "2026-12-04T18:54:16+00:00"
     },
     {
       "shard": "watertap.nf",
@@ -735,8 +735,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:22+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:54:13+00:00"
     },
     {
       "shard": "watertap.nf_with_bypass",
@@ -758,7 +758,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:15+00:00"
+      "captured_at": "2026-12-04T18:53:54+00:00"
     },
     {
       "shard": "watertap.oaro",
@@ -779,8 +779,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:34:23+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T19:09:08+00:00"
     },
     {
       "shard": "watertap.oaro_multi",
@@ -802,7 +802,7 @@
         "scipy": "1.18.1"
       },
       "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:47+00:00"
+      "captured_at": "2026-12-04T19:10:44+00:00"
     },
     {
       "shard": "watertap.ro_erd",
@@ -823,8 +823,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:27+00:00"
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:54:09+00:00"
     },
     {
       "shard": "watertap.seawater_ro",
@@ -845,8 +845,8 @@
         "numpy": "2.5.5",
         "scipy": "1.18.1"
       },
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
-      "captured_at": "2026-12-04T06:26:37+00:00"
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-04T18:53:55+00:00"
     }
   ],
   "consistent": true
