@@ -52,6 +52,19 @@ FAMILIES = [
     # marker and a dashed line, so it needs no 9th hue (style.css .s9, svg.SHAPES)
     ("ipopt-idaes", "Ipopt-IDAES (IDAES default)"),
 ]
+# display order in tables, bars and pages (independent of the color slots)
+FAMILY_ORDER = ("ipopt-idaes", "ipopt-watertap", "ipopt_v2", "ipopt_v2_ma57", "ipopt_v2_ma97",
+                "ipopt_v2_mumps", "pounce_v2", "uno_ipopt", "uno_filtersqp")
+
+
+def solver_sort_key(solver: str) -> tuple:
+    """Sort key: family in FAMILY_ORDER (unknown families after, by name), then main,
+    presolve, wtscale."""
+    fam, var = family_and_variant(solver)
+    i = FAMILY_ORDER.index(fam) if fam in FAMILY_ORDER else len(FAMILY_ORDER)
+    return (i, fam, VARIANTS.index(var) if var in VARIANTS else len(VARIANTS), solver)
+
+
 MAX_SLOTS = 8  # real palette hues; families beyond FAMILIES share slot 0
 
 FAILED_STATUSES = {"infeasible", "max_iter", "time_limit", "restoration_failed", "solver_error", "crash"}
@@ -60,6 +73,13 @@ SETUP_STATUSES = {"build_failed", "state_failed", "config_failed"}
 
 def package_of(problem: str) -> str:
     return problem.split(".", 1)[0]
+
+
+PACKAGE_LABELS = {"watertap": "WaterTAP", "prommis": "PrOMMiS", "idaes": "IDAES"}
+
+
+def package_label(package: str) -> str:
+    return PACKAGE_LABELS.get(package, package)
 
 
 def family_and_variant(solver: str) -> tuple[str, str]:
@@ -198,9 +218,11 @@ class Report:
             out[s] = rates
         return out
 
-    def profile(self, solvers: list[str], metric: str = "iterations", tie: float = 1.0) -> dict:
-        """Performance profile over the scored cases solved by at least one solver."""
-        keys = [k for k in self.case_keys() if k not in set(self.unscored_keys())]
+    def profile(self, solvers: list[str], metric: str = "iterations", tie: float = 1.0,
+                package: str | None = None) -> dict:
+        """Performance profile over the scored cases (of one package, if given)."""
+        unscored = set(self.unscored_keys())
+        keys = [k for k in self.case_keys() if k not in unscored and (package is None or package_of(k[0]) == package)]
         bk = self.by_key()
         ratios = {s: [] for s in solvers}
         n_cases = 0

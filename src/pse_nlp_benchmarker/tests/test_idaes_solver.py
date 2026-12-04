@@ -54,3 +54,19 @@ def test_prime_external_functions():
 def test_version_tags():
     deps = relevant_versions("ipopt-idaes", "idaes.methanol")
     assert {"idaes-pse", "exe:ipopt", "idaes-examples"} <= deps and "watertap" not in deps
+
+
+@pytest.mark.unit
+def test_pounce_model_name_without_spaces():
+    import pyomo.environ as pyo
+
+    from pse_nlp_benchmarker.solvers.pounce import _space_free_name
+
+    m = pyo.ConcreteModel(name="Steam Cycle Model")
+    m.x = pyo.Var()
+    with _space_free_name(m):
+        assert m.name == "Steam_Cycle_Model" and m.x.name == "x"
+    assert m.name == "Steam Cycle Model"  # restored
+    plain = pyo.ConcreteModel()
+    with _space_free_name(plain):
+        assert plain.name == "unknown"

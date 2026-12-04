@@ -1661,10 +1661,42 @@ with IDAES's own default solver.
 - Site: `ipopt-idaes` uses slot 1's color with a star marker and dashed line (palette
   full).
 
-**Done:** the `ipopt-idaes` adapter, options table, version tags and report styling;
-`idaes-examples` tracked in the environment and installed in CI.
+**Done:**
+- The `ipopt-idaes` adapter, options table, version tags and report styling;
+  `idaes-examples` tracked in the environment and installed in CI.
+- 9 configs (ground truth `ipopt-idaes` for all): `idaes.hda_flash`,
+  `idaes.hda_distillation`, `idaes.methanol` (square and optimize), and
+  `idaes.methanol_recycle`, `idaes.bfb_methane_combustion`, `idaes.bfb_oc_oxidation`,
+  `idaes.mb_methane_combustion`, `idaes.supercritical_steam_cycle`,
+  `idaes.subcritical_boiler` (square only: no upstream optimization, or for
+  methanol_recycle one that needs two passes).
+- Upstream solver calls (owner decision 2026-12-04): hda_flash, methanol and
+  subcritical_boiler change only `max_iter` of the default solver (5000, 500, 40), and
+  the moving-bed contactor solves with `tol=1e-5`. Vanilla `ipopt-idaes` solves every
+  base case directly, so it is their ground truth too; each config's notes record the
+  upstream call.
+- Excluded: the liquid-liquid extractor (34 variables, 1-2 iterations per step).
+- Linux config check (PR #14): 240/240 cases pass; the IDAES configs have 7 HARD steps
+  (hda_distillation square/large, hda_flash optimize/medium (Linux only),
+  mb_methane_combustion square/large, methanol square/medium and large,
+  methanol_recycle square/medium and large).
+- Two harness fixes found on these models:
+  - `metrics.prime_external_functions`: on Windows the IDAES Helmholtz library
+    misbehaves if its first call in a process comes through PyNumero (false residual
+    of 1318 on the subcritical boiler). The worker and `verify_solution` now evaluate
+    the constraints once in Python first, for models with external functions.
+  - Pounce adapter: Pounce 0.20 splits the `option_file_name` path at spaces, and
+    Pyomo names the file after the model ("Steam Cycle Model"), so every Pounce solve
+    failed. The model gets a space-free name during the solve.
+- Local timing with all 23 configs (Windows): the slowest problems are
+  subcritical_boiler (60 min) and supercritical_steam_cycle (61 min), well inside the
+  330-minute job limit. Many configs that use the benchmark's 1e-8 tolerances end at
+  max_iter on IDAES models although the points they return are feasible (residuals
+  ~1e-13): they don't meet their own convergence test within 3000 iterations, where
+  ipopt-idaes (tol 1e-6) converges in 9 (hda_distillation square/base). This is a
+  result, not a harness issue.
 
-**Open:** the configs, a Linux config check, and the first run with them.
+**Open:** the first full CI run with the IDAES problems.
 
 ### Later milestones (after v1.0)
 

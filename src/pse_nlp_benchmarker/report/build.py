@@ -39,6 +39,9 @@ from .data import (
     family_label,
     family_slots,
     load_results,
+    package_label,
+    solver_sort_key,
+    package_of,
 )
 
 NAV = [
@@ -193,41 +196,68 @@ class SiteBuilder:
         body.append(f'<div class="caveat">{TIMING_CAVEAT}</div>')
         body.append(self.coverage())
 
-        # solved-rate bars, all configs, grouped by family order
         summary = r.solved_summary()
-        order = sorted(summary, key=lambda x: (self.slots.get(x["solver"], 99), x["variant"] != "main", x["variant"]))
+        order = sorted(summary, key=lambda x: solver_sort_key(x["solver"]))
+        packages = self.packages_sorted()
+
+        # verified-solved rate per package (the main results table)
+        body.append(self.package_table(order, packages))
+
+        # charts: one block per scope (all problems, then each package), switched by one selector
+        scopes = ["all"] + (packages if len(packages) > 1 else [])
+        if len(scopes) > 1:
+            opts = "".join(f'<option value="{e(s)}">{e("All problems" if s == "all" else package_label(s))}</option>'
+                           for s in scopes)
+            body.append('<div class="filters"><label>Problems <select data-package-select>' + opts + "</select></label>"
+                        '<span class="sub">Switches the solved-rate chart and the performance profiles below.</span>'
+                        "</div>")
+        for scope in scopes:
+            pkg = None if scope == "all" else scope
+            body.append(f'<div data-scope="{e(scope)}">' + self.overview_charts(order, pkg, scope) + "</div>")
+        self.page("index.html", "Overview", "\n".join(body))
+
+    def packages_sorted(self) -> list[str]:
+        return sorted(self.r.packages, key=lambda p: package_label(p).lower())
+
+    def overview_charts(self, order, package: str | None, scope: str) -> str:
+        """Solved-rate bars and the performance profiles, over all problems or one package."""
+        r = self.r
+        where = "all problems" if package is None else f"{package_label(package)} problems"
+        summ = {x["solver"]: x for x in r.solved_summary(package)}
+        ordered = [summ[x["solver"]] for x in order]
         rows = [{"label": self.labels[x["solver"]], "value": x["rate"], "slot": self.slots.get(x["solver"], 0),
                  "text": f"{x['verified']}/{x['n']} ({pct(x['rate'])})",
-                 "tip": f"{self.labels[x['solver']]}: {x['verified']} of {x['n']} scored solves verified"} for x in order]
+                 "tip": f"{self.labels[x['solver']]}: {x['verified']} of {x['n']} scored solves verified ({where})"}
+                for x in ordered if x["n"]]
         fams = []
-        for x in order:
-            fam = x["family"]
-            if (family_label(fam), self.slots_fam[fam], "rect") not in fams:
-                fams.append((family_label(fam), self.slots_fam[fam], "rect"))
-        body.append('<div class="card"><h3>Verified-solved rate per solver config</h3>'
-                    '<p class="sub">Scored solves only: cases where the ground truth reached a verified solution.</p>'
-                    + svg.bar_rows("solved-bars", rows, fams) + self.solved_table(order) + "</div>")
-        if len(r.packages) > 1:
-            body.append(self.package_table(order))
+        for x in ordered:
+            item = (family_label(x["family"]), self.slots_fam[x["family"]], "rect")
+            if x["n"] and item not in fams:
+                fams.append(item)
+        out = [f'<div class="card"><h3>Verified-solved rate per solver config: {e(where)}</h3>'
+               '<p class="sub">Scored solves only: cases where the ground truth reached a verified solution.</p>'
+               + svg.bar_rows(f"solved-bars-{scope}", rows, fams) + self.solved_table(ordered) + "</div>"]
 
-        # performance profiles per variant
-        body.append("<h2>Performance profiles</h2><p class=sub>Dolan–Moré profiles: the share of cases each solver "
-                    "solves (verified) within τ times the best solver's iterations or time on that case. Higher and "
-                    "further left is better; the right end is the solver's overall solved fraction. Solvers with "
-                    "identical results draw on top of each other; the tables list every solver.</p>")
-        # one row per variant (main, presolve, WaterTAP scaling): iterations | wall time
+        # performance profiles: one row per variant (main, presolve, WaterTAP scaling): iterations | wall time
+        out.append(f"<h2>Performance profiles: {e(where)}</h2><p class=sub>Dolan–Moré profiles: the share of cases "
+                   "each solver solves (verified) within τ times the best solver's iterations or time on that case. "
+                   "Higher and further left is better; the right end is the solver's overall solved fraction. Solvers "
+                   "with identical results draw on top of each other; the tables list every solver.</p>")
         for v in VARIANTS:
             solvers = r.variant_solvers(v)
             if v != "main" and solvers == [GROUND_TRUTH]:
                 continue
-            it = r.profile(solvers, "iterations")
-            tm = r.profile(solvers, "time", tie=1.5)
-            body.append(f'<h3 class="row-title">{e(VARIANT_LABELS[v])}</h3><div class="grid-2">'
-                        f'<div class="card"><h3>Iterations</h3>{svg.profile_chart(f"prof-it-{v}", it, self.labels, self.slots, "τ (iterations ÷ best)")}'
-                        f'{self.profile_table(it)}</div>'
-                        f'<div class="card"><h3>Wall time</h3>{svg.profile_chart(f"prof-tm-{v}", tm, self.labels, self.slots, "τ (time ÷ best, ties < 1.5×)")}'
-                        f'{self.profile_table(tm)}</div></div>')
-        self.page("index.html", "Overview", "\n".join(body))
+            it = r.profile(solvers, "iterations", package=package)
+            tm = r.profile(solvers, "time", tie=1.5, package=package)
+            if not it["n_cases"]:
+                continue
+            cid = f"{v}-{scope}"
+            out.append(f'<h3 class="row-title">{e(VARIANT_LABELS[v])}</h3><div class="grid-2">'
+                       f'<div class="card"><h3>Iterations</h3>{svg.profile_chart(f"prof-it-{cid}", it, self.labels, self.slots, "τ (iterations ÷ best)")}'
+                       f'{self.profile_table(it)}</div>'
+                       f'<div class="card"><h3>Wall time</h3>{svg.profile_chart(f"prof-tm-{cid}", tm, self.labels, self.slots, "τ (time ÷ best, ties < 1.5×)")}'
+                       f'{self.profile_table(tm)}</div></div>')
+        return "".join(out)
 
     def coverage(self) -> str:
         """Problems in this run (with size) and the flowsheets excluded on purpose."""
@@ -251,24 +281,55 @@ class SiteBuilder:
                 '<th>Tracks</th><th class=num>Cases</th><th class=num>Variables</th><th class=num>Constraints</th>'
                 f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{ex_html}</div>')
 
-    def package_table(self, order) -> str:
-        """Verified-solved counts per solver config, split by flowsheet package."""
+    def package_table(self, order, packages) -> str:
+        """Verified-solved rate per solver config for each flowsheet package, then over all problems.
+
+        The best rate in each package column is bold, so it reads where a solver excels or
+        struggles; each cell also gives verified / scored solves.
+        """
         r = self.r
-        per = {p: {x["solver"]: x for x in r.solved_summary(p)} for p in r.packages}
-        head = "".join(f"<th class=num>{e(p)}</th>" for p in r.packages)
+        per = {p: {x["solver"]: x for x in r.solved_summary(p)} for p in packages}
+        allx = {x["solver"]: x for x in order}
+        cols = [(p, per[p]) for p in packages] + ([("all", allx)] if len(packages) > 1 else [])
+        best = {}
+        for p, d in cols:
+            rates = [y["rate"] for y in d.values() if y["n"]]
+            best[p] = max(rates) if rates else None
+
+        def cell(y, p):
+            if not y or not y["n"]:
+                return "<td class=num>–</td>"
+            strong = best[p] is not None and y["rate"] is not None and abs(y["rate"] - best[p]) < 1e-12
+            rate = f"<strong>{pct(y['rate'])}</strong>" if strong else pct(y["rate"])
+            return f"<td class=num>{rate} <span class=sub>{y['verified']}/{y['n']}</span></td>"
+
+        n_prob = {p: sum(1 for q in r.problems if package_of(q) == p) for p in packages}
+        head = "".join(f"<th class=num>{e(package_label(p))}<br><span class=sub>{n_prob[p]} problems</span></th>"
+                       for p in packages)
+        if len(packages) > 1:
+            head += f"<th class=num>All<br><span class=sub>{len(r.problems)} problems</span></th>"
         rows = []
         for x in order:
-            cells = []
-            for p in r.packages:
-                y = per[p].get(x["solver"])
-                cells.append(f"<td class=num>{y['verified']}/{y['n']} ({pct(y['rate'])})</td>" if y and y["n"] else "<td class=num>–</td>")
-            rows.append(f"<tr><td>{e(self.labels[x['solver']])}</td>{''.join(cells)}</tr>")
-        n_prob = {p: sum(1 for q in r.problems if q.split('.', 1)[0] == p) for p in r.packages}
-        sub = ", ".join(f"{e(p)}: {n} problems" for p, n in n_prob.items())
-        return ('<div class="card"><h3>Verified-solved by package</h3>'
-                f'<p class="sub">Scored solves per flowsheet package ({sub}). The matrix page filters by package.</p>'
-                f'<div class=table-wrap><table><thead><tr><th>Solver</th>{head}</tr></thead><tbody>'
-                + "".join(rows) + "</tbody></table></div></div>")
+            s = x["solver"]
+            rows.append(f"<tr><td><span class='key-rect s{self.slots.get(s, 0)}'></span> {e(self.labels[s])}</td>"
+                        f"<td><code>{e(s)}</code></td>" + "".join(cell(d.get(s), p) for p, d in cols) + "</tr>")
+        note = ""
+        if "ipopt-idaes" in allx:
+            rtol = (r.results.get("settings") or {}).get("residual_tol") or 1e-6
+            note = ('<p class="key-note"><strong>Tolerances differ for ipopt-idaes.</strong> It runs IDAES '
+                    "<code>get_solver()</code> as shipped: Ipopt stops at <code>tol=1e-6</code> and "
+                    "<code>constr_viol_tol=1e-4</code> (Ipopt's default) within 200 iterations. Every other config uses "
+                    "<code>tol</code> and <code>constr_viol_tol</code> of 1e-8 and 3000 iterations. Every solution, "
+                    f"whatever the solver's own tolerance, must pass the same independent residual check ({rtol:g}) to "
+                    "count as verified, but ipopt-idaes can stop earlier on points the stricter configs keep "
+                    'iterating on. See <a href="solvers.html#fam-ipopt-idaes">Solvers</a>.</p>')
+        return ('<div class="card"><h3>Verified-solved rate by package</h3>'
+                '<p class="sub">Share of scored solves (cases where the ground truth reached a verified solution) that '
+                'each solver config verified, per flowsheet package. The best rate in each column is bold. Packages '
+                'differ in size and difficulty, so compare a solver across columns, and solvers within one column. '
+                'The Results matrix filters by package.</p>'
+                '<div class=table-wrap><table><thead><tr><th>Solver</th><th>Config</th>'
+                f'{head}</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>" + note + "</div>")
 
     def solved_table(self, order) -> str:
         rows = []
@@ -434,7 +495,7 @@ class SiteBuilder:
     def matrix(self):
         r = self.r
         bk = r.by_key()
-        solvers = sorted(r.solvers, key=lambda s: (self.slots.get(s, 99), family_and_variant(s)[1] != "main", s))
+        solvers = sorted(r.solvers, key=solver_sort_key)
         packages = sorted({p.split(".", 1)[0] for p in r.problems})
         filt = ('<div class="filters">'
                 f'<label>Package <select data-filter="package"><option value="">all</option>{"".join(f"<option>{e(p)}</option>" for p in packages)}</select></label>'
@@ -473,7 +534,7 @@ class SiteBuilder:
                 step_info = ((gt or next(iter(bk[k].values()))).get("case_info") or {}).get("step") or {}
                 target = f" · target {e(step_info.get('target'))} = {num(step_info.get('value'))}" if step_info.get("value") is not None else ""
                 rows = []
-                for s in sorted(bk[k], key=lambda s: (self.slots.get(s, 99), family_and_variant(s)[1] != "main", s)):
+                for s in sorted(bk[k], key=solver_sort_key):
                     c = bk[k][s]
                     agr = c.get("agreement") or {}
                     v = c.get("verification") or {}
@@ -714,7 +775,7 @@ class SiteBuilder:
         fams: dict[str, list] = {}
         for s in r.solvers:
             fams.setdefault(family_and_variant(s)[0], []).append(s)
-        order = sorted(fams, key=lambda f: self.slots_fam.get(f, 99))
+        order = sorted(fams, key=solver_sort_key)
 
         b = ['<p class="sub">Every solver config in this run. A config is a solver, an interface and a fixed set of '
              'options. The tables show what the run recorded: the options each solver reported using, the writer '

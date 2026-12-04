@@ -238,7 +238,7 @@ def bar_rows(chart_id: str, rows: list[dict], legend_items=None) -> str:
         w = max(0.0, min(1.0, r["value"] or 0.0)) * 100
         out.append(
             f'<div class="hbar-label">{_esc(r["label"])}</div>'
-            f'<div class="hbar-track"><div class="bar hbar" style="width:{w:.2f}%;background:var(--series-{r["slot"]})" tabindex="0" '
+            f'<div class="hbar-track"><div class="bar hbar s{r["slot"]}" style="width:{w:.2f}%" tabindex="0" '
             f'data-tip="{_esc(r.get("tip", r["text"]))}"></div></div>'
             f'<div class="hbar-value">{_esc(r["text"])}</div>'
         )

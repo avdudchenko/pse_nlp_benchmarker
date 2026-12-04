@@ -132,6 +132,13 @@ svg .mk { fill: var(--surface-1); stroke-width: 2; stroke-linejoin: round; }
 .hbar-track { position: relative; height: 16px; }
 .hbar-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--grid); }
 .hbar { position: relative; height: 16px; border-radius: 0 4px 4px 0; }
+.hbar.s0 { background: var(--series-0); } .hbar.s1 { background: var(--series-1); }
+.hbar.s2 { background: var(--series-2); } .hbar.s3 { background: var(--series-3); }
+.hbar.s4 { background: var(--series-4); } .hbar.s5 { background: var(--series-5); }
+.hbar.s6 { background: var(--series-6); } .hbar.s7 { background: var(--series-7); }
+.hbar.s8 { background: var(--series-8); }
+/* slot 9 (ipopt-idaes): slot 1's color, hatched like its legend key */
+.hbar.s9 { background: repeating-linear-gradient(45deg, var(--series-1) 0 3px, color-mix(in srgb, var(--series-1) 45%, transparent) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--series-1); }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 8px 0 0; font-size: 13px; }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .key-line { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
