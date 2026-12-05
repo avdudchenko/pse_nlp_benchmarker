@@ -1,1 +1,1 @@
-{"month": "2026-12", "run_id": "20261204T185233Z-47402191738", "results": "results/2026-12/results.json"}
+{"month": "2026-12", "run_id": "20261205T044205Z-47479973842", "results": {"linux": "results/2026-12/linux/results.json", "macos": "results/2026-12/macos/results.json", "windows": "results/2026-12/windows/results.json"}}
