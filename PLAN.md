@@ -1718,8 +1718,16 @@ back burner.
   aggregated across OSes.
 - **Cadence:** all three OSes every two months (`0 6 1 */2 *`), replacing the monthly
   run.
-- **Cold start = square only.** A `cold` track (step `base` only): build + `setup` steps,
-  then the square section, with no `initialize` steps and no restored state.
+- **Cold start = square only.** A `cold` track (step `base` only): the square/base
+  problem from an uninitialized point. The worker restores the initialized state (so
+  fixed values, params and active constraints are exactly square/base's), applies the
+  square section, then puts every free variable back at the value the build + `setup`
+  steps left it (captured before the restore; `case_info.reset_vars` counts them).
+  - Why not the setup steps alone (first version): the config check (2026-12-04)
+    showed 5 flowsheets whose `initialize` fixes specifications (feed state, unit
+    design specs: nf, nf_with_bypass, dye_desalination, ion_exchange,
+    subcritical_boiler: 12-24 DOF without it) and prommis.uky, whose `add_costing`
+    creates Params valued from the solved flows. Setup-only was a different problem.
   - Scoring: the cold target is the square/base problem, which the ground truth
     solved from the initialized point. So a cold group is scored whenever square/base
     is, with evidence `ground truth (initialized start)` when the ground truth fails
@@ -1728,8 +1736,7 @@ back burner.
     solution.
   - Without a square/base reference in the run, the step rule applies (ground truth
     directly, else any solver).
-  - Cold cases don't need the initialized state, so they still run when it fails to
-    build.
+  - Cold cases need the initialized state, like the other tracks.
   - Kept apart: overview, steps, presolve, hard cases, retries and trends count only
     the initialized tracks. The matrix and problem pages show cold cases, and the Cold
     start page has its own rates, profiles and a cold-vs-initialized table.
@@ -1759,8 +1766,6 @@ back burner.
   binaries on `macos-26` (arm64) and which Pounce / Uno wheels install on each runner.
 - Job time on macOS/Windows runners against the 330-minute limit (the slowest IDAES
   problems take about 60 minutes locally on Windows).
-- The cold track in the config check: which flowsheets don't build into a square problem
-  without initialization (`cold_start: false` candidates).
 
 ### Later milestones (after v1.0)
 

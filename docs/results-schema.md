@@ -32,8 +32,9 @@ disappears or a required set changes.
     report falls back to `ipopt-watertap`.
   - Example: `verification.max_scaled_residual`, added in M6.
   - M11 additions: `environment.os` (`linux` / `macos` / `windows`; older runs are read
-    from `environment.platform`), the track value `cold`, and `case_info.start` value
-    `cold`. Enum values only widen, so every older file still validates.
+    from `environment.platform`), the track value `cold`, `case_info.start` value
+    `cold`, and `case_info.reset_vars` (cold cases: free variables reset to their
+    pre-initialization value). Enum values only widen, so every older file still validates.
 - **Everything else** bumps the version. That covers removing, renaming or retyping a
   field, adding a required field, and changing what a field means. The steps:
   1. Increase `RESULTS_SCHEMA_VERSION` in `runner.py`, `CURRENT` in `migrate.py`, and

@@ -31,7 +31,7 @@ PROBLEMS = ["test.toy", "watertap.gac"]
 def m3_run(tmp_path_factory):
     root = tmp_path_factory.mktemp("m3")
     settings = RunSettings(problems=PROBLEMS, solvers=["ipopt-watertap", *POUNCE, *UNO],
-                           steps=["base", "large"], time_limit_s=300, timeout_margin_s=300)
+                           tracks=["square", "optimize"], steps=["base", "large"], time_limit_s=300, timeout_margin_s=300)
     return run_benchmark(settings, root / "out", root / "cache", log=lambda *_: None)
 
 
