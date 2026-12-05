@@ -1,4 +1,4 @@
-"""Merge benchmark shards (one CI job per problem) into one run (PLAN.md M5).
+"""Merge benchmark shards (one CI job per problem) into one run.
 
 Each shard is a ``pse-bench run`` output directory, holding ``results.json`` plus its
 ``cases/`` and ``state/`` folders. The merged directory has the same layout, so log
@@ -10,6 +10,8 @@ paths stay valid.
 * **Environment.** Taken from the first shard. ``environment.shards`` lists each
   shard's packages and platform, and ``environment.consistent`` says whether every
   shard ran the same package versions.
+* **One OS per run.** Results from different operating systems are never pooled:
+  each OS is merged into its own run, and shards from more than one OS are refused.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import os
 import shutil
 from pathlib import Path
 
+from pse_nlp_benchmarker.environment import run_os
 from pse_nlp_benchmarker.problems.config import load_problem
 from pse_nlp_benchmarker.runner import _ordered_solvers, _safe, score_group, validate_results
 from pse_nlp_benchmarker.worker import base_result
@@ -64,6 +67,10 @@ def merge_shards(shard_dirs: list[str | os.PathLike], out_dir: str | os.PathLike
             loaded.append((d, res))
     if not loaded:
         raise SystemExit("no shard results found")
+
+    systems = {d.name: run_os(res) for d, res in loaded}
+    if len(set(systems.values())) > 1:
+        raise SystemExit(f"shards come from more than one OS (merge each OS separately): {systems}")
 
     first = loaded[0][1]
     settings = dict(first["settings"])

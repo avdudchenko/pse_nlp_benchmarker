@@ -20,7 +20,13 @@ Definitions:
   with ``r[p,s] <= tau``. Iteration counts use ``max(t, 1)``, so a case fully
   eliminated by presolve (0 iterations) doesn't divide by zero. For time, ratios
   below the tie threshold (default 1.5x) count as 1: on shared CI runners, smaller
-  differences are noise (PLAN.md section 6).
+  differences are noise.
+* **Cold start.** The ``cold`` track (square problem from build + setup only) is kept
+  apart: the site's aggregate views use ``Report.subset(INIT_TRACKS)``, and the cold
+  page uses ``subset((COLD,))``.
+* **One OS per report.** A results file holds one OS's run. Runs on different OSes
+  are never pooled; ``os_differences`` lists the cases whose outcome differs between
+  OSes, case by case.
 """
 
 from __future__ import annotations
@@ -36,7 +42,9 @@ GROUND_TRUTH = "ipopt-watertap"
 VARIANTS = ("main", "presolve", "wtscale")
 VARIANT_LABELS = {"main": "Main (presolve off)", "presolve": "Linear presolve on", "wtscale": "WaterTAP Jacobian scaling"}
 STEP_ORDER = ("base", "small", "medium", "large")
-TRACK_ORDER = ("square", "optimize")
+TRACK_ORDER = ("square", "optimize", "cold")
+INIT_TRACKS = ("square", "optimize")  # tracks that start from a cached (initialized or solved) state
+COLD = "cold"
 
 # family id -> display name, in categorical-slot order (palette slots 1..8, plus virtual slot 9)
 FAMILIES = [
@@ -126,10 +134,22 @@ def cell_state(c: dict) -> str:
 class Report:
     results: dict
     source: str | None = None
+    tracks: tuple | None = None  # keep only these tracks' cases (None: every case)
     cases: list = field(init=False)
 
     def __post_init__(self):
-        self.cases = self.results.get("cases", [])
+        cases = self.results.get("cases", [])
+        self.cases = cases if self.tracks is None else [c for c in cases if c["track"] in self.tracks]
+
+    def subset(self, tracks) -> "Report":
+        """The same run restricted to some tracks (``results`` is shared, not copied)."""
+        return Report(self.results, self.source, tuple(tracks))
+
+    @property
+    def os(self) -> str:
+        from pse_nlp_benchmarker.environment import run_os
+
+        return run_os(self.results) or "linux"
 
     # ---------------------------------------------------------------- basics
     @property
@@ -348,6 +368,76 @@ class Report:
                          "extra_iterations": sum(extra),
                          "strategies": dict(Counter(st for c in with_retry for st in c["retries"].get("strategies", [])))})
         return rows
+
+
+def os_differences(reports: dict, iter_ratio: float = 2.0, iter_min_delta: int = 5) -> dict:
+    """Cases whose outcome differs between OS runs (``{os: Report}``), case by case.
+
+    For every (problem, track, step, solver) run on at least two OSes (a solver
+    unavailable on an OS doesn't count as run there):
+
+    * ``solved`` differs: verified on some OSes, not on others;
+    * ``iterations`` differ: verified everywhere, and the largest count is at least
+      ``iter_ratio`` times the smallest and ``iter_min_delta`` more.
+
+    Each OS's run is scored against its own ground truth; ``scored_differs`` marks
+    cases scored on some OSes only. ``per_solver`` counts, per solver, the cases run on
+    more than one OS, those with the same outcome everywhere, and per OS the cases
+    solved only there or failed only there. Nothing is pooled across OSes.
+    """
+    oses = [o for o in _os_order(reports)]
+    cells: dict[tuple, dict] = defaultdict(dict)
+    unavailable: dict[str, set] = defaultdict(set)
+    for o in oses:
+        for c in reports[o].cases:
+            if c.get("status") == "solver_unavailable":
+                unavailable[c["solver"]].add(o)
+                continue
+            cells[(c["problem"], c["track"], c["step"], c["solver"])][o] = c
+    rows, per_solver = [], {}
+    for k, by_os in cells.items():
+        if len(by_os) < 2:
+            continue
+        ps = per_solver.setdefault(k[3], {"n": 0, "same": 0, "only_solved": Counter(), "only_failed": Counter()})
+        ps["n"] += 1
+        solved = {o: bool(c.get("verified_solved")) for o, c in by_os.items()}
+        kind = None
+        if len(set(solved.values())) > 1:
+            kind = "solved"
+            yes = [o for o, v in solved.items() if v]
+            no = [o for o, v in solved.items() if not v]
+            if len(yes) == 1:
+                ps["only_solved"][yes[0]] += 1
+            if len(no) == 1:
+                ps["only_failed"][no[0]] += 1
+        else:
+            its = [c.get("iterations") for c in by_os.values()]
+            if all(solved.values()) and all(i is not None for i in its):
+                lo, hi = max(min(its), 1), max(its)
+                if hi >= iter_ratio * lo and hi - lo >= iter_min_delta:
+                    kind = "iterations"
+        if kind is None:
+            ps["same"] += 1
+            continue
+        scored = {o: c.get("scored") is not False for o, c in by_os.items()}
+        rows.append({"key": k, "kind": kind, "cases": by_os, "scored_differs": len(set(scored.values())) > 1})
+    order = {"solved": 0, "iterations": 1}
+    track_i = {t: i for i, t in enumerate(TRACK_ORDER)}
+    step_i = {s: i for i, s in enumerate(STEP_ORDER)}
+    rows.sort(key=lambda r: (order[r["kind"]], r["key"][0], track_i.get(r["key"][1], 9), step_i.get(r["key"][2], 9),
+                             solver_sort_key(r["key"][3])))
+    return {"oses": oses, "rows": rows, "per_solver": per_solver,
+            "unavailable": {s: sorted(v, key=_os_index) for s, v in unavailable.items()}}
+
+
+def _os_index(o: str) -> int:
+    from pse_nlp_benchmarker.environment import OS_ORDER
+
+    return OS_ORDER.index(o) if o in OS_ORDER else len(OS_ORDER)
+
+
+def _os_order(oses) -> list[str]:
+    return sorted(oses, key=lambda o: (_os_index(o), o))
 
 
 def _collapse(steps):

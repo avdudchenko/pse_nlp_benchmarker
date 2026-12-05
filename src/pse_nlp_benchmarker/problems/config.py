@@ -1,4 +1,4 @@
-"""JSON problem configurations (PLAN.md section 3.1).
+"""JSON problem configurations.
 
 A config defines:
 
@@ -19,6 +19,11 @@ A config defines:
   medium and large values, from easy to hard.
 * ``key_outputs``: numeric expressions recorded per case and compared with the
   ground truth.
+* ``cold_start``: whether the problem has a ``cold`` track (default true whenever it
+  has a square track): the square/base problem solved from an uninitialized point.
+  Fixed values, params and active constraints come from the initialized state, as
+  in square/base; every free variable is put back at the value the build and setup
+  steps leave it, before any initialization.
 
 Files are validated against ``configs/schema.json``, then checked semantically
 (expression syntax, step definitions, hook references).
@@ -40,7 +45,8 @@ from typing import Any, Callable
 
 SCHEMA_VERSION = 1
 STEP_KINDS = ("setup", "initialize")
-TRACKS = ("square", "optimize")
+TRACKS = ("square", "optimize", "cold")
+COLD = "cold"  # square/base problem, free variables at their pre-initialization values
 STEP_SIZES = ("base", "small", "medium", "large")
 
 
@@ -80,7 +86,8 @@ class ProblemConfig:
     step: dict = field(default_factory=dict)  # track -> step definition
     key_outputs: dict = field(default_factory=dict)
     track_list: list | None = None  # config "tracks" (None: derived)
-    # The solver the flowsheet's own package solves it with (PLAN.md section 4).
+    cold_start: bool = True  # config "cold_start": add the cold track when there is a square track
+    # The solver the flowsheet's own package solves it with.
     ground_truth: str = "ipopt-watertap"
 
     def package_version(self) -> str:
@@ -106,12 +113,19 @@ class ProblemConfig:
     def tracks(self) -> list[str]:
         """Tracks this problem defines: ``tracks`` from the config if given (e.g.
         ``["optimize"]`` for a flowsheet with no usable square problem), otherwise square
-        plus optimize when there is an optimize section."""
+        plus optimize when there is an optimize section. ``cold`` follows the square
+        track unless the config sets ``cold_start: false``."""
         if self.track_list is not None:
-            return [t for t in TRACKS if t in self.track_list]
-        return ["square"] + (["optimize"] if self.optimize is not None else [])
+            out = [t for t in TRACKS if t in self.track_list and t != COLD]
+        else:
+            out = ["square"] + (["optimize"] if self.optimize is not None else [])
+        if "square" in out and self.cold_start:
+            out.append(COLD)
+        return out
 
     def steps_for(self, track: str) -> list[str]:
+        if track == COLD:
+            return ["base"]
         return ["base"] + (["small", "medium", "large"] if track in self.step else [])
 
     def cases(self) -> list[tuple[str, str]]:
@@ -121,9 +135,14 @@ class ProblemConfig:
         """Every case except square/base starts from the solved square point. A problem
         without a square track has no solved square point: its optimize cases start
         from the initialized state, as the flowsheet's own main() does."""
-        if "square" not in self.tracks():
+        if track == COLD or "square" not in self.tracks():
             return False
         return not (track == "square" and step == "base")
+
+    def needs_initialized_state(self, track: str) -> bool:
+        """Every track needs the cached initialized state: ``cold`` takes the
+        square/base problem from it and resets only the free variables' values."""
+        return True
 
 
 def parse_call(obj: Any, where: str) -> Call:
@@ -248,6 +267,7 @@ def parse_problem(data: dict, source: str | None = None) -> ProblemConfig:
         step=dict(data.get("step", {})),
         key_outputs=dict(data.get("key_outputs", {})),
         track_list=list(data["tracks"]) if "tracks" in data else None,
+        cold_start=bool(data.get("cold_start", True)),
         ground_truth=str(data.get("ground_truth", "ipopt-watertap")),
     )
     _semantic_checks(cfg, where)

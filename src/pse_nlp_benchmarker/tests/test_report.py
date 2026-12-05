@@ -221,10 +221,12 @@ def test_package_breakdown(results, tmp_path):
     assert (pr["ipopt_v2"]["verified"], pr["ipopt_v2"]["n"]) == (0, 1)
     assert pr["pounce_v2"]["n"] == 0
     index = SiteBuilder(r, tmp_path / "site", None).build().read_text(encoding="utf-8")
-    assert "Verified-solved rate by package" in index and "<th class=num>PrOMMiS<br>" in index
-    assert "<th class=num>All<br>" in index  # all-problems column after the packages
-    assert '<select data-package-select>' in index and '<div data-scope="prommis">' in index
-    assert 'id="prof-it-main-all-t"' in index and 'id="prof-it-main-prommis-t"' in index  # profiles per scope
+    # one chart set, switched by the Problems selector; no per-package tables or charts
+    assert "Verified-solved rate by package" not in index and "pkg-bars" not in index
+    assert '<select data-scope-select="package">' in index and 'data-scope-select="start"' not in index  # no cold cases
+    assert '<div data-scope-block data-package="prommis" data-start="initialized">' in index
+    assert 'id="solved-bars-initialized-all"' in index and 'id="solved-bars-initialized-prommis"' in index
+    assert 'id="prof-it-main-initialized-all-t"' in index and 'id="prof-it-main-initialized-prommis-t"' in index
     # package-only profile counts just that package's cases
     assert r.profile([gt, "ipopt_v2"], package="prommis")["n_cases"] == 1
     assert "<th>Ground truth</th>" in index and "<code>ipopt_v2_presolve</code>" in index

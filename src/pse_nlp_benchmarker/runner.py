@@ -10,9 +10,12 @@ For each problem the runner:
 3. scores each group against the ground truth:
 
    - if the ground truth did not reach a verified solution, the case doesn't count
-     against the other solvers (``scored=false``, PLAN.md section 4);
+     against the other solvers (``scored=false``);
    - each solver's ``key_outputs`` are compared with the ground truth's to flag a
      different local solution (``agreement``);
+   - ``cold`` cases (the square problem from build + setup only) take
+     their feasibility evidence and reference solution from the square/base ground
+     truth, which already solved the same problem from the initialized point;
 4. merges the cases into ``<out_dir>/results.json`` and validates it against the
    results schema.
 """
@@ -210,10 +213,10 @@ def _agreement(c: dict, ref_outputs: dict, ref_objective, reference: str, rtol: 
 
 
 def score_group(cases: list[dict], rtol: float, step: str = "base", continuation: dict | None = None,
-                ground_truth: str = GROUND_TRUTH) -> None:
+                ground_truth: str = GROUND_TRUTH, reference: dict | None = None) -> None:
     """Scoring, feasibility evidence and solution agreement for one (problem, track, step) group.
 
-    Ground-truth rule (PLAN.md section 4):
+    Ground-truth rule:
 
     * **Base cases** (square/base, optimize/base): the ground truth must reach a
       verified solution itself, otherwise the group is unscored.
@@ -231,6 +234,12 @@ def score_group(cases: list[dict], rtol: float, step: str = "base", continuation
     failed. With "any solver" evidence alone there is no reference to compare with.
 
     ``ground_truth`` is the problem's ground-truth solver (``cfg.ground_truth``).
+
+    ``reference`` is the square/base ground-truth case, for a ``cold`` group: the same
+    square problem, solved from the initialized point. If it is verified, the group is
+    scored and every verified solver (the ground truth too) is compared with it, so
+    agreement flags a cold start that lands on a different solution. Without it, a cold
+    group follows the step rule (ground truth directly, else any solver).
     """
     GT = ground_truth
     gt = next((c for c in cases if c["solver"] == GT), None)
@@ -240,7 +249,10 @@ def score_group(cases: list[dict], rtol: float, step: str = "base", continuation
         return
     cont_ok = bool(continuation and continuation.get("status") == "feasible")
     solved_by = [c["solver"] for c in cases if c["verified_solved"]]
-    if gt["verified_solved"]:
+    if reference is not None and reference.get("verified_solved"):
+        evidence = "ground truth" if gt["verified_solved"] else "ground truth (initialized start)"
+        ref = (reference.get("key_outputs"), reference.get("objective"), f"{GT} (initialized start)")
+    elif gt["verified_solved"]:
         evidence, ref = "ground truth", (gt.get("key_outputs"), gt.get("objective"), GT)
     elif step == "base":
         evidence, ref = None, None
@@ -324,7 +336,8 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
         cfg = load_problem(problem)
         ground_truths[problem] = cfg.ground_truth
         solvers = [cfg.ground_truth] if settings.ground_truth_only else settings.solvers
-        wanted = [(t, s) for (t, s) in cfg.cases() if t in settings.tracks and s in settings.steps]
+        # cold has only a base step: it runs whenever the track is selected
+        wanted = [(t, s) for (t, s) in cfg.cases() if t in settings.tracks and (s in settings.steps or t == "cold")]
         log(f"[state] {problem} ...")
         init_path, init_err = ensure_state(problem, cache_dir, out_dir, settings, "initialized")
         solved_path, solved_err = None, None
@@ -357,7 +370,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                     "residual_abs_tol": settings.residual_abs_tol,
                 }
                 needs_solved = cfg.needs_solved_state(track, step)
-                if init_err is not None:
+                if init_err is not None and cfg.needs_initialized_state(track):
                     result = base_result(spec)
                     result.update(status="build_failed", error=init_err)
                 elif needs_solved and solved_err is not None:
@@ -377,8 +390,12 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
                     settings)
                 log(f"  {problem}/{track}/{step}: continuation {continuation.get('status')} "
                     f"({continuation.get('solves')} solves, reached {continuation.get('reached_fraction')})")
+            reference = None
+            if track == "cold":
+                reference = next((c for c in cases if c["problem"] == problem and c["track"] == "square"
+                                  and c["step"] == "base" and c["solver"] == cfg.ground_truth), None)
             score_group(group, settings.agreement_rtol, step=step, continuation=continuation,
-                        ground_truth=cfg.ground_truth)
+                        ground_truth=cfg.ground_truth, reference=reference)
             for result in group:
                 log(_summary_line(result))
             cases.extend(group)

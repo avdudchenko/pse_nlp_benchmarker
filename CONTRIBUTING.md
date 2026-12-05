@@ -2,7 +2,7 @@
 
 Thanks for helping. This benchmark is only as good as its problems and its solver
 configurations, so the most useful contributions are new flowsheets and new solvers.
-[PLAN.md](PLAN.md) has the full design. This page covers the workflow.
+This page covers the workflow; [README.md](README.md) explains how the benchmark works.
 
 ## Set up
 
@@ -20,8 +20,8 @@ pull request.
 
 A problem is a JSON config in
 `src/pse_nlp_benchmarker/problems/configs/<package>/<name>.json`, with id
-`<package>.<name>`. The schema is `problems/configs/schema.json`, and PLAN.md section 3.1
-explains every key.
+`<package>.<name>`. The schema, `problems/configs/schema.json`, describes every key, and
+the shipped configs are worked examples.
 
 1. **Scaffold** from the flowsheet module. This writes a starting config from its
    `main()`:
@@ -63,7 +63,7 @@ explains every key.
    pse-bench config check <package>.<name> # solves every track and step
    ```
 
-   The rules (PLAN.md section 4):
+   The rules:
    - The initialization, `square/base` and `optimize/base` must be solved **directly**
      by the problem's ground truth.
    - Step cases only need to be **feasible in practice**. `HARD` means the ground truth

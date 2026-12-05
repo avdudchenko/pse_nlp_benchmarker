@@ -1,4 +1,4 @@
-"""Pounce adapters (PLAN.md section 4): ``pounce_v2``, ``pounce_v2_presolve``,
+"""Pounce adapters: ``pounce_v2``, ``pounce_v2_presolve``,
 ``pounce_v2_wtscale``.
 
 * **Interface.** These use ``pyomo-pounce``'s v2 interface (``pyomo_pounce.v2.Pounce``,

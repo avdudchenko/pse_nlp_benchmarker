@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/avdudchenko/pse_nlp_benchmarker/problems/configs/schema.json",
   "title": "PSE NLP benchmark problem config",
-  "description": "One benchmark problem: how to build and initialize a flowsheet, and how to turn it into square, optimization and step cases (PLAN.md section 3.1).",
+  "description": "One benchmark problem: how to build and initialize a flowsheet, and how to turn it into square, optimization and step cases.",
   "type": "object",
   "required": ["id", "schema_version", "package", "entry"],
   "additionalProperties": false,
@@ -15,6 +15,7 @@
     "description": {"type": "string"},
     "tags": {"type": "array", "items": {"type": "string"}},
     "notes": {"description": "free-form documentation (decisions, scaffold candidates); ignored by the loader"},
+    "cold_start": {"type": "boolean", "description": "add the cold track (the square problem solved from build + setup steps, with no initialization; default true when there is a square track). Set false, with the reason in notes.cold_start, where a cold solve is meaningless."},
     "ground_truth": {"type": "string", "description": "solver config that is the ground truth for this problem: the solver the flowsheet's own package solves it with (default ipopt-watertap; e.g. ipopt_v2_presolve for PrOMMiS flowsheets whose main() uses IDAES ipopt_v2)"},
     "tracks": {"type": "array", "items": {"enum": ["square", "optimize"]}, "uniqueItems": true, "minItems": 1, "description": "tracks this problem defines (default: square, plus optimize if there is an optimize section). Use [\"optimize\"] for a flowsheet with no usable square problem; its optimize cases then start from the initialized state."},
     "entry": {

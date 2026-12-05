@@ -16,7 +16,7 @@
 
 ``get_v2_solver`` follows ``ipoptv2.get_solver`` from multiperiod_ccro_analysis, with
 one deliberate change: Pounce's internal retries are set to ``yes`` (the benchmark
-measures Pounce with its robustness features on, PLAN.md section 4), where the
+measures Pounce with its robustness features on), where the
 original turns them off.
 
 Scaling modes:

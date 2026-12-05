@@ -1,4 +1,4 @@
-"""Uno adapters (PLAN.md section 4): Ipopt-like and filterSQP-like presets, each with
+"""Uno adapters: Ipopt-like and filterSQP-like presets, each with
 presolve off and on, plus WaterTAP-Jacobian-scaled variants.
 
 How a solve runs:

@@ -21,6 +21,7 @@ SOLVERS = ["ipopt-watertap", "ipopt_v2", "ipopt_v2_presolve", "ipopt_v2_wtscale"
 def m2_run(tmp_path_factory):
     root = tmp_path_factory.mktemp("m2")
     settings = RunSettings(problems=["test.toy", "watertap.ro_erd", "watertap.gac"], solvers=SOLVERS,
+                           tracks=["square", "optimize"],  # cold: see test_m11_os_cold
                            time_limit_s=300, timeout_margin_s=300)
     return run_benchmark(settings, root / "out", root / "cache", log=lambda *_: None)
 

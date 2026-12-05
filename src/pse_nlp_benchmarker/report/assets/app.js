@@ -93,15 +93,29 @@
     });
   }
 
-  // package selector (overview): <select data-package-select> toggles [data-scope] blocks
-  function attachPackages() {
-    document.querySelectorAll("select[data-package-select]").forEach(function (sel) {
-      function apply() {
-        document.querySelectorAll("[data-scope]").forEach(function (blk) {
-          blk.hidden = blk.getAttribute("data-scope") !== sel.value;
+  // scope selectors (overview): problems x start
+  function attachScopes() {
+    // <select data-scope-select="package|start"> show the [data-scope-block] whose data-<name> match every selector
+    var sels = document.querySelectorAll("select[data-scope-select]");
+    function apply() {
+      document.querySelectorAll("[data-scope-block]").forEach(function (blk) {
+        var ok = true;
+        sels.forEach(function (sel) {
+          if (blk.getAttribute("data-" + sel.getAttribute("data-scope-select")) !== sel.value) ok = false;
         });
-      }
-      sel.addEventListener("change", apply); apply();
+        blk.hidden = !ok;
+      });
+    }
+    sels.forEach(function (sel) { sel.addEventListener("change", apply); });
+    if (!sels.length) {  // no selectors: show the first block only
+      document.querySelectorAll("[data-scope-block]").forEach(function (blk, i) { blk.hidden = i > 0; });
+    } else { apply(); }
+  }
+
+  // OS selector: <select data-os-select> options are the same page in each OS's site
+  function attachOsSelect() {
+    document.querySelectorAll("select[data-os-select]").forEach(function (sel) {
+      sel.addEventListener("change", function () { window.location.href = sel.value; });
     });
   }
 
@@ -124,7 +138,8 @@
     document.querySelectorAll(".chart[data-chart]").forEach(attachChart);
     document.querySelectorAll(".chart.bars").forEach(attachBars);
     attachVariants();
-    attachPackages();
+    attachScopes();
+    attachOsSelect();
     attachFilters();
   });
 })();

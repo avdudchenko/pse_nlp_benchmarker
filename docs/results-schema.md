@@ -1,9 +1,11 @@
 # Results schema
 
 Each benchmark run writes one `results.json`, validated against
-`src/pse_nlp_benchmarker/schema/results.schema.json`. Monthly runs are stored on the
-`data` branch as `results/YYYY-MM/results.json`, next to `environment.json` and
-`changes.json`. The site's Changes and Trends pages read all of them, so the format has
+`src/pse_nlp_benchmarker/schema/results.schema.json`. A run covers one operating system.
+Scheduled runs are stored on the `data` branch as `results/YYYY-MM/<os>/results.json`
+(`<os>` is `linux`, `macos` or `windows`), next to `environment.json` and `changes.json`.
+Months before M11 hold a single `results/YYYY-MM/results.json`, which readers take as
+the OS it records (Linux, in CI). The site's Changes and Trends pages read all of them, so the format has
 to stay readable over time.
 
 ## Version 1 (frozen at v1.0)
@@ -29,6 +31,10 @@ disappears or a required set changes.
   - Example: `settings.ground_truth`, added in M7. Runs before M7 lack it, and the
     report falls back to `ipopt-watertap`.
   - Example: `verification.max_scaled_residual`, added in M6.
+  - M11 additions: `environment.os` (`linux` / `macos` / `windows`; older runs are read
+    from `environment.platform`), the track value `cold`, `case_info.start` value
+    `cold`, and `case_info.reset_vars` (cold cases: free variables reset to their
+    pre-initialization value). Enum values only widen, so every older file still validates.
 - **Everything else** bumps the version. That covers removing, renaming or retyping a
   field, adding a required field, and changing what a field means. The steps:
   1. Increase `RESULTS_SCHEMA_VERSION` in `runner.py`, `CURRENT` in `migrate.py`, and
@@ -46,7 +52,7 @@ than the code raises a clear error rather than being misread.
 
 ## Reproducing a past run
 
-A month's folder on the `data` branch has everything needed:
+A month's OS folder on the `data` branch (`results/YYYY-MM/<os>/`) has everything needed:
 - `environment.json`: the benchmarker commit (`git_sha`), the tracked package versions,
   and the Ipopt and Pounce executables;
 - `pip-freeze/<problem>.txt`: the full environment of each problem's CI job;
@@ -60,7 +66,7 @@ git checkout <git_sha from environment.json>
 python -m venv .venv && . .venv/bin/activate
 pip install -r pip-freeze/<problem>.txt     # exact versions from that run
 pip install -e . --no-deps
-idaes get-extensions --distro ubuntu2404    # the binaries CI used (Linux)
+idaes get-extensions --distro ubuntu2404    # the binaries CI used on Linux (plain `idaes get-extensions` on macOS / Windows)
 pse-bench run --problems <problem> --solvers <solvers from settings>
 ```
 

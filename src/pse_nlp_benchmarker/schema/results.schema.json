@@ -53,7 +53,8 @@
           "items": {
             "enum": [
               "square",
-              "optimize"
+              "optimize",
+              "cold"
             ]
           }
         },
@@ -180,7 +181,8 @@
         "track": {
           "enum": [
             "square",
-            "optimize"
+            "optimize",
+            "cold"
           ]
         },
         "step": {
@@ -380,6 +382,7 @@
               "enum": [
                 "initialized",
                 "solved",
+                "cold",
                 null
               ]
             },
@@ -388,6 +391,10 @@
                 "integer",
                 "null"
               ]
+            },
+            "reset_vars": {
+              "type": "integer",
+              "description": "cold start: free variables put back at their pre-initialization value"
             },
             "decision_vars": {
               "type": "array",

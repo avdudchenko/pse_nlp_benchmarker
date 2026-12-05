@@ -196,6 +196,27 @@ def _retries(log, report) -> dict:
     }
 
 
+def _var_values(m) -> dict:
+    """Value of every variable on ``m``, by fully qualified name."""
+    from pyomo.environ import Var
+
+    return {v.name: v.value for v in m.component_data_objects(Var, descend_into=True)}
+
+
+def _reset_free_vars(m, values: dict) -> int:
+    """Set each unfixed variable that ``values`` names back to that value (None
+    included: the solver then picks its own start). Fixed variables keep theirs.
+    Returns the number of variables reset."""
+    from pyomo.environ import Var
+
+    n = 0
+    for v in m.component_data_objects(Var, descend_into=True):
+        if not v.fixed and v.name in values:
+            v.set_value(values[v.name], skip_validation=True)
+            n += 1
+    return n
+
+
 def prepare_case(cfg, spec: dict):
     """Assemble the model for one (track, step) case.
 
@@ -224,7 +245,16 @@ def prepare_case(cfg, spec: dict):
         ensure_benchmark_block(m, cfg)
         apply_section(m, cfg, cfg.square, "square")
 
-    if not cfg.needs_solved_state(track, step):
+    if track == "cold":
+        # cold start: the square/base problem (fixed values, params and active
+        # constraints from the initialized state) with every free variable put back
+        # at the value the setup steps leave it, i.e. before any initialization
+        cold_values: dict = {}
+        m, timings = restore_model(cfg, paths["initialized"], before_restore=lambda b: cold_values.update(_var_values(b)))
+        square_section(m)
+        info["reset_vars"] = _reset_free_vars(m, cold_values)
+        info["start"] = "cold"
+    elif not cfg.needs_solved_state(track, step):
         m, timings = restore_model(cfg, paths["initialized"])
         square_section(m)
         info["start"] = "initialized"
@@ -240,7 +270,7 @@ def prepare_case(cfg, spec: dict):
         # base case: record the target's base value / mismatch without running the
         # step's apply section (continuation asks for it, to start from the stepped form)
         info["step"] = apply_step(m, cfg, track, "base", run_apply=bool(spec.get("step_apply_at_base")))
-    if track == "square":
+    if track in ("square", "cold"):
         info["dof"] = check_square(m)
     else:
         from pse_nlp_benchmarker.problems.apply import SectionInfo

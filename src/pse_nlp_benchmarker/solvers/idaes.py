@@ -1,4 +1,4 @@
-"""``ipopt-idaes``: IDAES's default solver as it ships (PLAN.md section 4, M10).
+"""``ipopt-idaes``: IDAES's default solver as it ships.
 
 ``idaes.core.solvers.get_solver()`` with no arguments, used unmodified. In IDAES 2.13 that
 is the legacy Pyomo ``ipopt`` interface with IDAES's configured defaults

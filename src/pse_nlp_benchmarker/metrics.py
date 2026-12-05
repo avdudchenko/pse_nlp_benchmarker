@@ -2,7 +2,7 @@
 
 After the solution is loaded, constraint residuals and bound violations are measured
 on the *unscaled* model, so the benchmark doesn't rely on the solver's own claim of
-success (PLAN.md section 6).
+success.
 
 Relative measures:
 

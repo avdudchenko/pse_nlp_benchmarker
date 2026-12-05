@@ -1,12 +1,13 @@
 name: Set up the benchmark environment
 description: >
   Python 3.12, the package with WaterTAP, PrOMMiS, the IDAES examples, Pounce and Uno, the system libraries the
-  IDAES binaries need, and the IDAES binaries (Ipopt + MA27, PyNumero). Fails loudly
-  if Ipopt is missing. Run on ubuntu-24.04: the IDAES binaries are built per
-  distribution, and `idaes get-extensions` exits 0 even on an unsupported platform.
+  IDAES binaries need, and the IDAES binaries (Ipopt + MA27, PyNumero). Runs on Linux (ubuntu-24.04), macOS
+  (macos-26, arm64) and Windows (windows-2022); each OS is benchmarked separately. Fails loudly if
+  Ipopt is missing: `idaes get-extensions` exits 0 even on an unsupported platform. Pounce and Uno are optional
+  per OS: if a wheel doesn't exist for the runner, the job warns and their cases report solver_unavailable.
 inputs:
   extras:
-    description: pip extras to install
+    description: pip extras to install (the core; pounce and uno are installed separately when listed)
     default: "test,watertap,prommis,pounce,uno"
 runs:
   using: composite
@@ -16,13 +17,23 @@ runs:
         python-version: "3.12"
         cache: pip
 
-    - name: System libraries the IDAES binaries link against
+    - name: System libraries the IDAES binaries link against (Linux)
+      if: runner.os == 'Linux'
       shell: bash
       run: sudo apt-get update -q && sudo apt-get install -y -q libgfortran5 libgomp1 liblapack3 libblas3
 
     - name: Install package
       shell: bash
-      run: pip install -e ".[${{ inputs.extras }}]"
+      env:
+        EXTRAS: ${{ inputs.extras }}
+      run: |
+        core=$(echo "$EXTRAS" | tr ',' '\n' | { grep -v -x -e pounce -e uno || true; } | paste -sd, -)
+        if [ -n "$core" ]; then pip install -e ".[${core}]"; else pip install -e .; fi
+        for opt in pounce uno; do
+          if echo ",$EXTRAS," | grep -q ",$opt,"; then
+            pip install -e ".[$opt]" || echo "::warning::pip install .[$opt] failed on $RUNNER_OS; its solver configs will report solver_unavailable"
+          fi
+        done
 
     # The IDAES example flowsheets are plain modules; the package's own dependencies are
     # Jupyter (for the notebooks), which the benchmark doesn't need.
@@ -33,13 +44,23 @@ runs:
     - name: Install IDAES binaries
       shell: bash
       run: |
-        idaes get-extensions --distro ubuntu2404 --verbose
-        test -x "$(idaes bin-directory)/ipopt" || { echo "::error::IDAES binaries not installed"; exit 1; }
+        if [ "$RUNNER_OS" = "Linux" ]; then
+          idaes get-extensions --distro ubuntu2404 --verbose   # built per distribution
+        else
+          idaes get-extensions --verbose
+        fi
+        bin="$(idaes bin-directory)"
+        # Linux/macOS: ipopt; Windows: ipopt.exe (steps run with -eo pipefail, so test each name directly)
+        if [ ! -x "$bin/ipopt" ] && [ ! -f "$bin/ipopt.exe" ]; then
+          echo "::error::IDAES binaries not installed in $bin"; ls -la "$bin" || true; exit 1
+        fi
+        echo "$bin" >> "$GITHUB_PATH"
 
     - name: Show environment
       shell: bash
       run: |
-        "$(idaes bin-directory)/ipopt" --version
+        ipopt --version
+        python -c "import platform; print(platform.platform())"
         python -c "import pyomo.environ, idaes.core; from pyomo.contrib.pynumero.asl import AmplInterface; print('PyNumero ASL available:', AmplInterface.available())"
         python -c "import pyomo_pounce; pyomo_pounce.check_binary()" || true
         python -c "import unopy; print('Uno', unopy.VERSION_MAJOR, unopy.VERSION_MINOR, unopy.VERSION_PATCH)" || true

@@ -819,8 +819,10 @@ time, so each change can be attributed to the right package.
 
 `benchmark.yml`:
 
-- **Triggers:** `schedule: cron "0 6 1 * *"` (monthly) and `workflow_dispatch`, with
-  inputs for a problem subset or pinned versions.
+- **Triggers:** `schedule: cron "0 6 1 */2 *"` (every two months since M11; monthly
+  before) and `workflow_dispatch`, with inputs for a problem, solver or OS subset.
+- **OS matrix (M11):** every run job is (problem × OS) on `ubuntu-24.04`, `macos-26` and
+  `windows-2022`; see M11.
 - **Steps:**
   1. Install the latest releases and run `idaes get-extensions` (for MA27).
   2. Capture the environment.
@@ -1698,6 +1700,73 @@ with IDAES's own default solver.
 
 **Open:** the first full CI run with the IDAES problems.
 
+### M11 — Cold start and per-OS runs (implemented, 2026-12-04; first CI run pending)
+
+**Goal:** find OS-specific problems that degrade a solver or change its behavior (e.g.
+WaterTAP flowsheets are known to need better scaling on Linux than on Windows), and
+measure how solvers do without initialization. Solver-option benchmarking (L1) is on the
+back burner.
+
+**Decisions (owner, 2026-12-04):**
+- **OSes are separate runs, never pooled or ranked.** Linux, macOS and Windows each run
+  the full matrix, scored against their own ground truth. The site has one complete set
+  of pages per OS with a global switch in the header; Linux is the neutral default. The
+  package selector stays on the overview (and on the cold page).
+- An **OS differences** page lists, case by case, what differs between OSes: verified on
+  some OSes only, or iterations differing by 2× or more (and at least 5). It also shows
+  the versions per OS, because pip can resolve differently per OS. Nothing is
+  aggregated across OSes.
+- **Cadence:** all three OSes every two months (`0 6 1 */2 *`), replacing the monthly
+  run.
+- **Cold start = square only.** A `cold` track (step `base` only): the square/base
+  problem from an uninitialized point. The worker restores the initialized state (so
+  fixed values, params and active constraints are exactly square/base's), applies the
+  square section, then puts every free variable back at the value the build + `setup`
+  steps left it (captured before the restore; `case_info.reset_vars` counts them).
+  - Why not the setup steps alone (first version): the config check (2026-12-04)
+    showed 5 flowsheets whose `initialize` fixes specifications (feed state, unit
+    design specs: nf, nf_with_bypass, dye_desalination, ion_exchange,
+    subcritical_boiler: 12-24 DOF without it) and prommis.uky, whose `add_costing`
+    creates Params valued from the solved flows. Setup-only was a different problem.
+  - Scoring: the cold target is the square/base problem, which the ground truth
+    solved from the initialized point. So a cold group is scored whenever square/base
+    is, with evidence `ground truth (initialized start)` when the ground truth fails
+    cold. Every verified cold solution, the ground truth's included, is compared with
+    the square/base ground-truth solution, so agreement flags a different local
+    solution.
+  - Without a square/base reference in the run, the step rule applies (ground truth
+    directly, else any solver).
+  - Cold cases need the initialized state, like the other tracks.
+  - Kept apart: overview, steps, presolve, hard cases, retries and trends count only
+    the initialized tracks. The matrix and problem pages show cold cases, and the Cold
+    start page has its own rates, profiles and a cold-vs-initialized table.
+  - A config can opt out with `"cold_start": false` (reason in `notes.cold_start`).
+  - Config check: a cold case that doesn't build into a square problem fails the
+    check; a ground truth that fails cold is listed as `COLD`, not a failure.
+
+**Done:**
+- Config (`cold_start`, `cold` track), worker (cold assembly), runner (cold scoring),
+  config check (`COLD` lines). Results schema: `cold` track and `case_info.start`,
+  `environment.os` (additive).
+- `environment.os`, `run_os` (falls back to `platform`); `merge` refuses shards from
+  more than one OS.
+- History per OS (`load_history(..., os_id=)`), with pre-M11 months read as their
+  recorded OS; `changes` compares with the same OS only; trends leave out cold.
+- Site: `pse-bench report <dir per OS>...` builds `site/<os>/` and a root redirect;
+  header OS switch; `cold.html`; `os.html`. `pse-bench latest` copies each OS's latest
+  run (with logs) from the data branch, so a run covering only some OSes keeps the
+  others on the site (`pages.yml` uses it too).
+- CI: setup action for all three runners (apt and `--distro` on Linux only; Pounce and
+  Uno optional per OS, so their cases report `solver_unavailable` where no wheel
+  exists); benchmark workflow plan → run (problem × OS) → merge (per OS) → publish →
+  deploy; data layout `results/YYYY-MM/<os>/`; unit tests on all three OSes.
+
+**Open:**
+- First CI run on macOS and Windows: whether `idaes get-extensions` provides working
+  binaries on `macos-26` (arm64) and which Pounce / Uno wheels install on each runner.
+- Job time on macOS/Windows runners against the 330-minute limit (the slowest IDAES
+  problems take about 60 minutes locally on Windows).
+
 ### Later milestones (after v1.0)
 
 **L1 — Solver-option benchmarking.**
@@ -1722,9 +1791,7 @@ with IDAES's own default solver.
 - It reverts one changed dependency at a time.
 - It reports which package caused each change.
 
-**L3 — Cold-start track.**
-- Solve straight from `build` + `setup`, with no initialization.
-- Shown as a separate track, so it doesn't mix with the initialized results.
+**L3 — Cold-start track.** Done in M11 (square only).
 
 **L4 — Licensed-solver tier.**
 - CONOPT and KNITRO, run only when a license secret is configured.
@@ -1780,7 +1847,8 @@ with IDAES's own default solver.
 
 - ModelState lives in this repo as a minimal copy (`pse_nlp_benchmarker.state`).
 - Steps go in one direction, from easy to hard.
-- The cold-start track is deferred to the "later" phase.
+- The cold-start track (deferred to the "later" phase at first) is done in M11, square only.
+- Each OS is a separate run, never pooled or ranked (M11); Linux is the site's default.
 - Solver-option benchmarking (pivtol and similar options) is added to the "later" phase.
 
 ### Still open

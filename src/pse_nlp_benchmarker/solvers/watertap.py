@@ -1,4 +1,4 @@
-"""``ipopt-watertap``: the ground truth (PLAN.md section 4).
+"""``ipopt-watertap``: the ground truth.
 
 WaterTAP's own ``get_solver()``, used unmodified. The only options added are the
 benchmark's instrumentation (log file, ``print_user_options``, time limit).
