@@ -9,10 +9,11 @@ Two stages, each a ModelState JSON:
   If the ground truth can't solve the base square problem, the solved state is not
   written, and those cases are reported as ``state_failed``.
 
-Cache layout: ``<cache_dir>/<problem id>/<package>-<version>/<stage>.json``.
+Cache layout: ``<cache_dir>/<problem id>/<package>-<version>/<stage>-<fingerprint>.json``.
 The package version is part of the path, so a new flowsheet release never reuses a
-stale state. The structure hash stored inside the state catches any other mismatch
-when it is restored.
+stale state. The fingerprint covers the config, the benchmark's own hook code and the
+Pyomo / IDAES versions (see :func:`state_fingerprint`). The structure hash stored
+inside the state catches any other mismatch when it is restored.
 
 Command line (used by the runner, so each expensive build runs in its own process)::
 
@@ -44,20 +45,54 @@ def default_cache_dir() -> Path:
     return Path(os.environ.get("PSE_BENCH_STATE_CACHE", DEFAULT_CACHE_DIR))
 
 
+def _base_versions() -> dict:
+    from importlib.metadata import PackageNotFoundError, version
+
+    out = {}
+    for dist in ("pyomo", "idaes-pse"):
+        try:
+            out[dist] = version(dist)
+        except PackageNotFoundError:
+            out[dist] = None
+    return out
+
+
+def _hooks_digest(cfg: ProblemConfig) -> str | None:
+    """Hash of every hook source file, if the config's entry uses the benchmark's hooks.
+    Hooks import shared helpers (``hda_common``, ...), so the whole package is hashed:
+    editing any hook rebuilds the states of the problems that use hooks."""
+    calls = [cfg.module] + [c.function for c in [cfg.build, *cfg.steps]]
+    if not any(c and c.startswith("pse_nlp_benchmarker.") for c in calls):
+        return None
+    root = Path(__file__).resolve().parents[1] / "problems" / "hooks"
+    h = hashlib.sha256()
+    for f in sorted(root.rglob("*.py")):
+        h.update(f.relative_to(root).as_posix().encode())
+        h.update(f.read_bytes().replace(b"\r\n", b"\n"))  # same hash on Windows checkouts
+    return h.hexdigest()[:12]
+
+
 def state_fingerprint(cfg: ProblemConfig, stage: str) -> str:
     """Hash of the config content a cached state depends on.
 
-    * initialized: the entry module, build call and steps.
+    * initialized: the entry module, build call and entry steps; the source of the
+      benchmark's hook modules, when the config uses any; and the Pyomo and
+      idaes-pse versions (every flowsheet is built on them, while the cache
+      directory is keyed on the flowsheet package's version only).
     * solved: those, plus the ``square`` section and ``params``.
 
     Editing any of these invalidates the cache automatically. Other parts of a
-    config (steps, optimize, key outputs) don't affect cached states.
+    config (the ``step`` section, optimize, key outputs) don't affect cached states.
     """
     content = {
         "module": cfg.module,
         "build": [cfg.build.function, cfg.build.kwargs],
         "steps": [[s.function, s.kwargs, s.kind] for s in cfg.steps],
+        "versions": _base_versions(),
     }
+    hooks = _hooks_digest(cfg)
+    if hooks:
+        content["hooks"] = hooks
     if stage == "solved":
         content.update(square=cfg.square, params=cfg.params)
         if cfg.ground_truth != GROUND_TRUTH:  # the solved state is the ground truth's solution

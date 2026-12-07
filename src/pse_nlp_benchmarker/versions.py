@@ -36,6 +36,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from pse_nlp_benchmarker.migrate import SchemaVersionError, migrate_results
+from pse_nlp_benchmarker.report.data import counted
 
 ITER_RTOL = 0.10
 
@@ -226,7 +227,7 @@ def trends(runs: list[tuple[str, dict]]) -> dict:
     series = {s: [] for s in solvers}
     rates = {s: [] for s in solvers}
     for _, r in runs:
-        cs = [c for c in r.get("cases", []) if c.get("scored") is not False and c.get("track") != "cold"]
+        cs = [c for c in r.get("cases", []) if counted(c) and c.get("track") != "cold"]
         for s in solvers:
             mine = [c for c in cs if c["solver"] == s]
             n_ok = sum(bool(c.get("verified_solved")) for c in mine)

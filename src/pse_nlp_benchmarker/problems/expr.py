@@ -137,9 +137,23 @@ def parse_expression(text: str, resolve: Callable[[str], object], kind: str = "a
     return w.visit(w.tree)
 
 
+_PLACEHOLDER = None
+
+
+def _placeholder():
+    """A free variable on a scratch model: references stand for it while checking
+    syntax, so ``log({a} - {b})`` builds an expression instead of evaluating log(0)."""
+    global _PLACEHOLDER
+    if _PLACEHOLDER is None:
+        m = pyo.ConcreteModel(name="syntax_check")
+        m.x = pyo.Var()
+        _PLACEHOLDER = m
+    return _PLACEHOLDER.x
+
+
 def check_syntax(text: str, kind: str = "any") -> list[str]:
     """Validate an expression without a model. Returns its references."""
-    w = _Walker(text, resolve=lambda name: 1.0)
+    w = _Walker(text, resolve=lambda name: _placeholder())
     if kind == "relational" and not _is_relational(w.tree):
         raise ConfigError(f"Constraint {text!r} must be a comparison (<=, >=, ==)")
     if kind == "numeric" and _is_relational(w.tree):

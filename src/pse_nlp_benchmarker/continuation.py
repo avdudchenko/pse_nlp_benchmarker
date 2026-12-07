@@ -33,7 +33,7 @@ DEFAULTS = {"initial_substeps": 8, "min_fraction": 1.0 / 512, "max_solves": 60, 
 
 
 def run_continuation(spec: dict) -> dict:
-    from pse_nlp_benchmarker.metrics import objective_value, verify_solution
+    from pse_nlp_benchmarker.metrics import objective_value, prime_external_functions, verify_solution
     from pse_nlp_benchmarker.problems.apply import key_outputs, set_target, step_target
     from pse_nlp_benchmarker.problems.config import load_problem
     from pse_nlp_benchmarker.solvers import get_adapter
@@ -61,12 +61,16 @@ def run_continuation(spec: dict) -> dict:
         comp, v0, v1 = step_target(m, cfg, spec["track"], spec["step"])
         out.update(target=comp.name, base_value=v0, target_value=v1)
         adapter = get_adapter(cfg.ground_truth)
+        if not adapter.available():
+            out.update(status="solver_unavailable", error=f"{cfg.ground_truth} is not installed")
+            return out
+        prime_external_functions(m)  # before any PyNumero use, as in the worker
         good = ModelState.capture(m)
         frac, h = 0.0, 1.0 / opts["initial_substeps"]
         ver = None
         while frac < 1.0 - 1e-12:
             remaining = budget - (time.perf_counter() - t0)
-            if out["solves"] >= opts["max_solves"] or remaining <= 1.0 or h < opts["min_fraction"]:
+            if out["solves"] >= opts["max_solves"] or remaining <= 1.0:
                 break
             trial = min(1.0, frac + h)
             set_target(comp, v0 + (v1 - v0) * trial)
@@ -90,6 +94,8 @@ def run_continuation(spec: dict) -> dict:
             else:
                 good.restore(m)
                 h /= 2
+                if h < opts["min_fraction"]:  # only a failed solve gives up; clipping to the end doesn't
+                    break
         out["status"] = "feasible" if frac >= 1.0 - 1e-12 else "not_reached"
         if out["status"] == "feasible":
             out["verification"] = ver

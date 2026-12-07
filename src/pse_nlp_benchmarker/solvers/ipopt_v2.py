@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import contextlib
 import traceback
+from pathlib import Path
 
 import numpy as np
 import pyomo.environ as pyo
@@ -212,10 +213,16 @@ class IpoptV2(SolverAdapter):
             out.writer_config = dict(writer_config)
             results = solver.solve(model)
             out.termination = str(results.solver.termination_condition)
-        except Exception:
+        except Exception as exc:
             out.requested_options = out.requested_options or dict(options)
             out.writer_config = out.writer_config or dict(writer_config)
             out.exception = traceback.format_exc()
+            log = Path(log_path)
+            if (self.presolve and type(exc).__name__ == "NoSolutionError"
+                    and (not log.exists() or log.stat().st_size == 0)):
+                # Ipopt never ran: the NL writer's linear presolve proved the constraints
+                # infeasible, and the legacy wrapper raises on loading the missing solution
+                out.termination = "provenInfeasible"
         return out
 
 

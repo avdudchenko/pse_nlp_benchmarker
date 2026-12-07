@@ -48,7 +48,9 @@ from .data import (
     VARIANT_LABELS,
     VARIANTS,
     Report,
+    _median,
     cell_state,
+    counted,
     family_and_variant,
     family_label,
     family_slots,
@@ -58,6 +60,8 @@ from .data import (
     solver_sort_key,
     package_of,
 )
+
+REPO_URL = "https://github.com/avdudchenko/pse_nlp_benchmarker"
 
 NAV = [
     ("index.html", "Overview"),
@@ -151,8 +155,13 @@ class SiteBuilder:
         run = self.r.results
         # OS selector, at the top of every page: each OS is its own site, so it opens the same page there
         if len(self.os_list) > 1:
+            def target(o):  # a problem page only exists where that OS's run has the problem
+                if filename.startswith("problems/") and filename[len("problems/"):-len(".html")] not in self.os_runs[o].problems:
+                    return "index.html"
+                return filename
+
             opts = "".join(
-                f'<option value="{up}../{e(o)}/{e(filename)}"{" selected" if o == self.os else ""}>{e(os_label(o))}</option>'
+                f'<option value="{up}../{e(o)}/{e(target(o))}"{" selected" if o == self.os else ""}>{e(os_label(o))}</option>'
                 for o in self.os_list)
             os_switch = ('<div class="filters os-switch"><label>Operating system <select data-os-select>'
                          f'{opts}</select></label><span class="sub">Each OS is a separate run, scored on its own; '
@@ -166,7 +175,8 @@ class SiteBuilder:
 <link rel="stylesheet" href="{up}assets/style.css"></head>
 <body>
 <header class="site"><h1>PSE NLP Benchmark</h1><nav>{nav}</nav>
-<span class="sub">{e(os_label(self.os))} run {e(run.get("run_id"))} · {e(run.get("started_at"))}</span></header>
+<span class="sub">{e(os_label(self.os))} run {e(run.get("run_id"))} · {e(run.get("started_at"))}</span>
+<a class="repo" href="{REPO_URL}">GitHub</a></header>
 <main>
 {os_switch}
 <h2>{e(title)}</h2>
@@ -232,7 +242,7 @@ class SiteBuilder:
     def overview(self):
         r = self.r
         keys = r.case_keys()
-        scored = [c for c in r.cases if c.get("scored") is not False]
+        scored = [c for c in r.cases if counted(c)]
         tiles = [
             ("Problems", len(r.problems)),
             ("Cases (problem × track × step)", len(keys)),
@@ -534,7 +544,7 @@ class SiteBuilder:
         filt = ('<div class="filters">'
                 f'<label>Package <select data-filter="package"><option value="">all</option>{"".join(f"<option>{e(p)}</option>" for p in packages)}</select></label>'
                 f'<label>Problem <select data-filter="problem"><option value="">all</option>{"".join(f"<option>{e(p)}</option>" for p in r.problems)}</select></label>'
-                '<label>Track <select data-filter="track"><option value="">all</option>{"".join(f"<option>{t}</option>" for t in TRACK_ORDER if any(k[1] == t for k in r.case_keys()))}</select></label>'
+                f'<label>Track <select data-filter="track"><option value="">all</option>{"".join(f"<option>{t}</option>" for t in TRACK_ORDER if any(k[1] == t for k in r.case_keys()))}</select></label>'
                 f'<label>Step <select data-filter="step"><option value="">all</option>{"".join(f"<option>{s}</option>" for s in STEP_ORDER)}</select></label>'
                 '</div>')
         head = "<tr><th>Case</th>" + "".join(
@@ -686,8 +696,8 @@ class SiteBuilder:
                  'The problem is exactly square/base (the same fixed values, parameters and active constraints), but '
                  'every free variable starts where the flowsheet&#39;s build and setup steps leave it, before any '
                  'initialization routine runs. That is the start a user without a working initialization gets. '
-                 'Because the problem is the same as square/base, which the ground truth already solved from the '
-                 'initialized point, so a cold case is scored whenever square/base is, and every verified cold solution '
+                 'The ground truth already solved this problem from the initialized point, so a cold case is scored '
+                 'whenever square/base is, and every verified cold solution '
                  'is compared with that initialized-start solution: a disagreement means the solver found a different '
                  'local solution. Cold results are never mixed into the initialized-start numbers.</p>')
         if not r.cases:
@@ -743,7 +753,7 @@ class SiteBuilder:
                     ratios.append(max(c["iterations"], 1) / max(i["iterations"], 1))
             if not (both or only_init or only_cold or neither):
                 continue
-            med = sorted(ratios)[len(ratios) // 2] if ratios else None
+            med = _median(ratios)
             rows.append(f"<tr><td><span class='key-rect s{self.slots.get(s, 0)}'></span> {e(self.labels.get(s, s))}</td>"
                         f"<td class=num>{both}</td><td class=num>{only_init}</td><td class=num>{only_cold}</td>"
                         f"<td class=num>{neither}</td><td class=num>{differs}</td>"
@@ -888,9 +898,9 @@ class SiteBuilder:
                  '<p>Each problem is built and initialized <strong>once</strong>. Its initialized state is stored, and '
                  'every case starts from that state, so all solvers start from the same point.</p></div>')
 
-        b.append(f'<h2>2. Tracks and steps</h2><div class="card"><p>Every problem runs on up to {len(tracks)} '
-                 f'tracks ({", ".join(e(t) for t in tracks)}), each at {len(steps)} steps '
-                 f'({", ".join(e(s) for s in steps)}):</p><ul>'
+        b.append('<h2>2. Tracks and steps</h2><div class="card"><p>Every problem runs on up to three tracks '
+                 f'(square, optimize, cold; this run: {", ".join(e(t) for t in tracks)}). Square and optimize run at '
+                 f'{len(steps)} steps ({", ".join(e(s) for s in steps)}), cold at the base step only:</p><ul>'
                  '<li><strong>square</strong>: the flowsheet\'s simulation with zero degrees of freedom.</li>'
                  '<li><strong>optimize</strong>: the flowsheet\'s optimization problem, e.g. minimum levelized cost. '
                  'Some flowsheets have no usable square problem and run this track only.</li>'

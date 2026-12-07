@@ -78,6 +78,16 @@ def parse_pounce_report(path) -> dict | None:
             )
     if stats.get("dual_divergence_retry_promoted"):
         retries.append({"strategy": "dual_divergence_retry", "promoted": True})
+    # after a local-infeasibility verdict Pounce re-solves through a "second opinion"
+    # ladder (scaling, mu strategy, perturbed start, presolve, ...), recorded apart from
+    # ``statistics``: one record per rung tried, after the base solve
+    so = d.get("second_opinion") or {}
+    rung_iters = so.get("rung_iteration_counts") or []
+    for i, rung in enumerate(so.get("tried") or []):
+        retries.append({"strategy": f"second_opinion:{rung}", "promoted": None,
+                        "base_status": so.get("base_status"), "base_iterations": so.get("base_iteration_count"),
+                        "retry_status": None, "retry_iterations": rung_iters[i] if i < len(rung_iters) else None,
+                        "detail": {}})
     return {
         "schema": d.get("schema"),
         "status": (d.get("solution") or {}).get("status"),
@@ -86,6 +96,10 @@ def parse_pounce_report(path) -> dict | None:
         "restoration_calls": stats.get("restoration_calls"),
         "linear_solver": (d.get("linear_solver") or {}).get("solver_name"),
         "retries": retries,
+        # whole run (base + every rung) when the ladder ran; the log misses rungs that
+        # print no iteration block (square_system_lm)
+        "total_iterations": so.get("total_iteration_count"),
+        "total_wall_time_s": so.get("total_wallclock_secs"),
         "solver": (d.get("fair_metadata") or {}).get("solver"),
     }
 

@@ -112,6 +112,9 @@ def run_case(spec: dict) -> dict:
         log = read_ipopt_log(log_path)
         result["log_path"] = LOG_FILE if log.found else None
         result["iterations"] = log.iterations  # total over all attempts
+        rep_total = (outcome.report or {}).get("total_iterations")
+        if rep_total is not None and rep_total > (log.iterations or 0):
+            result["iterations"] = rep_total  # Pounce's second-opinion ladder, rungs the log can't count
         result["retries"] = _retries(log, outcome.report)
         result["solver_time_s"] = log.solver_time_s
         result["termination_message"] = log.exit_message
@@ -153,9 +156,14 @@ def run_case(spec: dict) -> dict:
         "time_limit_option": outcome.time_limit_option,
         "unused": unused_options,
     }
+    if status is None and adapter.log_family == "ipopt" and not log.exit_message:
+        # no solver run to log: the NL writer's linear presolve settled it (every variable
+        # eliminated, or the constraints proven infeasible), and Pyomo reports that directly
+        status = _termination_status(outcome.termination)
     if outcome.exception:
         result["error"] = outcome.exception
-        if status is None:
+        if status is None or status in ("optimal", "acceptable"):
+            # a failure after a logged success (e.g. the solution didn't load) isn't a solve
             status = "solver_error"
     if status is None:
         status = "solver_error"
@@ -175,6 +183,17 @@ def run_case(spec: dict) -> dict:
     result["objective"] = objective_value(m)
     result["key_outputs"] = key_outputs(m, cfg)
     return result
+
+
+def _termination_status(termination: str | None) -> str | None:
+    """Status from a Pyomo termination condition (legacy ``optimal`` / ``infeasible`` or
+    contrib ``TerminationCondition.convergenceCriteriaSatisfied`` / ``provenInfeasible``)."""
+    t = (termination or "").lower()
+    if "optimal" in t or "convergencecriteriasatisfied" in t:
+        return "optimal"
+    if "infeasible" in t:
+        return "infeasible"
+    return None
 
 
 def _retries(log, report) -> dict:
@@ -225,6 +244,7 @@ def prepare_case(cfg, spec: dict):
     variables, unfixed step target, ...).
     """
     from pse_nlp_benchmarker.problems.apply import (
+        CaseSetupError,
         apply_section,
         apply_step,
         check_optimize,
