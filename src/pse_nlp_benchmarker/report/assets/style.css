@@ -86,6 +86,7 @@ header.site {
 header.site h1 { font-size: 18px; margin: 0; font-weight: 600; }
 header.site nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 header.site nav a { color: var(--text-secondary); text-decoration: none; padding: 2px 0; }
+header.site a.repo { margin-left: auto; color: var(--text-secondary); }
 header.site nav a[aria-current="page"] { color: var(--text-primary); font-weight: 600; border-bottom: 2px solid var(--text-primary); }
 main { max-width: 1180px; margin: 0 auto; padding: 16px; }
 h2 { font-size: 17px; font-weight: 600; margin: 28px 0 4px; }

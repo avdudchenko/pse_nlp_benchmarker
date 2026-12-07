@@ -47,6 +47,12 @@ _EXIT_STATUS = [
     ("Converged to a point of local infeasibility", "infeasible"),
     ("Problem has inconsistent variable bounds", "infeasible"),
     ("Problem has too few degrees of freedom", "infeasible"),
+    ("Not Enough Degrees of Freedom", "infeasible"),  # Pounce's wording of the line above
+    ("Problem has only fixed variables and constraints are infeasible", "infeasible"),
+    ("Presolve detected the feasible region is empty", "infeasible"),  # Pounce
+    # a square problem has no objective to optimize: a feasible point is its solution
+    ("Feasible point for square problem found", "optimal"),
+    ("Feasible Point Found", "optimal"),  # Pounce
     ("Maximum Number of Iterations Exceeded", "max_iter"),
     ("Maximum CPU time exceeded", "time_limit"),
     ("Maximum wallclock time exceeded", "time_limit"),

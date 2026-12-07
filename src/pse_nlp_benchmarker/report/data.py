@@ -114,6 +114,12 @@ def family_label(fam: str) -> str:
     return dict(FAMILIES).get(fam, fam)
 
 
+def counted(c: dict) -> bool:
+    """Whether a case counts in the aggregates: scored, and the solver was installed.
+    A solver with no wheel on an OS reports ``solver_unavailable``; that is not a failure."""
+    return c.get("scored") is not False and c.get("status") != "solver_unavailable"
+
+
 def cell_state(c: dict) -> str:
     """Matrix cell category: verified / unverified (claimed success, failed the check) /
     failed / setup (build/state/config) / unscored / unavailable."""
@@ -194,7 +200,7 @@ class Report:
         return out
 
     def scored(self, solver: str | None = None) -> list[dict]:
-        return [c for c in self.cases if c.get("scored") is not False and (solver is None or c["solver"] == solver)]
+        return [c for c in self.cases if counted(c) and (solver is None or c["solver"] == solver)]
 
     def unscored_keys(self) -> list[tuple]:
         return [k for k in self.case_keys() if any(c.get("scored") is False for c in self.by_key()[k].values())]
@@ -251,7 +257,7 @@ class Report:
             t = {}
             for s in solvers:
                 c = row.get(s)
-                if c is None or c.get("scored") is False or c.get("status") == "solver_unavailable":
+                if c is None or not counted(c):
                     continue
                 v = c.get("iterations") if metric == "iterations" else c.get("wall_time_s")
                 t[s] = (max(float(v), 1.0) if metric == "iterations" else max(float(v), 1e-6)) \
@@ -296,12 +302,12 @@ class Report:
         ratios = []
         for k in self.case_keys():
             a, b = bk[k].get(base), bk[k].get(other)
-            if a is None or b is None or a.get("scored") is False:
+            if a is None or b is None or not counted(a) or not counted(b):
                 continue
             va, vb = a["verified_solved"], b["verified_solved"]
             if va and vb:
                 both += 1
-                if a["iterations"] and b["iterations"] is not None:
+                if a["iterations"] is not None and b["iterations"] is not None:
                     ratios.append(max(b["iterations"], 1) / max(a["iterations"], 1))
             elif va:
                 only_base += 1
@@ -334,7 +340,7 @@ class Report:
         rows = []
         for s in self.solvers:
             # a solver is not scored on the hard cases of problems it is the ground truth for
-            mine = [k for k in keys if self.ground_truth(k[0]) != s]
+            mine = [k for k in keys if self.ground_truth(k[0]) != s and bk[k].get(s) is not None and counted(bk[k][s])]
             if not mine:
                 continue
             solved = [k for k in mine if bk[k].get(s, {}).get("verified_solved")]

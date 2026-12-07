@@ -35,7 +35,7 @@ from importlib import resources
 from pathlib import Path
 
 from pse_nlp_benchmarker.environment import capture_environment
-from pse_nlp_benchmarker.problems.config import STEP_SIZES, TRACKS, load_problem
+from pse_nlp_benchmarker.problems.config import COLD, STEP_SIZES, TRACKS, load_problem
 from pse_nlp_benchmarker.state.cache import GROUND_TRUTH, state_path
 from pse_nlp_benchmarker.state.model_state import ModelState, StateMismatchError
 from pse_nlp_benchmarker.worker import RESULT_FILE, base_result
@@ -100,6 +100,9 @@ def run_subprocess(args: list[str], out_path: Path, timeout_s: float) -> tuple[i
         except subprocess.TimeoutExpired:
             _kill_tree(proc)
             return None, True, time.perf_counter() - t
+        except BaseException:  # Ctrl+C / cancel: the child is in its own process group, so stop it too
+            _kill_tree(proc)
+            raise
 
 
 def _tail(path: Path, n: int = 40) -> str:
@@ -199,7 +202,9 @@ def _rel_diff(a, b) -> float:
 
 def _agreement(c: dict, ref_outputs: dict, ref_objective, reference: str, rtol: float) -> dict:
     mine = c.get("key_outputs") or {}
-    outputs = {name: _rel_diff(mine.get(name), ref_val) for name, ref_val in (ref_outputs or {}).items()}
+    # an output the reference itself couldn't evaluate (None) can't be compared
+    outputs = {name: _rel_diff(mine.get(name), ref_val) for name, ref_val in (ref_outputs or {}).items()
+               if ref_val is not None}
     if ref_objective is not None:
         outputs["objective"] = _rel_diff(c.get("objective"), ref_objective)
     worst = max(outputs.values(), default=0.0)
@@ -383,7 +388,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             continuation = None
             gt = next((c for c in group if c["solver"] == cfg.ground_truth), None)
             if step != "base" and gt is not None and not gt["verified_solved"] and gt["status"] not in (
-                    "build_failed", "state_failed", "config_failed") and settings.continuation:
+                    "build_failed", "state_failed", "config_failed", "solver_unavailable") and settings.continuation:
                 log(f"  {problem}/{track}/{step}: ground truth failed directly; trying continuation ...")
                 continuation = run_continuation_subprocess(
                     {**spec, "case_dir": str((out_dir / "cases" / _safe(problem) / track / step / "x").resolve())},
@@ -394,7 +399,8 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             if track == "cold":
                 reference = next((c for c in cases if c["problem"] == problem and c["track"] == "square"
                                   and c["step"] == "base" and c["solver"] == cfg.ground_truth), None)
-            score_group(group, settings.agreement_rtol, step=step, continuation=continuation,
+            # cold has only a base step, but without a reference it follows the step rule
+            score_group(group, settings.agreement_rtol, step=COLD if track == COLD else step, continuation=continuation,
                         ground_truth=cfg.ground_truth, reference=reference)
             for result in group:
                 log(_summary_line(result))

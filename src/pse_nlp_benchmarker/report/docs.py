@@ -52,7 +52,8 @@ FAMILY_NOTES: dict[str, tuple[str, str, str]] = {
     ),
     "pounce_v2": (
         "<code>pyomo-pounce</code> v2 interface (a subclass of Pyomo's Ipopt v2 class)",
-        "Pounce, an interior-point solver derived from Ipopt, with its FERAL linear solver. Its internal "
+        "<a href=\"https://github.com/jkitchin/pounce\">Pounce</a>, an interior-point solver derived from "
+        "Ipopt, with its <a href=\"https://github.com/jkitchin/feral\">FERAL</a> linear solver. Its internal "
         "retries are on: when a solve fails, it re-solves with a different barrier strategy, a perturbed "
         "start or other recovery steps, and returns the best attempt.",
         "Whether Pounce's built-in robustness features solve cases Ipopt fails. The Pounce retries page "

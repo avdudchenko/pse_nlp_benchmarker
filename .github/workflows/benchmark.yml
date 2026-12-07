@@ -94,7 +94,7 @@ jobs:
             [ -n "$IN_OS" ] && oses="$IN_OS"
             publish="$IN_PUBLISH"
           fi
-          plan=$(pse-bench plan "${args[@]}" 2>/dev/null | tail -1)
+          plan=$(pse-bench plan "${args[@]}" | tail -1)  # stderr stays in the log
           echo "$plan" | python -m json.tool
           echo "problems=$(echo "$plan" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["problems"]))')" >> "$GITHUB_OUTPUT"
           echo "solvers=$(echo "$plan" | python -c 'import json,sys; print(json.load(sys.stdin)["solvers_csv"])')" >> "$GITHUB_OUTPUT"
@@ -150,7 +150,7 @@ jobs:
 
   merge:
     needs: [plan, run]
-    if: always() && needs.plan.result == 'success'
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -211,7 +211,7 @@ jobs:
 
   publish:
     needs: [plan, merge]
-    if: always() && needs.plan.result == 'success'
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # push to the data branch
@@ -325,6 +325,9 @@ jobs:
     needs: [plan, publish]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
+    concurrency:  # shared with pages.yml, so two deploys never race
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
