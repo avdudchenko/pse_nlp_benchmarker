@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import shutil
 from importlib import resources
 from pathlib import Path
@@ -62,6 +63,26 @@ from .data import (
 )
 
 REPO_URL = "https://github.com/avdudchenko/pse_nlp_benchmarker"
+_HOOK_REF = re.compile(r"pse_nlp_benchmarker\.problems\.hooks\.([A-Za-z0-9_.]+)")
+
+
+def source_links(pid: str) -> list[tuple[str, str]]:
+    """GitHub links to a problem's JSON config and the benchmark hook modules it calls."""
+    from pse_nlp_benchmarker.problems.config import _path_for_id, config_root
+
+    try:
+        path = _path_for_id(pid)
+        text = path.read_text(encoding="utf-8")
+    except Exception:
+        return []
+    blob = f"{REPO_URL}/blob/main/src/pse_nlp_benchmarker/problems/"  # same layout installed or not
+    links = [("Config", f"{blob}configs/{pid.replace('.', '/', 1)}.json")]
+    hooks = config_root().parent / "hooks"
+    for mod in dict.fromkeys(_HOOK_REF.findall(text)):
+        parts = mod.split(".")
+        if hooks.joinpath(*parts).with_suffix(".py").exists():
+            links.append((f"Hooks ({parts[-1]}.py)", f"{blob}hooks/{'/'.join(parts)}.py"))
+    return links
 
 NAV = [
     ("index.html", "Overview"),
@@ -571,7 +592,12 @@ class SiteBuilder:
             size = sizes[0] if sizes else {}
             parts = [f'<p class="sub">{e(pid)} · {len(keys)} cases · model size {e(size.get("n_vars"))} variables, '
                      f'{e(size.get("n_cons"))} constraints, {e(size.get("nnz_jac"))} Jacobian nonzeros '
-                     f'(square base problem)</p>', self.state_key()]
+                     f'(square base problem)</p>']
+            src = source_links(pid)
+            if src:
+                parts.append('<p class="sub source">' + " · ".join(
+                    f'<a href="{e(url)}">{e(label)}</a>' for label, url in src) + "</p>")
+            parts.append(self.state_key())
             for k in keys:
                 _, t, st = k
                 gt = bk[k].get(r.ground_truth(pid))

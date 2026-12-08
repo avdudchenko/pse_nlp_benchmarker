@@ -125,3 +125,15 @@ def test_cache_key_follows_hook_code(monkeypatch):
     plain_before = cache.state_fingerprint(plain, "initialized")
     monkeypatch.setattr(cache, "_base_versions", lambda: {"pyomo": "9.9", "idaes-pse": "9.9"})
     assert cache.state_fingerprint(plain, "initialized") != plain_before  # a Pyomo/IDAES upgrade rebuilds
+
+
+@pytest.mark.unit
+def test_problem_page_links_config_and_hooks():
+    from pse_nlp_benchmarker.report.build import REPO_URL, source_links
+
+    base = f"{REPO_URL}/blob/main/src/pse_nlp_benchmarker/problems/"
+    assert source_links("prommis.diafiltration") == [
+        ("Config", base + "configs/prommis/diafiltration.json"),
+        ("Hooks (diafiltration.py)", base + "hooks/prommis/diafiltration.py")]
+    assert source_links("watertap.ro_erd") == [("Config", base + "configs/watertap/ro_erd.json")]
+    assert source_links("missing.problem") == []
