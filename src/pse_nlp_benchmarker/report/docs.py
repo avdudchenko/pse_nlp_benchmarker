@@ -64,12 +64,13 @@ FAMILY_NOTES: dict[str, tuple[str, str, str]] = {
         "Uno, a unified nonlinear optimization framework, with its Ipopt-like preset: a primal-dual "
         "interior-point method with a filter line search. Linear algebra is the MUMPS solver bundled in the "
         "wheel. It uses its own gradient-based function scaling.",
-        "An independent implementation of Ipopt's algorithm on the identical problem.",
+        "Whether an independent implementation of Ipopt's algorithm gets the same results on the identical problem.",
     ),
     "uno_filtersqp": (
         "<code>unopy</code> on the same .nl file, evaluated through PyNumero's AmplNLP",
         "Uno with its filterSQP-like preset: a trust-region sequential quadratic programming method with a "
-        "filter, solving QP subproblems with BQPD. An active-set method, unlike the interior-point solvers.",
+        "filter, solving QP subproblems with BQPD. Unlike the other solvers here, it is an active-set method, "
+        "not an interior-point one.",
         "Whether an SQP method behaves differently on these flowsheets, especially from a nearby solution "
         "(the step cases).",
     ),
