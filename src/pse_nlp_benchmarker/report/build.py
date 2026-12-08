@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import shutil
 from importlib import resources
 from pathlib import Path
@@ -62,6 +63,26 @@ from .data import (
 )
 
 REPO_URL = "https://github.com/avdudchenko/pse_nlp_benchmarker"
+_HOOK_REF = re.compile(r"pse_nlp_benchmarker\.problems\.hooks\.([A-Za-z0-9_.]+)")
+
+
+def source_links(pid: str) -> list[tuple[str, str]]:
+    """GitHub links to a problem's JSON config and the benchmark hook modules it calls."""
+    from pse_nlp_benchmarker.problems.config import _path_for_id, config_root
+
+    try:
+        path = _path_for_id(pid)
+        text = path.read_text(encoding="utf-8")
+    except Exception:
+        return []
+    blob = f"{REPO_URL}/blob/main/src/pse_nlp_benchmarker/problems/"  # same layout installed or not
+    links = [("Config", f"{blob}configs/{pid.replace('.', '/', 1)}.json")]
+    hooks = config_root().parent / "hooks"
+    for mod in dict.fromkeys(_HOOK_REF.findall(text)):
+        parts = mod.split(".")
+        if hooks.joinpath(*parts).with_suffix(".py").exists():
+            links.append((f"Hooks ({parts[-1]}.py)", f"{blob}hooks/{'/'.join(parts)}.py"))
+    return links
 
 NAV = [
     ("index.html", "Overview"),
@@ -281,7 +302,7 @@ class SiteBuilder:
         out = []
         if sels:
             out.append('<div class="filters scope-bar">' + "".join(sels) +
-                       '<span class="sub">Switch the solved-rate chart and the performance profiles below.</span></div>')
+                       '<span class="sub">These switch the solved-rate chart and the performance profiles below.</span></div>')
         for start, rr in starts:
             for scope in scopes:
                 pkg = None if scope == "all" else scope
@@ -436,8 +457,8 @@ class SiteBuilder:
         body = ('<p class="sub">Each variant against the same solver\'s main config on the same cases. '
                 '"Only main" means the main config solved a case the variant did not, and the reverse for '
                 '"only variant". The iteration ratio is variant ÷ main, over cases both solved; below 1 means the '
-                'variant needed fewer iterations. WaterTAP-scaling rows are expected to track ipopt-watertap '
-                'closely.</p>'
+                'variant needed fewer iterations. WaterTAP-scaling rows use the same scaling as ipopt-watertap, so '
+                'they should track it closely.</p>'
                 '<div class="card table-wrap"><table><thead><tr><th>Solver</th><th>Variant</th><th class=num>Both solved</th>'
                 '<th class=num>Only main</th><th class=num>Only variant</th><th class=num>Neither</th>'
                 '<th class=num>Median iteration ratio</th><th class=num>Fewer / same / more iterations</th></tr></thead><tbody>'
@@ -471,8 +492,7 @@ class SiteBuilder:
         intro = ('<p class="sub">Step cases that the problem&#39;s ground truth (ipopt-watertap, or the solver the '
                  'flowsheet&#39;s own package uses) fails to solve directly, but whose target is feasible in practice: '
                  'the ground truth reaches it by continuation (walking from the solved base point in small substeps), '
-                 'or another solver reaches a verified solution. These are the cases where a better solver shows. '
-                 'Solutions are compared with the continuation solution when there is one.</p>')
+                 'or another solver reaches a verified solution. Solutions are compared with the continuation solution when there is one.</p>')
         if not keys:
             body = intro + '<div class="card">No hard cases in this run: the ground truth solved every step directly.</div>'
         else:
@@ -571,7 +591,12 @@ class SiteBuilder:
             size = sizes[0] if sizes else {}
             parts = [f'<p class="sub">{e(pid)} · {len(keys)} cases · model size {e(size.get("n_vars"))} variables, '
                      f'{e(size.get("n_cons"))} constraints, {e(size.get("nnz_jac"))} Jacobian nonzeros '
-                     f'(square base problem)</p>', self.state_key()]
+                     f'(square base problem)</p>']
+            src = source_links(pid)
+            if src:
+                parts.append('<p class="sub source">' + " · ".join(
+                    f'<a href="{e(url)}">{e(label)}</a>' for label, url in src) + "</p>")
+            parts.append(self.state_key())
             for k in keys:
                 _, t, st = k
                 gt = bk[k].get(r.ground_truth(pid))
@@ -695,7 +720,7 @@ class SiteBuilder:
         intro = ('<p class="sub">A cold start solves each problem&#39;s square/base case from an uninitialized point. '
                  'The problem is exactly square/base (the same fixed values, parameters and active constraints), but '
                  'every free variable starts where the flowsheet&#39;s build and setup steps leave it, before any '
-                 'initialization routine runs. That is the start a user without a working initialization gets. '
+                 'initialization routine runs. A user whose initialization fails starts from this point. '
                  'The ground truth already solved this problem from the initialized point, so a cold case is scored '
                  'whenever square/base is, and every verified cold solution '
                  'is compared with that initialized-start solution: a disagreement means the solver found a different '
@@ -770,8 +795,8 @@ class SiteBuilder:
     def os_page(self):
         """Cases whose outcome differs between OS runs. Never pooled or ranked."""
         intro = ('<p class="sub">The benchmark runs separately on each operating system, and each run is scored against '
-                 'its own ground truth on that OS. This page does not rank operating systems or combine their results. '
-                 'It lists the cases whose outcome differs between OSes, so problems specific to one OS stand out: for '
+                 'its own ground truth on that OS. This page lists the cases whose outcome differs between OSes, '
+                 'without ranking the OSes or combining their results, so problems specific to one OS stand out: for '
                  'example a flowsheet whose scaling is good enough on one OS but not on another, or a solver build that '
                  'behaves differently. Use the OS switch in the header to see each run in full.</p>')
         if len(self.os_runs) < 2:
@@ -879,7 +904,7 @@ class SiteBuilder:
                           f"<td>{', '.join(e(p) for p in ps)}</td></tr>" for g, ps in gts.items())
         n_cases = len(r.case_keys())
         b = []
-        b.append('<p class="sub">This page summarizes how a run works. Numbers on it come from this run\'s settings.</p>')
+        b.append('<p class="sub">The numbers on this page come from this run\'s settings.</p>')
         b.append('<div class="card"><h3>Goal</h3><p>Find solvers and solver settings that solve process-engineering '
                  'flowsheets (WaterTAP, PrOMMiS) that the packages\' own solver fails on, without losing reliability on '
                  'the problems it already solves. Reliability is measured first, then effort (iterations), and wall time '
@@ -895,7 +920,7 @@ class SiteBuilder:
                  'simulation, its optimization (decision variables, constraints, objective), the step targets, and the '
                  'key outputs to compare. Small hooks cover logic JSON can\'t express; they stay faithful to the '
                  'upstream code. Flowsheets that can\'t be made to work are listed as excluded on the overview.</p>'
-                 '<p>Each problem is built and initialized <strong>once</strong>. Its initialized state is stored, and '
+                 '<p>Each problem is built and initialized once. Its initialized state is stored, and '
                  'every case starts from that state, so all solvers start from the same point.</p></div>')
 
         b.append('<h2>2. Tracks and steps</h2><div class="card"><p>Every problem runs on up to three tracks '
@@ -910,8 +935,8 @@ class SiteBuilder:
                  '<li><strong>base</strong> solves the problem as written, from the initialized state.</li>'
                  '<li><strong>small / medium / large</strong> move one key design parameter (water recovery, feed '
                  'flow, an effluent target, an acid strength...) further from the base value, starting from the solved '
-                 'base point. That is how these models are used in sweeps and design studies, and the large steps are '
-                 'meant to be hard.</li></ul>'
+                 'base point, the way sweeps and design studies use these models. The large steps are meant to be '
+                 'hard.</li></ul>'
                  f'<p>One case is one (problem, track, step). This run has {n_cases} cases, each solved by every '
                  f'solver config.</p></div>')
 
@@ -951,8 +976,8 @@ class SiteBuilder:
                  'truth solves it directly; it reaches it by <strong>continuation</strong> (adaptive substeps from the '
                  'base point); or any solver in the run reaches a verified solution. A case with no evidence is '
                  '<strong>unscored</strong>: no solver is counted on it.</p>'
-                 '<p>A <strong>hard case</strong> is a scored case the ground truth fails directly. Those are what the '
-                 'benchmark is looking for: see <a href="hard.html">Hard cases</a>. A solver isn\'t scored on the hard '
+                 '<p>A <strong>hard case</strong> is a scored case the ground truth fails directly. The benchmark looks '
+                 'for solvers that solve them: see <a href="hard.html">Hard cases</a>. A solver isn\'t scored on the hard '
                  'cases of problems it is the ground truth for.</p></div>')
 
         b.append(f'<h2>6. Reading the results</h2><div class="card"><ul>'
