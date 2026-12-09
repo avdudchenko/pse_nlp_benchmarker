@@ -21,10 +21,10 @@ pandas==3.1.2
 parameter-sweep==0.2.0
 pillow==13.0.0
 Pint==0.24.4
-platformdirs==4.14.9
+platformdirs==4.14.10
 pounce-solver==0.20.0
 prommis==1.1.0
--e git+https://github.com/avdudchenko/pse_nlp_benchmarker@d251034522e7e18ab3f38ed3148f6bb2d738d4ff#egg=pse_nlp_benchmarker
+-e git+https://github.com/avdudchenko/pse_nlp_benchmarker@f5d22825cd450c0359073135630fac05c16c1116#egg=pse_nlp_benchmarker
 pydantic==2.14.4
 pydantic_core==2.50.5
 pyomo==6.11.0
