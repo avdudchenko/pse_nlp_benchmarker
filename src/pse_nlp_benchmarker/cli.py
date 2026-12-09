@@ -70,7 +70,7 @@ def _settings(args, problems=None, solvers=None):
         solvers=solvers,
         tracks=_split(getattr(args, "tracks", None)) or cfg.get("tracks") or list(TRACKS),
         steps=_split(getattr(args, "steps", None)) or cfg.get("steps") or list(STEP_SIZES),
-        time_limit_s=float(time_limit if time_limit is not None else d.get("time_limit_s", 900)),
+        time_limit_s=float(time_limit if time_limit is not None else d.get("time_limit_s", 600)),
         timeout_margin_s=float(d.get("timeout_margin_s", 300)),
         state_timeout_s=float(d.get("state_timeout_s", 3600)),
         residual_tol=float(d.get("residual_tol", 1e-6)),
@@ -117,7 +117,7 @@ def cmd_state_build(args) -> int:
     d = cfg.get("defaults", {})
     settings = RunSettings(problems=problems, solvers=[], rebuild_state=True,
                            state_timeout_s=float(d.get("state_timeout_s", 3600)),
-                           time_limit_s=float(d.get("time_limit_s", 900)))
+                           time_limit_s=float(d.get("time_limit_s", 600)))
     logs = Path("results") / "local" / "state-logs"
     rc = 0
     for p in problems:

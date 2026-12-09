@@ -3,7 +3,7 @@
 schema_version: 1
 
 defaults:
-  time_limit_s: 900        # per-case solver limit (max_wall_time, or max_cpu_time on Ipopt < 3.14)
+  time_limit_s: 600        # per-case solver limit (max_wall_time, or max_cpu_time on Ipopt < 3.14)
   timeout_margin_s: 300    # extra time for build + restore + verify before the runner kills a worker
   state_timeout_s: 3600    # limit for building one problem's initialized or solved state
   residual_tol: 1.0e-6     # relative residual / bound-violation threshold for "verified solved"
