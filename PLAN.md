@@ -697,7 +697,7 @@ Every adapter returns the same RunResult. It contains:
 - **Isolation:** each (problem, track, step, solver) case runs in its own subprocess
   (`python -m pse_nlp_benchmarker.worker`). This gives a hard timeout and contains
   crashes to one case.
-- **Limits:** a per-case limit (default 900 s), passed both to the solver
+- **Limits:** a per-case limit (default 600 s), passed both to the solver
   (`max_wall_time`) and to the subprocess. The iteration limit is high (e.g. 3000), so the
   time limit is what normally stops a run.
 - **Logs:** full solver logs are kept per case and linked from the site.

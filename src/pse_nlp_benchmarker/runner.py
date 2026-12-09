@@ -49,7 +49,7 @@ class RunSettings:
     solvers: list[str]
     tracks: list[str] = field(default_factory=lambda: list(TRACKS))
     steps: list[str] = field(default_factory=lambda: list(STEP_SIZES))
-    time_limit_s: float = 900.0
+    time_limit_s: float = 600.0
     timeout_margin_s: float = 300.0  # build + restore + verify, on top of the solver limit
     state_timeout_s: float = 3600.0
     residual_tol: float = 1e-6

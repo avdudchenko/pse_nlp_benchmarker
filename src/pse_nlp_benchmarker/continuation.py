@@ -49,7 +49,7 @@ def run_continuation(spec: dict) -> dict:
            "solves": 0, "total_iterations": 0, "wall_time_s": None, "verification": None, "key_outputs": None,
            "objective": None, "error": None, "settings": opts}
     t0 = time.perf_counter()
-    budget = float(spec.get("time_limit_s", 900.0))
+    budget = float(spec.get("time_limit_s", 600.0))
     tol = float(spec.get("residual_tol", 1e-6))
     floor = float(spec.get("residual_abs_floor", 1e-8))
     atol = float(spec.get("residual_abs_tol", 1e-10))
