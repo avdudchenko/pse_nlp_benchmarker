@@ -260,7 +260,15 @@ jobs:
           done
           git add -A
           git commit -q -m "Sweep $SWEEP ($STAGE, $RUN_ID, $(ls ../merged | paste -sd, -))"
-          git push -q origin data
+          # Sweeps run concurrently (one concurrency group per sweep) and each writes only
+          # results/sweeps/<sweep>/, so a rejected push is resolved by rebasing and retrying.
+          for attempt in 1 2 3 4 5; do
+            git push -q origin data && exit 0
+            echo "push rejected (attempt $attempt), rebasing on the latest data branch"
+            sleep $((attempt * 10))
+            git fetch -q origin data && git rebase -q origin/data
+          done
+          echo "could not push to the data branch"; exit 1
 
   site:
     needs: publish

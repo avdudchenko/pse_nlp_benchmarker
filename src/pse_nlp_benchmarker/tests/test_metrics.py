@@ -105,3 +105,18 @@ def test_pyomo_fallback_applies_abs_tol():
     assert verify_solution(_small_model(3.5e-13, 0.0), method="pyomo")["passed"]
     # the fallback has no Jacobian, so its scale floor is 1: 1e-5 absolute fails tol=1e-6
     assert not verify_solution(_small_model(1e-5, 0.0), method="pyomo")["passed"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("method", ["pyomo", "auto"])
+def test_constraint_undefined_at_point_fails_cleanly(method):
+    # honor_original_bounds can return x exactly on a bound where a body divides by it
+    import pyomo.environ as pyo
+
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(bounds=(0, 10), initialize=0.0)
+    m.y = pyo.Var(initialize=1.0)
+    m.c = pyo.Constraint(expr=m.y == 1 / m.x)
+    v = verify_solution(m, method=method)
+    assert not v["passed"]
+    assert v["worst_constraint"] == "c"

@@ -204,7 +204,10 @@ def _verify_pyomo(m, abs_tol: float = DEFAULT_ABS_TOL) -> dict:
     n_cons = 0
     for c in m.component_data_objects(pyo.Constraint, active=True, descend_into=True):
         n_cons += 1
-        body = pyo.value(c.body, exception=False)
+        try:
+            body = pyo.value(c.body, exception=False)
+        except (ArithmeticError, ValueError):   # e.g. 1/x at x == 0: undefined at this point
+            body = None
         lb = pyo.value(c.lower, exception=False) if c.has_lb() else None
         ub = pyo.value(c.upper, exception=False) if c.has_ub() else None
         if body is None or (isinstance(body, float) and math.isnan(body)):
