@@ -1,0 +1,22 @@
+id: scaling
+title: NLP scaling
+description: >-
+  The base configs use gradient-based scaling on top of the model's own scaling factors:
+  a constraint whose largest gradient exceeds nlp_scaling_max_gradient (100) is scaled
+  down to it, never below nlp_scaling_min_value (1e-8).
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [square, optimize, cold]
+confirm_top: 2
+screen: [idaes.hda_distillation, idaes.hda_flash, idaes.subcritical_boiler, prommis.diafiltration,
+         prommis.diafiltration_cascade, prommis.ix_freundlich, prommis.mixer_settler, watertap.bsm2,
+         watertap.ion_exchange, watertap.nf, watertap.oaro]
+variants:
+  maxgrad_10:
+    description: Gradient-based scaling to a maximum gradient of 10 (default 100).
+    options: {nlp_scaling_max_gradient: 10}
+  maxgrad_1e3:
+    description: Gradient-based scaling to a maximum gradient of 1000 (default 100).
+    options: {nlp_scaling_max_gradient: 1000}
+  minval_1e-4:
+    description: Smallest gradient-based scaling factor 1e-4 (default 1e-8).
+    options: {nlp_scaling_min_value: 1.0e-4}

@@ -106,12 +106,37 @@ them.
 
 ## Add an options variant
 
-A variant is the same solver with some options changed. For Ipopt v2 that is one more
-`IpoptV2(...)` entry in `solvers/ipopt_v2.py` with `options={...}`, plus its row in
-`solvers/options.py`. The linear-solver configs (`ipopt_v2_ma57`, ...) are built
-that way. Name it after its family, so it pairs with the family's default on the site.
-Systematic option studies (pivot tolerances, barrier strategies) are planned as later
-milestone L1, with named variants defined in `benchmarks.yaml`.
+An options variant is a base config with some solver options changed. Variants live in
+sweep files, `src/pse_nlp_benchmarker/sweeps/<sweep>.yaml` (the format is in
+`sweeps/__init__.py`). A variant with tag `T` of base config `B` has the id `B+T`, for
+example `ipopt_v2_presolve+bp_1e-8`. That id resolves everywhere: in `pse-bench run
+--solvers`, in a worker, and under `solvers:` in `benchmarks.yaml`. Its expected options
+are the base's with the variant's on top, so the options check needs no new row. Only
+configs that take solver options (Ipopt v2 and Pounce) support variants.
+
+To add one:
+
+1. Add it under `variants:` in a sweep file (or add a new sweep file). Tags are unique
+   across all sweeps. Use `extends:` to build on another variant and `only:` to limit it
+   to some bases.
+2. Run `pse-bench sweep preflight <sweep>`. It solves the toy problem with every variant,
+   which catches an option name or value the solver rejects.
+3. Run the sweep in stages with the `sweep` workflow (or `pse-bench sweep run`):
+   - **screen**: every variant on the sweep's screening set, on Linux;
+   - **confirm**: the best variants on every problem, on all three OSes.
+
+   `pse-bench sweep rank` and the site's Options page compare each variant with its base.
+4. **Promote** a variant only when it passes the promotion rule on every OS: on square
+   and optimize it gains at least one case and loses none, no new disagreements on any
+   track, and no net loss on cold starts. Promotion is a pull request that adds the
+   variant's id to `solvers:` in `benchmarks.yaml`.
+
+`pse-bench sweep screen-set <run dirs>` proposes screening sets from earlier runs (logs
+extracted, e.g. by `pse-bench latest`).
+
+The linear-solver configs (`ipopt_v2_ma57`, ...) predate sweeps: they are full configs
+in `solvers/ipopt_v2.py` with rows in `solvers/options.py`. A new config of that kind
+names itself after its family, so it pairs with the family's default on the site.
 
 ## Results schema
 

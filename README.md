@@ -120,6 +120,26 @@ config):
 pse-bench state build
 ```
 
+### Option sweeps
+
+A sweep tests variants of a base config with some solver options changed, such as a
+smaller bound push (`src/pse_nlp_benchmarker/sweeps/*.yaml`). A variant's id is
+`<base>+<tag>`, for example `ipopt_v2_presolve+bp_1e-8`, and it works anywhere a solver
+id does.
+
+```bash
+pse-bench sweep list                                   # sweeps and their variants
+pse-bench sweep preflight bound_push                   # every variant on the toy problem
+pse-bench sweep run bound_push --stage screen          # every variant on the screening set
+pse-bench sweep rank results/local/sweep-bound_push-screen-<timestamp>
+pse-bench sweep run bound_push --stage confirm --from-screen <screen dir>   # the best, everywhere
+```
+
+In CI, the `sweep` workflow runs the stages: screen on Linux, then confirm on all three
+OSes. It stores each stage's latest run on the `data` branch and rebuilds the site. A
+variant that passes the promotion rule on every OS joins the monthly run through a pull
+request that adds it to `benchmarks.yaml` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
 ### Report site
 
 Build the static report for a run, then open `site/index.html`. No server is needed,
@@ -146,6 +166,8 @@ The site has these pages:
 - **Cold start:** each solver's cold start against its own initialized start, and the
   cold-start case table. Its rates and profiles are on the Overview (Start: cold start).
 - **Pounce retries.**
+- **Options:** solver-option variants (for example a smaller bound push) against their
+  base config, from the option sweeps and from any variant promoted to the monthly run.
 - **Results matrix:** filterable by package, problem, track and step.
 - **Problems:** one page per problem, with solver logs.
 - **Changes** and **Trends:** changes since the previous run, and solved rates over

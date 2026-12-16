@@ -1,0 +1,18 @@
+id: objective_scaling
+title: Objective scaling
+description: >-
+  Cost objectives can be very large or very small next to the constraints. A square
+  problem has no objective to scale, so this sweep runs the optimize track only.
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [optimize]
+confirm_top: 1
+screen: [idaes.hda_distillation, idaes.hda_flash, idaes.subcritical_boiler, prommis.diafiltration,
+         prommis.diafiltration_cascade, prommis.ix_freundlich, prommis.mixer_settler, watertap.bsm2,
+         watertap.ion_exchange, watertap.nf, watertap.oaro]
+variants:
+  obj_1e-2:
+    description: Objective scaled by 1e-2 (obj_scaling_factor, default 1).
+    options: {obj_scaling_factor: 1.0e-2}
+  obj_1e2:
+    description: Objective scaled by 100 (obj_scaling_factor, default 1).
+    options: {obj_scaling_factor: 100}

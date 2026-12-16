@@ -200,6 +200,10 @@ class IpoptV2(SolverAdapter):
         self.description = description
         self.options = dict(options or {})  # extra solver options (options variants, tests)
 
+    def with_options(self, id, options, description):
+        return IpoptV2(id, presolve=self.presolve, scaling=self.scaling, description=description,
+                       options={**self.options, **options})
+
     def solve(self, model, log_path, time_limit_s):
         options, time_opt = ipopt_instrumentation(log_path, time_limit_s)
         options = {**self.options, **options}

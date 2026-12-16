@@ -1769,7 +1769,10 @@ back burner.
 
 ### Later milestones (after v1.0)
 
-**L1 — Solver-option benchmarking.**
+**L1 — Solver-option benchmarking.** Implemented (2026-12-15); see
+[option_sweep_plan.md](option_sweep_plan.md). Variants are defined in sweep files
+(`sweeps/*.yaml`) rather than `benchmarks.yaml`, and run in screen / confirm stages by
+the `sweep` workflow. The original outline:
 - Named option variants defined in `benchmarks.yaml`, such as
   `ipopt_v2_presolve+pivtol_1e-4`. Candidate options:
   - pivoting: `ma27_pivtol`, `ma27_pivtolmax`

@@ -1,0 +1,41 @@
+id: barrier
+title: Barrier strategy and multiplier initialization
+description: >-
+  The base configs use the monotone (Fiacco-McCormick) barrier update and the default
+  multiplier initialization. The adaptive strategy picks mu each iteration from an
+  oracle; the initialization variants change the first multiplier estimates.
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [square, optimize, cold]
+confirm_top: 2
+screen: [idaes.hda_distillation, idaes.hda_flash, idaes.subcritical_boiler, prommis.diafiltration,
+         prommis.diafiltration_cascade, prommis.ix_freundlich, prommis.mixer_settler, watertap.bsm2,
+         watertap.ion_exchange, watertap.nf, watertap.oaro]
+variants:
+  mu_adaptive:
+    description: Adaptive barrier update, quality-function oracle (the default oracle).
+    options: {mu_strategy: adaptive, mu_oracle: quality-function}
+  mu_adaptive+probing:
+    description: Adaptive barrier update, Mehrotra's probing oracle.
+    options: {mu_strategy: adaptive, mu_oracle: probing}
+  mu_adaptive+loqo:
+    description: Adaptive barrier update, LOQO's centrality oracle.
+    options: {mu_strategy: adaptive, mu_oracle: loqo}
+  mu_adaptive+kkt_error:
+    description: Adaptive barrier update with KKT-error globalization (default obj-constr-filter).
+    extends: mu_adaptive
+    options: {adaptive_mu_globalization: kkt-error}
+  bmult_mu:
+    description: Ipopt only (Pounce refuses it). Bound multipliers start at mu_init / distance to bound.
+    only: [ipopt_v2_presolve]
+    options: {bound_mult_init_method: mu-based}
+  cmult_0:
+    description: >-
+      No least-squares estimate for the constraint multipliers: they start at zero
+      (constr_mult_init_max 0, default 1000).
+    options: {constr_mult_init_max: 0}
+  lsq_duals:
+    description: >-
+      Ipopt only (Pounce 0.20 refuses it: its equality multipliers are always
+      least-squares initialized). All multipliers start from a least-squares estimate.
+    only: [ipopt_v2_presolve]
+    options: {least_square_init_duals: yes}

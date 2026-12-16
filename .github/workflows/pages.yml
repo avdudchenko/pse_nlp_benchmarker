@@ -2,9 +2,11 @@ name: pages
 
 # Rebuild and redeploy the site from the latest results on the `data` branch, without
 # re-running the benchmark (e.g. after a change to the report code). Each OS shows its
-# own latest run.
+# own latest run; the Options page shows the stored sweep runs (results/sweeps/).
+# sweep.yml calls it after publishing a sweep run.
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -30,7 +32,8 @@ jobs:
       - name: Build the site from each OS's latest results
         run: |
           dirs=$(pse-bench latest data/results --out runs)          # runs/<os>/, logs extracted
-          pse-bench report $dirs --out site --history data/results  # one site per OS; changes + trends per OS
+          # one site per OS; changes + trends per OS; Options page from the sweep runs (if any)
+          pse-bench report $dirs --out site --history data/results --sweeps data/results/sweeps
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/

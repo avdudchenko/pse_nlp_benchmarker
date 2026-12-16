@@ -7,8 +7,14 @@
     pse-bench config scaffold <module> --id <package.name> [--run] [--out PATH]
     pse-bench plan [--problems ...] [--solvers ...]      # JSON for the CI job matrix
     pse-bench merge <shard dirs...> --out DIR [--expect-problems ...]
-    pse-bench report <results dir> [--out site]
+    pse-bench report <results dir> [--out site] [--sweeps DIR]
     pse-bench list
+    pse-bench sweep list                                  # option sweeps and their variants
+    pse-bench sweep plan <sweep> --stage screen|confirm [--variants ...] [--from-screen DIR]
+    pse-bench sweep run <sweep> --stage screen|confirm [--variants ...] [--from-screen DIR] [--out DIR]
+    pse-bench sweep preflight [sweep ...]                 # every variant on the toy problem
+    pse-bench sweep screen-set <run dirs...>              # Phase 0: screening sets from past runs
+    pse-bench sweep rank <run dirs...>                    # rank variants; promotion rule per OS
 """
 
 from __future__ import annotations
@@ -280,7 +286,7 @@ def cmd_changes(args) -> int:
 def cmd_report(args) -> int:
     from pse_nlp_benchmarker.report import build_site
 
-    index = build_site(args.results, args.out, history=args.history)
+    index = build_site(args.results, args.out, history=args.history, sweeps=args.sweeps)
     print(f"report written to {index.parent} (open {index})")
     return 0
 
@@ -337,6 +343,184 @@ def cmd_latest(args) -> int:
         print(f"latest {os_id}: {month} ({src})", file=sys.stderr)
         dirs.append(dst.as_posix())
     print(" ".join(dirs))
+    return 0
+
+
+# ------------------------------------------------------------------------------ sweeps
+def _sweep_plan(args) -> dict:
+    """Resolve a sweep stage into problems, solvers and tracks (``sweep plan`` / ``sweep run``)."""
+    from pse_nlp_benchmarker.sweeps import get_sweep
+    from pse_nlp_benchmarker.sweeps.analysis import rank, select_top
+
+    sweep = get_sweep(args.sweep)
+    cfg = load_benchmarks_yaml(args.config)
+    problems = _split(getattr(args, "problems", None))
+    if not problems:
+        problems = list(sweep.screen) if args.stage == "screen" and sweep.screen else list(cfg.get("problems") or [])
+    tags = _split(getattr(args, "variants", None))
+    ids = _split(getattr(args, "ids", None))
+    if ids:
+        allowed = set(sweep.variant_ids())
+        bad = [i for i in ids if i not in allowed]
+        if bad:
+            raise SystemExit(f"--ids: not variant configs of sweep {sweep.id}: {bad}")
+        variants = ids
+    elif tags:
+        variants = sweep.variant_ids(tags)
+    elif args.stage == "confirm":
+        if not getattr(args, "from_screen", None):
+            raise SystemExit("confirm stage: give --variants, or --from-screen <screen results dir> to take the best")
+        cases = []
+        for d in _split(args.from_screen):
+            p = Path(d)
+            cases += json.loads(((p / "results.json") if p.is_dir() else p).read_text(encoding="utf-8"))["cases"]
+        top = args.top if getattr(args, "top", None) else sweep.confirm_top
+        ran = {c["solver"] for c in cases}
+        variants = select_top(rank(cases, [v for v in sweep.variant_ids() if v in ran]), top)
+        if not variants:
+            raise SystemExit(f"confirm stage: no variant of {sweep.id} gained cases in the screen results")
+    else:
+        variants = sweep.variant_ids()
+    from pse_nlp_benchmarker.sweeps import split_id
+
+    bases = [b for b in sweep.base if any(split_id(v)[0] == b for v in variants)]
+    solvers = bases + variants
+    return {"sweep": sweep.id, "stage": args.stage, "problems": problems, "solvers": solvers,
+            "solvers_csv": ",".join(solvers), "variants": variants, "variants_csv": ",".join(variants),
+            "tracks": list(sweep.tracks), "tracks_csv": ",".join(sweep.tracks)}
+
+
+def cmd_sweep_list(args) -> int:
+    from pse_nlp_benchmarker.sweeps import load_sweeps
+
+    for s in load_sweeps().values():
+        print(f"{s.id}: {s.title} (bases {', '.join(s.base)}; tracks {', '.join(s.tracks)}; "
+              f"screen {len(s.screen) or 'all'} problems; {len(s.variant_ids())} variant configs)")
+        for v in s.variants.values():
+            only = f" [only {', '.join(v.only)}]" if v.only else ""
+            print(f"  {v.tag:<26} {', '.join(f'{k}={x}' for k, x in v.options.items())}{only}")
+    return 0
+
+
+def cmd_sweep_plan(args) -> int:
+    print(json.dumps(_sweep_plan(args)))
+    return 0
+
+
+def cmd_sweep_run(args) -> int:
+    from pse_nlp_benchmarker.runner import run_benchmark
+    from pse_nlp_benchmarker.solvers import get_adapter
+
+    plan = _sweep_plan(args)
+    settings = _settings(args, problems=plan["problems"], solvers=plan["solvers"])
+    settings.tracks = _split(getattr(args, "tracks", None)) or plan["tracks"]
+    settings.with_ground_truth = True
+    settings.sweep = {"id": plan["sweep"], "stage": plan["stage"], "variants": plan["variants"]}
+    for s in settings.solvers:
+        get_adapter(s)
+    out = _out_dir(args, prefix=f"sweep-{plan['sweep']}-{plan['stage']}-")
+    print(f"sweep {plan['sweep']} ({plan['stage']}): {len(settings.problems)} problem(s) x "
+          f"{len(settings.solvers)} config(s) + ground truths -> {out}")
+    results = run_benchmark(settings, out, args.state_cache)
+    return _print_rank(results["cases"], label=str(out))
+
+
+def _print_rank(cases, label="") -> int:
+    from pse_nlp_benchmarker.sweeps.analysis import rank
+
+    effects = rank(cases)
+    print(f"\n{label}\n{'variant':<48} {'gain':>4} {'lost':>4} {'both':>4} {'it.ratio':>8} {'cold +/-':>8} "
+          f"{'disagr':>6} {'moved b->v':>10}  rule")
+    for e in effects:
+        i, c = e["initialized"], e["cold"]
+        ratio = "-" if i["geomean_iteration_ratio"] is None else f"{i['geomean_iteration_ratio']:.2f}"
+        print(f"{e['variant']:<48} {i['gained']:>4} {i['lost']:>4} {i['both']:>4} {ratio:>8} "
+              f"{'+' + str(c['gained']) + '/-' + str(c['lost']):>8} {i['new_disagreements'] + c['new_disagreements']:>6} "
+              f"{str(i['push_moved_base']) + '->' + str(i['push_moved_variant']):>10}  {'pass' if e['passes_rule'] else '-'}")
+    return 0
+
+
+def cmd_sweep_preflight(args) -> int:
+    """Solve the toy problem with every variant: catches option names or values the
+    solver rejects before a sweep spends CI time on them.
+
+    FAIL (exit 1): the solver rejected the options (solver error or crash) or the options
+    it reports differ from the expected ones. WARN: the solve ran with the right options
+    but didn't reach a verified solution. That is a result the sweep should measure, not a
+    configuration error."""
+    import tempfile
+
+    from pse_nlp_benchmarker.runner import run_benchmark
+    from pse_nlp_benchmarker.solvers import get_adapter
+    from pse_nlp_benchmarker.sweeps import load_sweeps
+
+    sweeps = _split(args.sweeps) or list(load_sweeps())
+    variants = [v for s in sweeps for v in load_sweeps()[s].variant_ids()]
+    unavailable = sorted({v for v in variants if not get_adapter(v).available()})
+    variants = [v for v in variants if v not in unavailable]
+    settings = _settings(args, problems=["test.toy"], solvers=variants)
+    settings.tracks, settings.steps, settings.continuation = ["square"], ["base"], False
+    settings.with_ground_truth = True
+    out = Path(args.out) if args.out else Path(tempfile.mkdtemp(prefix="sweep-preflight-"))
+    print(f"preflight: {len(variants)} variant config(s) on test.toy -> {out}")
+    results = run_benchmark(settings, out, args.state_cache, log=lambda *_: None)
+    bad, warn = [], []
+    for c in results["cases"]:
+        if c["solver"] not in variants:
+            continue
+        chk = c.get("options_check") or {}
+        why = c.get("termination_message") or c.get("status")
+        if c["status"] in ("solver_error", "crash") or not chk.get("ok", True):
+            mism = "; ".join(chk.get("mismatches", []))
+            bad.append(f"FAIL {c['solver']}: {why}{' | ' + mism if mism else ''}")
+        elif not c["verified_solved"]:
+            res = (c.get("verification") or {}).get("max_residual")
+            warn.append(f"WARN {c['solver']}: {why}, not verified (max residual {res})")
+    for v in unavailable:
+        print(f"SKIP {v}: solver not installed here")
+    for line in bad + warn:
+        print(line)
+    print(f"{len(variants) - len(bad)}/{len(variants)} variant configs run with the expected options; "
+          f"{len(warn)} of them did not reach a verified solution on the toy problem")
+    return 1 if bad else 0
+
+
+def cmd_sweep_screen_set(args) -> int:
+    from pse_nlp_benchmarker.sweeps.screening import screen_candidates, summary_lines
+
+    solvers = _split(args.solvers) or ["ipopt_v2_presolve", "pounce_v2_presolve"]
+    cand = screen_candidates(args.runs, solvers, costly_iterations=args.costly_iterations)
+    print("\n".join(summary_lines(cand)))
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(cand, indent=1, default=str), encoding="utf-8")
+    return 0
+
+
+def cmd_sweep_rank(args) -> int:
+    """Rank the variants in one run per OS; the promotion verdict across them."""
+    from pse_nlp_benchmarker.environment import run_os
+    from pse_nlp_benchmarker.migrate import migrate_results
+    from pse_nlp_benchmarker.sweeps.analysis import rank, select_top, verdict
+
+    by_os: dict[str, list] = {}
+    for d in args.runs:
+        p = Path(d)
+        res = migrate_results(json.loads(((p / "results.json") if p.is_dir() else p).read_text(encoding="utf-8")))
+        os_id = run_os(res) or "linux"
+        by_os[os_id] = rank(res["cases"])
+        _print_rank(res["cases"], label=f"{os_id}: {p}")
+    variants = list(dict.fromkeys(e["variant"] for effs in by_os.values() for e in effs))
+    verdicts = {v: verdict({o: e for o, effs in by_os.items() for e in effs if e["variant"] == v}) for v in variants}
+    print("\nPromotion verdict (rule on every OS run):")
+    for v in variants:
+        print(f"  {v:<48} {verdicts[v]}")
+    first = next(iter(by_os.values()), [])
+    top = select_top(first, args.top) if args.top else []
+    if top:
+        print(f"\nBest {args.top} per base (first run): {','.join(top)}")
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps({"by_os": by_os, "verdicts": verdicts, "top": top}, indent=1,
+                                                  default=str), encoding="utf-8")
     return 0
 
 
@@ -415,6 +599,8 @@ def main(argv=None) -> int:
                        help="results directory (containing results.json) or results.json; one per OS (each gets <out>/<os>/)")
     p_rep.add_argument("--out", default="site", help="output directory (default: %(default)s)")
     p_rep.add_argument("--history", help="directory of earlier runs (YYYY-MM/<os>/results.json), e.g. the data branch's results/")
+    p_rep.add_argument("--sweeps", help="directory of sweep runs (<sweep>/<stage>/<os>/results.json), e.g. the data "
+                                        "branch's results/sweeps/, for the Options page")
     p_rep.set_defaults(func=cmd_report)
 
     p_chg = sub.add_parser("changes", help="compare this run with the previous one; write the issue body")
@@ -434,6 +620,43 @@ def main(argv=None) -> int:
 
     p_list = sub.add_parser("list", help="list problems and solvers")
     p_list.set_defaults(func=cmd_list)
+
+    p_sw = sub.add_parser("sweep", help="solver-option sweeps (variants base+tag, see sweeps/*.yaml)")
+    sw_sub = p_sw.add_subparsers(dest="sweep_command", required=True)
+    p_swl = sw_sub.add_parser("list", help="list the sweeps and their variants")
+    p_swl.set_defaults(func=cmd_sweep_list)
+    for name, func, hlp in (("plan", cmd_sweep_plan, "print a sweep stage's problems and solvers as JSON (CI)"),
+                            ("run", cmd_sweep_run, "run a sweep stage (with each problem's ground truth)")):
+        p = sw_sub.add_parser(name, help=hlp)
+        p.add_argument("sweep", help="sweep id (pse-bench sweep list)")
+        p.add_argument("--stage", choices=["screen", "confirm"], default="screen")
+        p.add_argument("--variants", action="append", help="variant tags (default: all; confirm: or --from-screen)")
+        p.add_argument("--ids", action="append", help="exact variant configs (base+tag), instead of --variants")
+        p.add_argument("--from-screen", help="confirm: screen results dir(s); takes the best --top per base")
+        p.add_argument("--top", type=int, help="confirm with --from-screen: variants per base (default: the sweep's confirm_top)")
+        p.add_argument("--problems", action="append", help="default: the sweep's screen set (screen) or benchmarks.yaml (confirm)")
+        if name == "run":
+            p.add_argument("--tracks", action="append", help="default: the sweep's tracks")
+            p.add_argument("--steps", action="append")
+            p.add_argument("--time-limit", type=float)
+            p.add_argument("--out")
+        p.set_defaults(func=func)
+    p_swp = sw_sub.add_parser("preflight", help="solve the toy problem with every variant (catches bad options)")
+    p_swp.add_argument("sweeps", nargs="*", help="sweep ids (default: all)")
+    p_swp.add_argument("--out")
+    p_swp.set_defaults(func=cmd_sweep_preflight)
+    p_sws = sw_sub.add_parser("screen-set", help="Phase 0: screening sets from past runs (logs extracted)")
+    p_sws.add_argument("runs", nargs="+", help="run directories (results.json + logs), one per OS")
+    p_sws.add_argument("--solvers", help="base configs (default: ipopt_v2_presolve,pounce_v2_presolve)")
+    p_sws.add_argument("--costly-iterations", type=int, default=100,
+                       help="median iterations on moved starts that count as costly (default: %(default)s)")
+    p_sws.add_argument("--json", dest="json_out")
+    p_sws.set_defaults(func=cmd_sweep_screen_set)
+    p_swr = sw_sub.add_parser("rank", help="rank the variants in sweep runs (one per OS); promotion verdict")
+    p_swr.add_argument("runs", nargs="+", help="sweep results directories, one per OS")
+    p_swr.add_argument("--top", type=int, help="also print the best N variants per base")
+    p_swr.add_argument("--json", dest="json_out")
+    p_swr.set_defaults(func=cmd_sweep_rank)
 
     args = parser.parse_args(argv)
     return args.func(args)

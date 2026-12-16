@@ -15,6 +15,7 @@ page's header moves between them, and the root page opens Linux, the neutral def
       presolve.html       paired effect of presolve and of WaterTAP scaling, per family
       cold.html           cold start: square problems solved from an uninitialized point
       retries.html        Pounce internal retries
+      options.html        solver-option variants against their base config (sweeps, promoted variants)
       matrix.html         problem x case x solver states, with filters
       problems/<id>.html  per-problem detail tables with log links
       changes.html        changes since the previous run: versions, solved counts, cases
@@ -93,6 +94,7 @@ NAV = [
     ("hard.html", "Hard cases"),
     ("cold.html", "Cold start"),
     ("retries.html", "Pounce retries"),
+    ("options.html", "Options"),
     ("matrix.html", "Results matrix"),
     ("changes.html", "Changes"),
     ("trends.html", "Trends"),
@@ -146,10 +148,12 @@ def os_label(o: str | None) -> str:
 
 class SiteBuilder:
     def __init__(self, report: Report, out_dir: Path, results_dir: Path | None, history: list | None = None,
-                 os_runs: dict | None = None):
+                 os_runs: dict | None = None, sweep_runs: dict | None = None):
         """``history``: earlier runs of this OS ``[(month, results)]``, oldest first
         (``versions.load_history``). ``os_runs``: ``{os: Report}`` for every OS in the
         site, this one included (the header switch and the OS differences page).
+        ``sweep_runs``: stored sweep runs ``{sweep: {stage: {os: Report}}}``
+        (``data.load_sweep_runs``), for the Options page.
 
         ``self.full`` has every case; ``self.r`` the initialized tracks only (square,
         optimize), which every aggregate view uses; ``self.cold`` the cold-start track.
@@ -161,6 +165,7 @@ class SiteBuilder:
         self.os_runs = dict(os_runs or {self.os: report})
         self.os_list = list(self.os_runs)
         self.history = list(history or [])
+        self.sweep_runs = dict(sweep_runs or {})
         self.out = Path(out_dir)
         self.results_dir = Path(results_dir) if results_dir else None
         self.slots_fam = family_slots(report.solvers)
@@ -235,6 +240,7 @@ class SiteBuilder:
         self.hard()
         self.cold_page()
         self.retries()
+        self.options_page()
         self.matrix()
         self.problem_pages()
         self.changes()
@@ -530,6 +536,142 @@ class SiteBuilder:
                 '<th class=num>Iterations per attempt</th></tr></thead><tbody>' +
                 (cases or "<tr><td colspan=7>No retries fired.</td></tr>") + "</tbody></table></div>")
         self.page("retries.html", "Pounce internal retries", body)
+
+    # ---------------------------------------------------------------- options
+    def _effect_rows(self, effects: list[dict], options_of, verdicts: dict | None = None) -> str:
+        rows = []
+        for eff in effects:
+            i, c = eff["initialized"], eff["cold"]
+            v = eff["variant"]
+            tag = v.partition("+")[2]
+            ratio = num(i["geomean_iteration_ratio"], "{:.2f}")
+            moved = f"{i['push_moved_base']} → {i['push_moved_variant']}"
+            rule = "passes" if eff["passes_rule"] else "–"
+            cells = (f"<td><code>{e(tag)}</code></td><td class=sub>{e(options_of(v))}</td>"
+                     f"<td class=num>{i['gained']}</td><td class=num>{i['lost']}</td><td class=num>{i['both']}</td>"
+                     f"<td class=num>{ratio}</td><td class=num>+{c['gained']} / −{c['lost']}</td>"
+                     f"<td class=num>{i['new_disagreements'] + c['new_disagreements']}</td><td class=num>{moved}</td>"
+                     f"<td>{rule}</td>")
+            if verdicts is not None:
+                cells += f"<td>{e(verdicts.get(v, '–'))}</td>"
+            rows.append(f"<tr>{cells}</tr>")
+        head = ("<tr><th>Variant</th><th>Options changed</th><th class=num>Gained</th><th class=num>Lost</th>"
+                "<th class=num>Both solved</th><th class=num>Iteration ratio</th><th class=num>Cold start +/−</th>"
+                "<th class=num>New disagreements</th><th class=num>Moved starts (base → variant)</th>"
+                "<th>Rule (this OS)</th>" + ("<th>Verdict (all OSes)</th>" if verdicts is not None else "") + "</tr>")
+        return f'<div class="table-wrap"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
+
+    def _case_lists(self, effects: list[dict]) -> str:
+        items = []
+        for eff in effects:
+            i, c = eff["initialized"], eff["cold"]
+            parts = [(label, cases) for label, cases in (("gained", i["gained_cases"]), ("lost", i["lost_cases"]),
+                                                          ("gained, cold", c["gained_cases"]), ("lost, cold", c["lost_cases"]))
+                     if cases]
+            if parts:
+                items.append(f"<li><code>{e(eff['variant'])}</code>: " + "; ".join(
+                    f"{label}: {e(', '.join(cases))}" for label, cases in parts) + "</li>")
+        return ("<details><summary>Cases gained and lost</summary><ul>" + "".join(items) + "</ul></details>") if items else ""
+
+    def _variant_bars(self, chart_id: str, report: Report, base: str, effects: list[dict]) -> str:
+        init = report.subset(INIT_TRACKS)
+        by_solver = {row["solver"]: row for row in init.solved_summary()}
+        order = [base] + [eff["variant"] for eff in effects if eff["base"] == base]
+        rows = []
+        for s in order:
+            x = by_solver.get(s)
+            if not x or not x["n"]:
+                continue
+            name = "base" if s == base else s.partition("+")[2]
+            rows.append({"label": name, "value": x["rate"], "slot": self.slots_fam.get(family_and_variant(base)[0], 1)
+                         if s == base else 0, "text": f"{x['verified']}/{x['n']}",
+                         "tip": f"{s}: {x['verified']} of {x['n']} scored square and optimize cases verified solved"})
+        return svg.bar_rows(chart_id, rows) if rows else ""
+
+    def options_page(self):
+        from pse_nlp_benchmarker.sweeps import SweepError, load_sweeps, variant_overrides
+        from pse_nlp_benchmarker.sweeps.analysis import rank, variants_in, verdict
+
+        def options_of(v):
+            try:
+                return ", ".join(f"{k}={x}" for k, x in (variant_overrides(v) or {}).items())
+            except SweepError:
+                return "(variant no longer defined)"
+
+        b = ['<p class="sub">An option variant is a solver config with some options changed, named '
+             '<code>base+tag</code> (for example <code>ipopt_v2_presolve+bp_1e-8</code>). Each variant is compared '
+             'with its base config case by case: <strong>gained</strong> is a case the variant solved and the base '
+             'did not, <strong>lost</strong> the reverse, both on the square and optimize tracks; cold starts are '
+             'counted apart, as the regression check. The iteration ratio is the geometric mean of variant ÷ base '
+             'over cases both solved (below 1: fewer iterations). <strong>Moved starts</strong> counts cases whose '
+             'start the bound push moved: the solver\'s first iterate is more than 100 times as infeasible as the '
+             'restored starting point.</p>'
+             '<div class="card"><h3>How variants are tested</h3><ol>'
+             '<li><strong>Screen.</strong> Every variant in a sweep runs on a screening set of problems, on Linux.</li>'
+             '<li><strong>Confirm.</strong> The best few per base run on every problem and every OS.</li>'
+             '<li><strong>Promote.</strong> A variant that passes the rule on every OS joins the monthly run '
+             'through a reviewed pull request, and from then on appears on every page.</li></ol>'
+             '<p><strong>Promotion rule</strong>, per OS: on the square and optimize tracks the variant gains at least '
+             'one case and loses none; no new disagreements with the reference solution on any track; and no net '
+             'loss on cold starts.</p></div>']
+
+        promoted = variants_in(self.full.cases)
+        if promoted:
+            effects = rank(self.full.cases, promoted)
+            b.append('<h3>In the monthly run</h3><p class="sub">Variants in this run\'s solver list, against their base '
+                     'config in the same run.</p><div class="card">' + self._effect_rows(effects, options_of) +
+                     self._case_lists(effects) + '</div>')
+        else:
+            b.append('<p class="sub">No option variant is in the monthly run yet.</p>')
+
+        sweeps = load_sweeps()
+        order = sorted(sweeps, key=lambda s: (s != "bound_push", s))
+        b.append("<h3>Sweeps</h3>")
+        for sid in order:
+            sweep = sweeps[sid]
+            stages = self.sweep_runs.get(sid, {})
+            report, stage, note = None, None, ""
+            for st in ("confirm", "screen"):
+                if self.os in stages.get(st, {}):
+                    report, stage = stages[st][self.os], st
+                    break
+            if report is None and "linux" in stages.get("screen", {}):
+                report, stage = stages["screen"]["linux"], "screen"
+                note = " The screen stage runs on Linux only, so this is the Linux run."
+            card = [f'<div class="card" id="sweep-{e(sid)}"><h3>{e(sweep.title)} <span class=sub>({e(sid)})</span></h3>'
+                    f'<p>{e(sweep.description)}</p>']
+            if report is None:
+                vrows = "".join(f"<tr><td><code>{e(v.tag)}</code></td><td class=sub>"
+                                f"{e(', '.join(f'{k}={x}' for k, x in v.options.items()))}</td>"
+                                f"<td>{e(', '.join(v.only) if v.only else 'all bases')}</td></tr>"
+                                for v in sweep.variants.values())
+                card.append('<p class="sub">Not run yet. Variants:</p><div class="table-wrap"><table><thead><tr>'
+                            '<th>Variant</th><th>Options</th><th>Bases</th></tr></thead><tbody>' + vrows +
+                            '</tbody></table></div></div>')
+                b.append("".join(card))
+                continue
+            res = report.results
+            effects = rank(report.cases)
+            verdicts = None
+            if stage == "confirm":
+                by_os = {o: {eff["variant"]: eff for eff in rank(r.cases)} for o, r in stages["confirm"].items()}
+                verdicts = {eff["variant"]: verdict({o: d[eff["variant"]] for o, d in by_os.items()
+                                                     if eff["variant"] in d}) for eff in effects}
+            card.append(f'<p class="sub">Stage: <strong>{e(stage)}</strong> · {e(os_label(report.os))} run '
+                        f'{e(res.get("run_id"))} · {len(report.problems)} problems · tracks '
+                        f'{e(", ".join((res.get("settings") or {}).get("tracks", [])))}.{note}</p>')
+            for base in sweep.base:
+                mine = [eff for eff in effects if eff["base"] == base]
+                if not mine:
+                    continue
+                card.append(f'<h4>{e(self.labels.get(base, solver_label(base)))} <span class=sub>(<code>{e(base)}</code>)'
+                            '</span></h4><p class="sub">Verified-solved rate on the square and optimize tracks, base first, '
+                            'then the variants from best to worst.</p>'
+                            + self._variant_bars(f"sweep-{sid}-{base}", report, base, mine)
+                            + self._effect_rows(mine, options_of, verdicts) + self._case_lists(mine))
+            card.append("</div>")
+            b.append("".join(card))
+        self.page("options.html", "Solver options", "".join(b))
 
     def state_html(self, c, depth=0) -> str:
         st = cell_state(c)
@@ -1040,11 +1182,19 @@ class SiteBuilder:
                  '<th>Configs</th><th>Interface</th></tr></thead><tbody>'
                  + "".join(f'<tr><td><span class="key-rect s{self.slots_fam.get(f, 0)}"></span> '
                            f'<a href="#fam-{e(f)}">{e(family_label(f))}</a></td><td class=num>{len(fams[f])}</td>'
-                           f'<td>{FAMILY_NOTES.get(f, ("–",))[0]}</td></tr>' for f in order)
+                           f'<td>{(FAMILY_NOTES.get(f) or FAMILY_NOTES.get(f.partition("+")[0], ("–",)))[0]}</td></tr>'
+                           for f in order)
                  + "</tbody></table></div></div>")
 
         for f in order:
-            iface, what, why = FAMILY_NOTES.get(f, ("–", "", ""))
+            base_fam, _, tag = f.partition("+")
+            iface, what, why = FAMILY_NOTES.get(f) or FAMILY_NOTES.get(base_fam, ("–", "", ""))
+            if tag:
+                v = next((c.get("variant") for s in fams[f] for c in by_solver.get(s, []) if c.get("variant")), None) or {}
+                changed = ", ".join(f"<code>{e(k)}={e(x)}</code>" for k, x in (v.get("overrides") or {}).items())
+                what = (f"Option variant <code>{e(tag)}</code> of {e(family_label(base_fam))} (sweep "
+                        f"<code>{e(v.get('sweep', '?'))}</code>), promoted to the monthly run. Options changed: "
+                        f"{changed or '–'}. {e(v.get('description', ''))} " + what)
             rows, details = [], []
             for s in sorted(fams[f], key=lambda s: VARIANTS.index(family_and_variant(s)[1])):
                 cases = by_solver.get(s, [])
@@ -1109,7 +1259,8 @@ class SiteBuilder:
         self.page("environment.html", "Environment", body)
 
 
-def build_site(results, out_dir: str | Path, history: str | Path | None = None) -> Path:
+def build_site(results, out_dir: str | Path, history: str | Path | None = None,
+               sweeps: str | Path | None = None) -> Path:
     """Build the site from one results directory (or results.json) per OS. Returns the
     root index.html.
 
@@ -1120,7 +1271,11 @@ def build_site(results, out_dir: str | Path, history: str | Path | None = None) 
     ``history``: a directory of earlier runs (the data branch's ``results/``) for the
     changes and trends pages; each OS reads only its own earlier runs. Runs from this
     run's month or later are ignored (a re-run of a month replaces it).
+
+    ``sweeps``: a directory of stored sweep runs (the data branch's ``results/sweeps/``)
+    for the Options page.
     """
+    from .data import load_sweep_runs
     from pse_nlp_benchmarker.environment import OS_ORDER
     from pse_nlp_benchmarker.versions import load_history, run_month
 
@@ -1134,10 +1289,11 @@ def build_site(results, out_dir: str | Path, history: str | Path | None = None) 
     oses = sorted(runs, key=lambda o: (OS_ORDER.index(o) if o in OS_ORDER else len(OS_ORDER), o))
     os_runs = {o: runs[o][0] for o in oses}
     out = Path(out_dir)
+    sweep_runs = load_sweep_runs(sweeps)
     for o in oses:
         report, results_dir = runs[o]
         hist = load_history(history, before=run_month(report.results), os_id=o) if history else []
-        SiteBuilder(report, out / o, results_dir, history=hist, os_runs=os_runs).build()
+        SiteBuilder(report, out / o, results_dir, history=hist, os_runs=os_runs, sweep_runs=sweep_runs).build()
     default = "linux" if "linux" in oses else oses[0]
     index = out / "index.html"
     index.write_text(f"""<!doctype html>

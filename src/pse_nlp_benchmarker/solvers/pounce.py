@@ -138,6 +138,10 @@ class PounceV2(SolverAdapter):
         self.description = description
         self.options = dict(options or {})  # extra solver options (options variants, tests)
 
+    def with_options(self, id, options, description):
+        return PounceV2(id, presolve=self.presolve, scaling=self.scaling, description=description,
+                        options={**self.options, **options})
+
     def available(self) -> bool:
         try:
             import pyomo_pounce  # noqa: F401

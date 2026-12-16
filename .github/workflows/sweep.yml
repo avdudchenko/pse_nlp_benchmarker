@@ -1,0 +1,272 @@
+name: sweep
+
+# Solver-option sweeps (src/pse_nlp_benchmarker/sweeps/*.yaml), run in stages:
+#
+#   screen   every variant of a sweep on its screening set, Linux only by default
+#   confirm  the best variants on every problem in benchmarks.yaml, on all three OSes.
+#            Variants come from the `variants` input, or else the best `confirm_top` per
+#            base from the latest stored screen run of the sweep.
+#   promote  not automated: a variant that passes the promotion rule on every OS is added
+#            to `solvers:` in benchmarks.yaml by a reviewed pull request, and from then on
+#            runs in the scheduled benchmark (benchmark.yml).
+#
+# preflight (every variant solves the toy problem with the expected options) -> plan ->
+# run (one job per problem and OS) -> merge (one per OS) -> publish (data branch:
+# results/sweeps/<sweep>/<stage>/<os>/, the latest run per stage and OS) -> site (pages.yml,
+# so the Options page shows the new run).
+#
+# A pull request that changes the sweeps runs the preflight of every sweep, nothing else.
+on:
+  workflow_dispatch:
+    inputs:
+      sweep:
+        description: "Sweep id (pse-bench sweep list)"
+        required: true
+        default: "bound_push"
+      stage:
+        description: "screen: every variant on the screening set; confirm: the best variants everywhere"
+        type: choice
+        options: [screen, confirm]
+        default: screen
+      variants:
+        description: "Variant configs (base+tag) or tags, comma separated (default: all for screen; best from the stored screen run for confirm)"
+        required: false
+        default: ""
+      problems:
+        description: "Problem ids, comma separated (default: the screening set for screen, benchmarks.yaml for confirm)"
+        required: false
+        default: ""
+      os:
+        description: "Operating systems, comma separated (default: linux for screen; linux,macos,windows for confirm)"
+        required: false
+        default: ""
+      publish:
+        description: "Commit results to the data branch and rebuild the site"
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - "src/pse_nlp_benchmarker/sweeps/**"
+      - ".github/workflows/sweep.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sweep-${{ github.ref }}-${{ inputs.sweep || 'pr' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bench
+        with:
+          extras: "watertap,pounce"   # watertap: the toy problem's ground truth (ipopt-watertap)
+      - name: Every variant solves the toy problem with the expected options
+        env:
+          SWEEP: ${{ inputs.sweep }}
+        run: pse-bench --state-cache state_cache sweep preflight $SWEEP --out preflight
+
+  plan:
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    outputs:
+      problems: ${{ steps.plan.outputs.problems }}
+      variants: ${{ steps.plan.outputs.variants }}
+      oses: ${{ steps.plan.outputs.oses }}
+      os_ids: ${{ steps.plan.outputs.os_ids }}
+      run_id: ${{ steps.plan.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Latest stored screen run (confirm without variants)
+        id: screen
+        if: inputs.stage == 'confirm' && inputs.variants == ''
+        env:
+          SWEEP: ${{ inputs.sweep }}
+        run: |
+          git ls-remote --exit-code --heads origin data >/dev/null || { echo "no data branch: give the variants"; exit 1; }
+          git fetch -q origin data
+          git worktree add -q data-wt origin/data
+          dir="data-wt/results/sweeps/$SWEEP/screen/linux"
+          [ -f "$dir/results.json" ] || { echo "no stored screen run of $SWEEP: run the screen stage first, or give the variants"; exit 1; }
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - id: plan
+        env:
+          SWEEP: ${{ inputs.sweep }}
+          STAGE: ${{ inputs.stage }}
+          IN_VARIANTS: ${{ inputs.variants }}
+          IN_PROBLEMS: ${{ inputs.problems }}
+          IN_OS: ${{ inputs.os }}
+          FROM_SCREEN: ${{ steps.screen.outputs.dir }}
+        run: |
+          args=(--stage "$STAGE")
+          if [ -n "$IN_VARIANTS" ]; then
+            case "$IN_VARIANTS" in *+*) args+=(--ids "$IN_VARIANTS") ;; *) args+=(--variants "$IN_VARIANTS") ;; esac
+          elif [ -n "$FROM_SCREEN" ]; then
+            args+=(--from-screen "$FROM_SCREEN")
+          fi
+          [ -n "$IN_PROBLEMS" ] && args+=(--problems "$IN_PROBLEMS")
+          plan=$(pse-bench sweep plan "$SWEEP" "${args[@]}" | tail -1)
+          echo "$plan" | python -m json.tool
+          echo "problems=$(echo "$plan" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["problems"]))')" >> "$GITHUB_OUTPUT"
+          echo "variants=$(echo "$plan" | python -c 'import json,sys; print(json.load(sys.stdin)["variants_csv"])')" >> "$GITHUB_OUTPUT"
+          oses="$IN_OS"
+          [ -z "$oses" ] && { [ "$STAGE" = confirm ] && oses="linux,macos,windows" || oses="linux"; }
+          OSES="$oses" python - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, os, sys
+          runners = {"linux": "ubuntu-24.04", "macos": "macos-26", "windows": "windows-2022"}
+          ids = list(dict.fromkeys(o.strip() for o in os.environ["OSES"].split(",") if o.strip()))
+          bad = [o for o in ids if o not in runners]
+          if bad or not ids:
+              sys.exit(f"unknown OS {bad} (choose from {', '.join(runners)})")
+          print("oses=" + json.dumps([{"id": o, "runner": runners[o]} for o in ids]))
+          print("os_ids=" + json.dumps(ids))
+          EOF
+          echo "run_id=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ${{ matrix.os.runner }}
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.oses) }}
+        problem: ${{ fromJSON(needs.plan.outputs.problems) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bench
+        with:
+          extras: "watertap,prommis,pounce"
+      - name: Sweep ${{ inputs.sweep }} (${{ inputs.stage }}) on ${{ matrix.problem }} (${{ matrix.os.id }})
+        env:
+          SWEEP: ${{ inputs.sweep }}
+          STAGE: ${{ inputs.stage }}
+          PROBLEM: ${{ matrix.problem }}
+          VARIANTS: ${{ needs.plan.outputs.variants }}
+        run: |
+          pse-bench --state-cache state_cache sweep run "$SWEEP" --stage "$STAGE" --ids "$VARIANTS" \
+            --problems "$PROBLEM" --out "shard/$PROBLEM"
+      - name: Record the environment
+        if: always()
+        env:
+          PROBLEM: ${{ matrix.problem }}
+        run: mkdir -p "shard/$PROBLEM" && pip freeze > "shard/$PROBLEM/pip-freeze.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sweep-shard-${{ matrix.os.id }}-${{ matrix.problem }}
+          path: shard/
+          retention-days: 30
+
+  merge:
+    needs: [plan, run]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os_ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sweep-shard-${{ matrix.os }}-*
+          path: shards
+          merge-multiple: true
+      - name: Merge shards (${{ matrix.os }})
+        env:
+          PROBLEMS: ${{ needs.plan.outputs.problems }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+        run: |
+          expect=$(echo "$PROBLEMS" | python -c 'import json,sys; print(",".join(json.load(sys.stdin)))')
+          dirs=$(find shards -mindepth 1 -maxdepth 1 -type d | sort)
+          pse-bench merge $dirs --out "merged/${{ matrix.os }}" --expect-problems "$expect" --run-id "$RUN_ID"
+      - name: Rank the variants (${{ matrix.os }})
+        run: |
+          { echo "## ${{ inputs.sweep }} (${{ inputs.stage }}), ${{ matrix.os }}"; echo; echo '```';
+            pse-bench sweep rank "merged/${{ matrix.os }}" --top 3; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sweep-merged-${{ matrix.os }}
+          path: merged/
+          retention-days: 90
+
+  publish:
+    needs: [plan, merge]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.publish }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # push to the data branch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sweep-merged-*
+          path: merged
+          merge-multiple: true
+      - name: Promotion verdict across the OSes run
+        run: |
+          { echo "## ${{ inputs.sweep }} (${{ inputs.stage }}): promotion verdict"; echo; echo '```';
+            pse-bench sweep rank merged/*/ | sed -n '/Promotion verdict/,$p'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit results to the data branch
+        env:
+          SWEEP: ${{ inputs.sweep }}
+          STAGE: ${{ inputs.stage }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch -q origin data
+            git worktree add -q data-wt origin/data
+            cd data-wt && git checkout -q -B data origin/data
+          else
+            git worktree add --detach data-wt
+            cd data-wt && git checkout -q --orphan data && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          fi
+          for d in ../merged/*/; do
+            os=$(basename "$d")
+            dst="results/sweeps/$SWEEP/$STAGE/$os"
+            rm -rf "$dst"                     # the latest run per stage and OS
+            mkdir -p "$dst"
+            cp "$d/results.json" "$d/environment.json" "$dst/"
+            [ -d "$d/pip-freeze" ] && cp -r "$d/pip-freeze" "$dst/"
+            tar -czf "$dst/logs.tar.gz" -C "$d" cases state
+          done
+          git add -A
+          git commit -q -m "Sweep $SWEEP ($STAGE, $RUN_ID, $(ls ../merged | paste -sd, -))"
+          git push -q origin data
+
+  site:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

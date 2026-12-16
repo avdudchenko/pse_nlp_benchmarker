@@ -60,6 +60,8 @@ class RunSettings:
     rebuild_state: bool = False
     excluded: list = field(default_factory=list)  # [{"problem": ..., "reason": ...}] (benchmarks.yaml)
     continuation: bool = True  # prove hard step targets feasible when the ground truth fails directly
+    with_ground_truth: bool = False  # add each problem's own ground truth to its solvers (sweep runs)
+    sweep: dict | None = None  # {"id", "stage", "variants"} for a sweep run (recorded in settings)
 
 
 def _popen_kwargs() -> dict:
@@ -341,6 +343,8 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
         cfg = load_problem(problem)
         ground_truths[problem] = cfg.ground_truth
         solvers = [cfg.ground_truth] if settings.ground_truth_only else settings.solvers
+        if settings.with_ground_truth and cfg.ground_truth not in solvers:
+            solvers = [cfg.ground_truth] + solvers  # scoring needs the problem's own ground truth
         # cold has only a base step: it runs whenever the track is selected
         wanted = [(t, s) for (t, s) in cfg.cases() if t in settings.tracks and (s in settings.steps or t == "cold")]
         log(f"[state] {problem} ...")
@@ -423,6 +427,7 @@ def run_benchmark(settings: RunSettings, out_dir: str | os.PathLike, cache_dir: 
             "agreement_rtol": settings.agreement_rtol,
             "excluded": settings.excluded,
             "ground_truth": ground_truths,
+            **({"sweep": settings.sweep} if settings.sweep else {}),
         },
         "environment": env,
         "cases": cases,

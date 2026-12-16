@@ -31,6 +31,13 @@ class SolverAdapter(abc.ABC):
     log_family: str = "ipopt"
     #: one-line description for listings
     description: str = ""
+    #: for an option variant (``base+tag``, see ``sweeps``): what it is and changes; None otherwise
+    variant: dict | None = None
+
+    def with_options(self, id: str, options: dict, description: str) -> "SolverAdapter":
+        """A copy of this config with extra solver options (an option variant). Only
+        configs that take solver options support it."""
+        raise NotImplementedError(f"{self.id} does not support option variants")
 
     @abc.abstractmethod
     def solve(self, model, log_path: str, time_limit_s: float) -> SolveOutcome:

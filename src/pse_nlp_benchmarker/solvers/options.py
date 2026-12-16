@@ -99,6 +99,26 @@ for _ls in ("ma57", "ma97", "mumps"):
         EXPECTED_LINEAR_SOLVER[f"ipopt_v2_{_ls}{_sfx}"] = _ls
 
 
+def expected_for(solver_id: str) -> tuple[dict | None, dict | None, str | None]:
+    """``(solver options, writer config, linear solver)`` expected for a config. An option
+    variant (``base+tag``) expects its base's, with the variant's options on top.
+    ``(None, None, None)`` when the config has no table entry."""
+    from pse_nlp_benchmarker.sweeps import SweepError, split_id, variant_overrides
+
+    base, tag = split_id(solver_id)
+    if tag is None:
+        return (EXPECTED_SOLVER_OPTIONS.get(solver_id), EXPECTED_WRITER_CONFIG.get(solver_id),
+                EXPECTED_LINEAR_SOLVER.get(solver_id))
+    if base not in EXPECTED_SOLVER_OPTIONS:
+        return None, None, None
+    try:
+        overrides = variant_overrides(solver_id) or {}
+    except SweepError:
+        return None, None, None
+    ls = overrides.get("linear_solver", EXPECTED_LINEAR_SOLVER.get(base))
+    return {**EXPECTED_SOLVER_OPTIONS[base], **overrides}, EXPECTED_WRITER_CONFIG.get(base), ls
+
+
 def _same(a, b) -> bool:
     if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
         return math.isclose(float(a), float(b), rel_tol=1e-12, abs_tol=0.0)
@@ -117,13 +137,13 @@ def check_options(
     False when the solver id has no table entry (test solvers) or no options were
     captured.
     """
-    if solver_id not in EXPECTED_SOLVER_OPTIONS:
+    expected, exp_writer, exp_ls = expected_for(solver_id)
+    if expected is None:
         return {"ok": True, "checked": False, "mismatches": []}
     if not effective_options:
         return {"ok": False, "checked": False, "mismatches": ["no effective options captured (solver log missing?)"]}
 
     mismatches = []
-    expected = EXPECTED_SOLVER_OPTIONS[solver_id]
     eff = {k: v for k, v in effective_options.items() if k not in INSTRUMENTATION_OPTIONS | _UNO_INSTRUMENTATION}
     for k, v in expected.items():
         if k not in eff:
@@ -133,14 +153,13 @@ def check_options(
     for k in sorted(set(eff) - set(expected)):
         mismatches.append(f"option {k}: unexpected (value {eff[k]!r})")
 
-    exp_writer = EXPECTED_WRITER_CONFIG.get(solver_id)
     if exp_writer is not None:
         writer_config = writer_config or {}
         for k, v in exp_writer.items():
             if k not in writer_config or not _same(writer_config[k], v):
                 mismatches.append(f"writer {k}: expected {v!r}, got {writer_config.get(k)!r}")
 
-    exp_ls = EXPECTED_LINEAR_SOLVER.get(solver_id)  # None: not checked (Uno: bundled default)
+    # exp_ls None: not checked (Uno: bundled default)
     if exp_ls is not None and linear_solver is not None and not _same(linear_solver, exp_ls):
         mismatches.append(f"linear solver: expected {exp_ls}, got {linear_solver}")
     elif exp_ls is not None and linear_solver is None:

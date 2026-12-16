@@ -1,0 +1,50 @@
+id: globalization
+title: Restoration and globalization
+description: >-
+  Infeasible and restoration-failed results are about a third of the failures on the
+  square and optimize tracks. These variants change the line search, the multiplier
+  step, the restoration phase, and Pounce's own fallbacks: the l1 penalty reformulation
+  and the second-opinion ladder (re-solves after a local-infeasibility verdict, on by
+  default).
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [square, optimize, cold]
+confirm_top: 2
+screen: [idaes.hda_distillation, idaes.hda_flash, idaes.subcritical_boiler, prommis.diafiltration,
+         prommis.diafiltration_cascade, prommis.ix_freundlich, prommis.mixer_settler, watertap.bsm2,
+         watertap.ion_exchange, watertap.nf, watertap.oaro]
+variants:
+  resto_reduction_0.5:
+    description: Restoration may return after halving the infeasibility (required_infeasibility_reduction 0.5, default 0.9).
+    options: {required_infeasibility_reduction: 0.5}
+  max_soc_8:
+    description: Up to 8 second-order corrections per iteration (default 4).
+    options: {max_soc: 8}
+  watchdog_3:
+    description: Start the watchdog after 3 shortened steps (default 10).
+    options: {watchdog_shortened_iter_trigger: 3}
+  alpha_y_safer:
+    description: Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step).
+    options: {alpha_for_y: safer-min-dual-infeas}
+  recalc_y:
+    description: Least-squares constraint multiplier estimates instead of the Newton step.
+    options: {recalc_y: yes}
+  l1_fallback:
+    description: Pounce only. Fall back to the l1 penalty reformulation when restoration fails (default off).
+    only: [pounce_v2_presolve]
+    options: {l1_fallback_on_restoration_failure: yes}
+  l1_barrier:
+    # Preflight (Pounce 0.20, 2026-12-15): on the toy problem it reports Optimal Solution
+    # Found, but the returned point violates fs.c1 by 4.5%, so verification rejects it.
+    description: Pounce only. Solve the l1 penalty-barrier reformulation from the start.
+    only: [pounce_v2_presolve]
+    options: {l1_exact_penalty_barrier: yes}
+  second_opinion_off:
+    description: >-
+      Pounce only. No second-opinion re-solves: a failing verdict ships as the base solve
+      produced it. Measures what the ladder buys.
+    only: [pounce_v2_presolve]
+    options: {second_opinion: "off"}
+  second_opinion_budget_1:
+    description: Pounce only. The second-opinion ladder may spend at most the base solve's iterations and time again.
+    only: [pounce_v2_presolve]
+    options: {second_opinion_budget_factor: 1}

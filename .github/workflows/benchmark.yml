@@ -249,7 +249,7 @@ jobs:
           if [ -n "$HISTORY" ]; then
             dirs="$dirs $(pse-bench latest "$HISTORY" --out prior --exclude "$ran")"
           fi
-          pse-bench report $dirs --out site ${HISTORY:+--history "$HISTORY"}
+          pse-bench report $dirs --out site ${HISTORY:+--history "$HISTORY" --sweeps "$HISTORY/sweeps"}
       - uses: actions/upload-artifact@v4
         with:
           name: site

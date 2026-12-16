@@ -52,6 +52,8 @@ def base_result(spec: dict) -> dict:
         "scored": None,
         "exclusion_reason": None,
         "agreement": None,
+        "start_point": None,
+        "variant": None,
     }
 
 
@@ -63,6 +65,7 @@ def _write(case_dir: Path, result: dict) -> None:
 
 
 def run_case(spec: dict) -> dict:
+    from pse_nlp_benchmarker.diagnostics import start_point_record
     from pse_nlp_benchmarker.metrics import objective_value, prime_external_functions, verify_solution
     from pse_nlp_benchmarker.problems.apply import CaseSetupError, key_outputs
     from pse_nlp_benchmarker.problems.config import BuildError, ConfigError, load_problem
@@ -100,6 +103,15 @@ def run_case(spec: dict) -> dict:
     if not adapter.available():
         result.update(status="solver_unavailable", error=f"solver {adapter.id} is not installed or not runnable here")
         return result
+    result["variant"] = getattr(adapter, "variant", None)
+    # ---- the starting point, before the solve (residuals, variables near a bound)
+    start_ver, start_err = None, None
+    try:
+        start_ver = verify_solution(m, tol=float(spec.get("residual_tol", 1e-6)),
+                                    abs_floor=float(spec.get("residual_abs_floor", 1e-8)),
+                                    abs_tol=float(spec.get("residual_abs_tol", 1e-10)))
+    except Exception as exc:  # e.g. variables without a value on a cold start
+        start_err = f"{type(exc).__name__}: {exc}"
     log_path = case_dir / LOG_FILE
     t = time.perf_counter()
     outcome = adapter.solve(m, str(log_path), float(spec["time_limit_s"]))
@@ -108,6 +120,7 @@ def run_case(spec: dict) -> dict:
     # ---- parse what the solver reported
     status = None
     unused_options: list = []
+    log = None
     if adapter.log_family == "ipopt":
         log = read_ipopt_log(log_path)
         result["log_path"] = LOG_FILE if log.found else None
@@ -156,6 +169,7 @@ def run_case(spec: dict) -> dict:
         "time_limit_option": outcome.time_limit_option,
         "unused": unused_options,
     }
+    result["start_point"] = start_point_record(start_ver, log, start_err)
     if status is None and adapter.log_family == "ipopt" and not log.exit_message:
         # no solver run to log: the NL writer's linear presolve settled it (every variable
         # eliminated, or the constraints proven infeasible), and Pyomo reports that directly

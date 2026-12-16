@@ -1,0 +1,39 @@
+id: tolerances
+title: Termination tolerances
+description: >-
+  The base configs converge to tol, constr_viol_tol and acceptable_constr_viol_tol of
+  1e-8. Every solution is verified independently (relative residual 1e-6 on the
+  unscaled model), so a looser solver tolerance is a fair comparison: a point that stops
+  early only counts if it passes the same check. In the 2026-12 runs, subcritical_boiler
+  started feasible at 9.6e-7 and failed every v2 config only because 1e-8 was never
+  reached.
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [square, optimize, cold]
+confirm_top: 2
+# Phase 0 (2026-12 runs, all OSes): problems where a base config fails a scored square or
+# optimize case. The same set screens every sweep after bound_push.
+screen:
+  - idaes.hda_distillation
+  - idaes.hda_flash
+  - idaes.subcritical_boiler
+  - prommis.diafiltration
+  - prommis.diafiltration_cascade
+  - prommis.ix_freundlich
+  - prommis.mixer_settler
+  - watertap.bsm2
+  - watertap.ion_exchange
+  - watertap.nf
+  - watertap.oaro
+variants:
+  tol_1e-6:
+    description: Overall tolerance 1e-6 (constraint tolerances stay at 1e-8).
+    options: {tol: 1.0e-6}
+  tol_1e-6+cv_1e-6:
+    description: Overall and constraint-violation tolerances 1e-6.
+    extends: tol_1e-6
+    options: {constr_viol_tol: 1.0e-6, acceptable_constr_viol_tol: 1.0e-6}
+  acc_5:
+    description: >-
+      Acceptable termination after 5 acceptable iterations (default 15), acceptable
+      tolerances 1e-6.
+    options: {acceptable_iter: 5, acceptable_tol: 1.0e-6, acceptable_constr_viol_tol: 1.0e-6}

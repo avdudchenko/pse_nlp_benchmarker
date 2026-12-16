@@ -118,6 +118,31 @@
             "type": "string"
           },
           "description": "problem id -> that problem's ground-truth solver config (default ipopt-watertap; added in M7)"
+        },
+        "sweep": {
+          "description": "Sweep runs only: the sweep id, stage (screen / confirm) and the variant ids run. Added after v1.0 (optional).",
+          "type": "object",
+          "required": [
+            "id",
+            "stage"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "stage": {
+              "enum": [
+                "screen",
+                "confirm"
+              ]
+            },
+            "variants": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -483,6 +508,88 @@
                 "object",
                 "null"
               ]
+            }
+          }
+        },
+        "start_point": {
+          "description": "The starting point (diagnostics.py): the start's verification before the solve, the solver's iteration-0 infeasibility, and whether the bound push moved the start (iteration-0 infeasibility far above the start's own residual). Added after v1.0 (optional).",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "start_feasible": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "max_residual": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "max_abs_residual": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "max_bound_violation": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "n_near_bounds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "method": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "initial_inf_pr": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "initial_inf_du": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "push_moved": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "error": {
+              "type": "string"
+            }
+          }
+        },
+        "variant": {
+          "description": "For an option variant (solver id base+tag, sweeps/): its base config, tag, sweep and option overrides. Null for other configs. Added after v1.0 (optional).",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "of",
+            "tag",
+            "sweep",
+            "overrides"
+          ],
+          "properties": {
+            "of": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "sweep": {
+              "type": "string"
+            },
+            "overrides": {
+              "type": "object"
+            },
+            "description": {
+              "type": "string"
             }
           }
         }

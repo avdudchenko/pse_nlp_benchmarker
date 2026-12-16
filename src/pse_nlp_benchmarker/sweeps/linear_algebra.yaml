@@ -1,0 +1,41 @@
+id: linear_algebra
+title: Pivoting and linear-system scaling
+description: >-
+  Many of these flowsheets give badly conditioned KKT systems. A larger pivot tolerance
+  pivots for stability rather than sparsity; scaling the linear system can help the
+  factorization. MA27 options apply to Ipopt, FERAL options to Pounce.
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [square, optimize, cold]
+confirm_top: 2
+screen: [idaes.hda_distillation, idaes.hda_flash, idaes.subcritical_boiler, prommis.diafiltration,
+         prommis.diafiltration_cascade, prommis.ix_freundlich, prommis.mixer_settler, watertap.bsm2,
+         watertap.ion_exchange, watertap.nf, watertap.oaro]
+variants:
+  ma27_pivtol_1e-4:
+    description: Ipopt only. MA27 pivot tolerance 1e-4 (default 1e-8), maximum 0.5.
+    only: [ipopt_v2_presolve]
+    options: {ma27_pivtol: 1.0e-4, ma27_pivtolmax: 0.5}
+  ma27_pivtol_1e-2:
+    description: Ipopt only. MA27 pivot tolerance 1e-2 (default 1e-8), maximum 0.5.
+    only: [ipopt_v2_presolve]
+    options: {ma27_pivtol: 1.0e-2, ma27_pivtolmax: 0.5}
+  mc19:
+    description: Ipopt only. Scale the linear system with MC19 (default none).
+    only: [ipopt_v2_presolve]
+    options: {linear_system_scaling: mc19}
+  feral_pivtol_1e-4:
+    description: Pounce only. FERAL pivot tolerance 1e-4 (default 1e-8).
+    only: [pounce_v2_presolve]
+    options: {feral_pivtol: 1.0e-4}
+  feral_pivtol_1e-2:
+    description: Pounce only. FERAL pivot tolerance 1e-2 (default 1e-8).
+    only: [pounce_v2_presolve]
+    options: {feral_pivtol: 1.0e-2}
+  feral_mc64:
+    description: Pounce only. FERAL matching-based (MC64) scaling (default auto).
+    only: [pounce_v2_presolve]
+    options: {feral_scaling: mc64}
+  feral_infnorm:
+    description: Pounce only. FERAL infinity-norm equilibration (default auto).
+    only: [pounce_v2_presolve]
+    options: {feral_scaling: infnorm}
