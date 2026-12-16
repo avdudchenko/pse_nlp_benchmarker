@@ -13,7 +13,10 @@ Definitions:
 * **Solver family and variant.** ``ipopt_v2_presolve`` is family ``ipopt_v2``,
   variant ``presolve``. Colors follow the family, and the variant is a filter, so a
   view never has more than one line per family (the palette rule: at most 8
-  categorical hues, never generated).
+  categorical hues, never generated). An option variant (``base+tag``, see
+  ``sweeps``) is its own family, ``<base family>+tag``, with the base's variant:
+  ``ipopt_v2_presolve+bp_1e-8`` is family ``ipopt_v2+bp_1e-8``, variant ``presolve``.
+  It sorts right after its base family and takes no palette hue of its own.
 * **Performance profile** (Dolan & Moré, 2002). For each scored case p and solver s,
   ``t[p,s]`` is the metric if verified solved, else infinity, and
   ``r[p,s] = t[p,s] / min_s t[p,s]``. Then ``rho_s(tau)`` is the fraction of cases
@@ -69,8 +72,9 @@ def solver_sort_key(solver: str) -> tuple:
     """Sort key: family in FAMILY_ORDER (unknown families after, by name), then main,
     presolve, wtscale."""
     fam, var = family_and_variant(solver)
-    i = FAMILY_ORDER.index(fam) if fam in FAMILY_ORDER else len(FAMILY_ORDER)
-    return (i, fam, VARIANTS.index(var) if var in VARIANTS else len(VARIANTS), solver)
+    base_fam = fam.split("+", 1)[0]
+    i = FAMILY_ORDER.index(base_fam) if base_fam in FAMILY_ORDER else len(FAMILY_ORDER)
+    return (i, base_fam, fam != base_fam, fam, VARIANTS.index(var) if var in VARIANTS else len(VARIANTS), solver)
 
 
 MAX_SLOTS = 8  # real palette hues; families beyond FAMILIES share slot 0
@@ -91,10 +95,21 @@ def package_label(package: str) -> str:
 
 
 def family_and_variant(solver: str) -> tuple[str, str]:
+    base, _, tag = solver.partition("+")
+    fam, var = base, "main"
     for suffix, variant in (("_presolve", "presolve"), ("_wtscale", "wtscale")):
-        if solver.endswith(suffix):
-            return solver[: -len(suffix)], variant
-    return solver, "main"
+        if base.endswith(suffix):
+            fam, var = base[: -len(suffix)], variant
+            break
+    return (f"{fam}+{tag}" if tag else fam), var
+
+
+def solver_id(family: str, variant: str) -> str:
+    """Inverse of ``family_and_variant``: ``("ipopt_v2+bp_1e-8", "presolve")`` ->
+    ``"ipopt_v2_presolve+bp_1e-8"``."""
+    fam, _, tag = family.partition("+")
+    sid = fam if variant == "main" else f"{fam}_{variant}"
+    return f"{sid}+{tag}" if tag else sid
 
 
 def family_slots(solvers) -> dict[str, int]:
@@ -111,7 +126,9 @@ def family_slots(solvers) -> dict[str, int]:
 
 
 def family_label(fam: str) -> str:
-    return dict(FAMILIES).get(fam, fam)
+    base, _, tag = fam.partition("+")
+    label = dict(FAMILIES).get(base, base)
+    return f"{label} +{tag}" if tag else label
 
 
 def counted(c: dict) -> bool:
@@ -294,7 +311,7 @@ class Report:
 
     def pair_effect(self, family: str, variant: str) -> dict | None:
         """Paired comparison of a family's variant vs its main config on the same cases."""
-        base, other = family, f"{family}_{variant}"
+        base, other = solver_id(family, "main"), solver_id(family, variant)
         if base not in self.solvers or other not in self.solvers:
             return None
         bk = self.by_key()
@@ -460,6 +477,21 @@ def _collapse(steps):
 def _median(vals):
     vals = [v for v in vals if v is not None]
     return statistics.median(vals) if vals else None
+
+
+def load_sweep_runs(root: str | Path | None) -> dict:
+    """Stored sweep runs: ``{sweep: {stage: {os: Report}}}``.
+
+    Reads ``<root>/<sweep>/<stage>/<os>/results.json`` (the data branch's
+    ``results/sweeps/``). Each stage keeps only its latest run per OS. Missing root: {}.
+    """
+    out: dict = {}
+    if root is None or not Path(root).is_dir():
+        return out
+    for path in sorted(Path(root).glob("*/*/*/results.json")):
+        os_dir, stage_dir, sweep_dir = path.parent, path.parent.parent, path.parent.parent.parent
+        out.setdefault(sweep_dir.name, {}).setdefault(stage_dir.name, {})[os_dir.name] = load_results(path)
+    return out
 
 
 def load_results(path: str | Path) -> Report:

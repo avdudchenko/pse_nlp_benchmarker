@@ -35,6 +35,20 @@ disappears or a required set changes.
     from `environment.platform`), the track value `cold`, `case_info.start` value
     `cold`, and `case_info.reset_vars` (cold cases: free variables reset to their
     pre-initialization value). Enum values only widen, so every older file still validates.
+  - Option sweeps (L1) additions:
+    - `case.start_point`: the starting point (`diagnostics.py`). It holds the start's own
+      verification before the solve (`start_feasible`, residuals, `n_near_bounds`) and
+      the solver's iteration-0 `initial_inf_pr` / `initial_inf_du`. `push_moved` says
+      whether the bound push moved the start: iteration-0 infeasibility more than 100
+      times the start's own largest residual. It is `null` when that can't be decided.
+    - `case.variant`: for an option variant (`base+tag`), its base, tag, sweep and option
+      overrides. It is `null` for other configs.
+    - `verification.n_near_bounds`: free variables Ipopt's default bound push would move.
+    - `settings.sweep`: in sweep runs only, the sweep id, stage and variants.
+
+    Sweep runs are stored on the `data` branch as
+    `results/sweeps/<sweep>/<stage>/<os>/results.json`, keeping only the latest run per
+    stage and OS.
 - **Everything else** bumps the version. That covers removing, renaming or retyping a
   field, adding a required field, and changing what a field means. The steps:
   1. Increase `RESULTS_SCHEMA_VERSION` in `runner.py`, `CURRENT` in `migrate.py`, and

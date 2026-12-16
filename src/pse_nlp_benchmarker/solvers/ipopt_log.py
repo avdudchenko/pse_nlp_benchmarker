@@ -16,6 +16,10 @@ Formats handled:
   with its own ``Number of Iterations....:`` line, per attempt, followed by a single
   final ``EXIT:``. ``iterations_per_attempt`` lists them, and ``iterations`` is the
   total.
+* Starting point. The first iteration-0 row (``0  objective  inf_pr  inf_du ...``) is
+  the point the solver actually starts from, after its bound push. ``initial_inf_pr``
+  and ``initial_inf_du`` come from it (the first attempt's, for Pounce). On a solve that
+  starts from a converged point, a large ``initial_inf_pr`` means the push moved it.
 """
 
 from __future__ import annotations
@@ -29,6 +33,8 @@ from dataclasses import dataclass, field
 _BANNER = re.compile(r"This is (Ipopt|POUNCE) version ([\w.]+), running with linear solver ([A-Za-z0-9_]+)")
 _ITERS = re.compile(r"Number of Iterations\.+:\s*(\d+)")
 _ITER_ROW = re.compile(r"^\s*(\d+)r?\s+[-+]?\d\.\d+e[-+]\d+\s+\d\.\d+e[-+]\d+", re.M)
+# "   0  0.0000000e+00 1.00e+05 1.00e+00  -1.0 0.00e+00    -  0.00e+00 0.00e+00   0"
+_ITER0_ROW = re.compile(r"^\s*0\s+([-+]?\d\.\d+e[-+]\d+)\s+(\d\.\d+e[-+]\d+)\s+(\d\.\d+e[-+]\d+)\s", re.M)
 _EXIT = re.compile(r"^EXIT:\s*(.+?)\s*$", re.M)
 _OPT_ROW_IPOPT = re.compile(r"^\s*(\S+)\s+=\s+(.+?)\s+(yes|no)\s*$")
 _OPT_ROW_POUNCE = re.compile(r"^\s*([a-z][a-z0-9_]*)\s+(.+?)\s+\((used|notused|not used|unused)\)\s*$")
@@ -92,6 +98,9 @@ class IpoptLog:
     status: str | None = None
     time_ipopt_s: float | None = None  # w/o function evaluations (or total, if not split)
     time_func_s: float | None = None
+    initial_objective: float | None = None  # first iteration-0 row: the start after the bound push
+    initial_inf_pr: float | None = None
+    initial_inf_du: float | None = None
     found: bool = False
 
     @property
@@ -135,6 +144,9 @@ def parse_ipopt_log(text: str) -> IpoptLog:
     if m:
         log.solver, log.version, log.linear_solver = m.group(1), m.group(2), m.group(3)
     log.user_options, log.unused_options = _user_options(text.splitlines())
+    m0 = _ITER0_ROW.search(text)
+    if m0:
+        log.initial_objective, log.initial_inf_pr, log.initial_inf_du = (float(g) for g in m0.groups())
     per_attempt = [int(x) for x in _ITERS.findall(text)]
     if per_attempt:
         log.iterations_per_attempt = per_attempt

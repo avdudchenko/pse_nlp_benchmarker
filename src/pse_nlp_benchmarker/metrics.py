@@ -41,6 +41,11 @@ Relative measures:
   A model with no scaling factors at all gets an absolute check at ``tol`` from the
   scaled test, so the relative test then decides only for large-valued rows.
 * **Variable j:** ``viol_j / max(1, |bound_j|)``.
+* **Near bounds** (``n_near_bounds``, diagnostic only): free variables that Ipopt's
+  default bound push would move at this point. A variable is moved when it lies closer
+  to a bound than ``min(push * max(1, |bound|), frac * (upper - lower))``, with Ipopt's
+  defaults ``push = frac = 1e-2``. Counted at the start of a solve, it says how exposed
+  the starting point is to the push.
 
 PyNumero (``PyomoNLP``) evaluates everything in one vectorized pass. If it is
 unavailable (e.g. CI without the IDAES binaries), the code falls back to a
@@ -62,8 +67,28 @@ DEFAULT_ABS_FLOOR = 1e-8
 DEFAULT_ABS_TOL = 1e-10
 
 
+DEFAULT_BOUND_PUSH = 1e-2  # Ipopt's bound_push and bound_frac defaults
+
+
 def _finite_or_zero(a):
     return np.where(np.isfinite(a), np.abs(a), 0.0)
+
+
+def near_bounds(x, xl, xu, push: float = DEFAULT_BOUND_PUSH, frac: float = DEFAULT_BOUND_PUSH) -> int:
+    """Number of entries of ``x`` that Ipopt's bound push would move (see module docstring).
+    Infinite bounds count as absent; values already outside a bound count as near it."""
+    x, xl, xu = (np.asarray(a, dtype=float) for a in (x, xl, xu))
+    if not len(x):
+        return 0
+    has_l, has_u = np.isfinite(xl), np.isfinite(xu)
+    both = has_l & has_u
+    with np.errstate(invalid="ignore"):
+        width = np.where(both, xu - xl, np.inf)
+        dl = np.minimum(push * np.maximum(1.0, np.abs(np.where(has_l, xl, 0.0))), frac * width)
+        du = np.minimum(push * np.maximum(1.0, np.abs(np.where(has_u, xu, 0.0))), frac * width)
+        low = has_l & (x < xl + dl)
+        high = has_u & (x > xu - du)
+    return int(np.count_nonzero((low | high) & np.isfinite(x)))
 
 
 def _variable_scaling(variables) -> np.ndarray:
@@ -157,6 +182,7 @@ def _verify_pynumero(m, abs_floor: float = DEFAULT_ABS_FLOOR, abs_tol: float = D
         else:
             out.update(nnz_jac=0, max_abs_residual=0.0, max_rel_residual=0.0, max_scaled_residual=0.0,
                        max_residual=0.0, worst_constraint=None)
+        out["n_near_bounds"] = near_bounds(x, xl, xu)
         bviol = np.maximum(np.maximum(xl - x, x - xu), 0.0)
         bden = np.maximum.reduce([np.ones_like(x), _finite_or_zero(xl), _finite_or_zero(xu)])
         brel = np.where(bviol <= abs_tol, 0.0, bviol) / bden if len(x) else np.zeros(0)
@@ -191,12 +217,16 @@ def _verify_pyomo(m, abs_tol: float = DEFAULT_ABS_TOL) -> dict:
             max_rel, worst = eff / ref, c.name
         max_abs = max(max_abs, viol)
     max_b, worst_v, n_vars = 0.0, None, 0
+    xs, lbs, ubs = [], [], []
     for v in m.component_data_objects(pyo.Var, descend_into=True):
         if v.fixed:
             continue
         n_vars += 1
         if v.value is None:
             continue
+        xs.append(v.value)
+        lbs.append(v.lb if v.lb is not None else -math.inf)
+        ubs.append(v.ub if v.ub is not None else math.inf)
         viol = max((v.lb - v.value) if v.lb is not None else 0.0, (v.value - v.ub) if v.ub is not None else 0.0, 0.0)
         ref = max(1.0, abs(v.lb) if v.lb is not None else 0.0, abs(v.ub) if v.ub is not None else 0.0)
         eff = 0.0 if viol <= abs_tol else viol
@@ -213,6 +243,7 @@ def _verify_pyomo(m, abs_tol: float = DEFAULT_ABS_TOL) -> dict:
         "worst_constraint": worst,
         "max_bound_violation": max_b,
         "worst_variable": worst_v,
+        "n_near_bounds": near_bounds(xs, lbs, ubs),
     }
 
 

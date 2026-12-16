@@ -30,7 +30,7 @@ pse-bench = "pse_nlp_benchmarker.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pse_nlp_benchmarker = ["problems/configs/*.json", "problems/configs/*/*.json", "schema/*.json", "tests/data/*.json", "report/assets/*"]
+pse_nlp_benchmarker = ["problems/configs/*.json", "problems/configs/*/*.json", "schema/*.json", "tests/data/*.json", "report/assets/*", "sweeps/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["src"]

@@ -1,0 +1,87 @@
+id: bound_push
+title: Bound push
+description: >-
+  Square and optimize cases start from a converged state, but the solver first moves
+  every variable on or near a bound into the interior (bound_push / bound_frac, default
+  1e-2; the base configs set bound_relax_factor=0, so a variable exactly on its bound is
+  always moved). In the 2026-12 runs this moved the start on 33 of 37 problems, with
+  iteration-0 primal infeasibility up to 1e8. These variants shrink the push, start with
+  a smaller barrier parameter, warm-start, or relax the bounds instead. Cold starts are
+  the control: a small push can hurt a start that sits on its bounds.
+base: [ipopt_v2_presolve, pounce_v2_presolve]
+tracks: [square, optimize, cold]
+confirm_top: 3
+# Phase 0 (pse-bench sweep screen-set, 2026-12 runs, all OSes): problems where the push
+# moved a converged start and it cost something (an unsolved case, a median of 100+
+# iterations, or failures on the initialized tracks).
+screen:
+  - idaes.hda_distillation
+  - idaes.hda_flash
+  - prommis.diafiltration
+  - prommis.diafiltration_cascade
+  - prommis.ix_freundlich
+  - prommis.mixer_settler
+  - watertap.bsm2
+  - watertap.bsm2_electronp
+  - watertap.ed_1stack
+  - watertap.ion_exchange
+  - watertap.nf
+  - watertap.oaro
+  - watertap.oaro_multi
+  - watertap.seawater_ro
+variants:
+  bp_1e-4:
+    description: Bound push and fraction 1e-4, for bounds and slacks.
+    options: {bound_push: 1.0e-4, bound_frac: 1.0e-4, slack_bound_push: 1.0e-4, slack_bound_frac: 1.0e-4}
+  bp_1e-6:
+    description: Bound push and fraction 1e-6, for bounds and slacks.
+    options: {bound_push: 1.0e-6, bound_frac: 1.0e-6, slack_bound_push: 1.0e-6, slack_bound_frac: 1.0e-6}
+  bp_1e-8:
+    description: Bound push and fraction 1e-8, for bounds and slacks.
+    options: {bound_push: 1.0e-8, bound_frac: 1.0e-8, slack_bound_push: 1.0e-8, slack_bound_frac: 1.0e-8}
+  bp_1e-8+mu_1e-6:
+    description: Bound push 1e-8 and mu_init 1e-6 (the multiperiod CCRO warm-start options).
+    extends: bp_1e-8
+    options: {mu_init: 1.0e-6}
+  mu_1e-4:
+    description: Initial barrier parameter 1e-4 (default 0.1), default push.
+    options: {mu_init: 1.0e-4}
+  mu_1e-6:
+    description: Initial barrier parameter 1e-6 (default 0.1), default push.
+    options: {mu_init: 1.0e-6}
+  ws_1e-8:
+    description: >-
+      Warm start (warm_start_init_point) with the warm-start push and fractions at 1e-8.
+      Primal point only: the cached states hold no multipliers.
+    options:
+      warm_start_init_point: yes
+      warm_start_bound_push: 1.0e-8
+      warm_start_bound_frac: 1.0e-8
+      warm_start_slack_bound_push: 1.0e-8
+      warm_start_slack_bound_frac: 1.0e-8
+      warm_start_mult_bound_push: 1.0e-8
+  ws_1e-8+mu_1e-6:
+    description: Warm start at 1e-8, plus mu_init 1e-6.
+    extends: ws_1e-8
+    options: {mu_init: 1.0e-6}
+  ws_1e-8+recenter_none:
+    description: >-
+      Pounce only. Warm start at 1e-8 with warm_start_recentering=none, Ipopt's
+      behaviour (Pounce's default, residual, adapts mu and the multipliers to the start).
+    extends: ws_1e-8
+    only: [pounce_v2_presolve]
+    options: {warm_start_recentering: none}
+  ws_1e-8+target_mu_1e-4:
+    description: Pounce only. Warm start at 1e-8, starting the barrier at mu 1e-4 (warm_start_target_mu).
+    extends: ws_1e-8
+    only: [pounce_v2_presolve]
+    options: {warm_start_target_mu: 1.0e-4}
+  brf_1e-8:
+    description: >-
+      Bounds relaxed by 1e-8 (bound_relax_factor, Ipopt's default; the base sets 0), with
+      the solution moved back inside the original bounds (honor_original_bounds).
+    options: {bound_relax_factor: 1.0e-8, honor_original_bounds: yes}
+  brf_1e-8+bp_1e-8:
+    description: Relaxed bounds (1e-8) and bound push 1e-8.
+    extends: brf_1e-8
+    options: {bound_push: 1.0e-8, bound_frac: 1.0e-8, slack_bound_push: 1.0e-8, slack_bound_frac: 1.0e-8}
