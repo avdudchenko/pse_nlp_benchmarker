@@ -133,10 +133,13 @@ pse-bench sweep preflight bound_push                   # every variant on the to
 pse-bench sweep run bound_push --stage screen          # every variant on the screening set
 pse-bench sweep rank results/local/sweep-bound_push-screen-<timestamp>
 pse-bench sweep run bound_push --stage confirm --from-screen <screen dir>   # the best, everywhere
+pse-bench sweep matrix all --stage screen              # the CI job matrix for several sweeps
 ```
 
 In CI, the `sweep` workflow runs the stages: screen on Linux, then confirm on all three
-OSes. It stores each stage's latest run on the `data` branch and rebuilds the site. A
+OSes. Its `sweep` input takes one id, a comma-separated list, or `all` (the default), so
+every sweep can run in one dispatch. It stores the latest run of each sweep and stage on
+the `data` branch and rebuilds the site. A
 variant that passes the promotion rule on every OS joins the monthly run through a pull
 request that adds it to `benchmarks.yaml` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 

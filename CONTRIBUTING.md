@@ -125,6 +125,8 @@ To add one:
    - **screen**: every variant on the sweep's screening set, on Linux;
    - **confirm**: the best variants on every problem, on all three OSes.
 
+   The workflow's `sweep` input takes one id, a comma-separated list, or `all`.
+
    `pse-bench sweep rank` and the site's Options page compare each variant with its base.
 4. **Promote** a variant only when it passes the promotion rule on every OS: on square
    and optimize it gains at least one case and loses none, no new disagreements on any
