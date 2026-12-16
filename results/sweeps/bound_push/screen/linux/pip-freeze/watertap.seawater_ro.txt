@@ -24,7 +24,7 @@ Pint==0.24.4
 platformdirs==4.15.1
 pounce-solver==0.20.0
 prommis==1.1.0
--e git+https://github.com/avdudchenko/pse_nlp_benchmarker@ffe5a98cfebb30f0bde1db1406590f2ef709321d#egg=pse_nlp_benchmarker
+-e git+https://github.com/avdudchenko/pse_nlp_benchmarker@9cf27d65282059a989e35311a4149c52fbdf1d23#egg=pse_nlp_benchmarker
 pydantic==2.14.4
 pydantic_core==2.50.5
 pyomo==6.11.0
