@@ -333,3 +333,49 @@ def test_options_page(sweep_cases, tmp_path):
     assert 'href="options.html"' in (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
     solvers = (tmp_path / "site" / "solvers.html").read_text(encoding="utf-8")
     assert "Option variant <code>bp_1e-8</code>" in solvers
+
+
+def test_sweep_matrix_all_screen_covers_every_sweep():
+    from pse_nlp_benchmarker.cli import sweep_matrix
+    from pse_nlp_benchmarker.sweeps import load_sweeps
+
+    m = sweep_matrix("all", "screen")
+    assert m["sweeps"] == list(load_sweeps())
+    assert {j["os"] for j in m["jobs"]} == {"linux"}
+    for s in load_sweeps().values():
+        mine = [j for j in m["jobs"] if j["sweep"] == s.id]
+        assert [j["problem"] for j in mine] == list(s.screen)
+        assert mine[0]["variants"] == ",".join(s.variant_ids())
+    assert {(x["sweep"], x["os"]) for x in m["merges"]} == {(s, "linux") for s in load_sweeps()}
+
+
+def test_sweep_matrix_routes_variants_to_their_sweep():
+    from pse_nlp_benchmarker.cli import sweep_matrix
+
+    m = sweep_matrix("all", "screen", variants="bp_1e-8,ipopt_v2_presolve+tol_1e-6", oses="linux,windows")
+    assert m["sweeps"] == ["bound_push", "tolerances"]
+    by = {j["sweep"]: j["variants"] for j in m["jobs"]}
+    assert by["tolerances"] == "ipopt_v2_presolve+tol_1e-6"
+    assert by["bound_push"] == "ipopt_v2_presolve+bp_1e-8,pounce_v2_presolve+bp_1e-8"
+    assert {j["os"] for j in m["jobs"]} == {"linux", "windows"}
+    with pytest.raises(SystemExit, match="not in the selected sweeps"):
+        sweep_matrix("bound_push", "screen", variants="tol_1e-6")
+
+
+def test_sweep_matrix_confirm_skips_sweeps_without_screen_run(tmp_path):
+    from pse_nlp_benchmarker.cli import sweep_matrix
+
+    with pytest.raises(SystemExit, match="nothing to run"):
+        sweep_matrix("all", "confirm", screen_root=str(tmp_path))
+    with pytest.raises(SystemExit, match="unknown sweep"):
+        sweep_matrix("bound_push,nope", "screen")
+    with pytest.raises(SystemExit, match="unknown OS"):
+        sweep_matrix("all", "screen", oses="beos")
+
+
+def test_sweep_matrix_enforces_job_limit(monkeypatch):
+    from pse_nlp_benchmarker import cli
+
+    monkeypatch.setattr(cli, "MAX_MATRIX_JOBS", 10)
+    with pytest.raises(SystemExit, match="matrix limit"):
+        cli.sweep_matrix("all", "screen")

@@ -10,26 +10,31 @@ name: sweep
 #            to `solvers:` in benchmarks.yaml by a reviewed pull request, and from then on
 #            runs in the scheduled benchmark (benchmark.yml).
 #
-# preflight (every variant solves the toy problem with the expected options) -> plan ->
-# run (one job per problem and OS) -> merge (one per OS) -> publish (data branch:
-# results/sweeps/<sweep>/<stage>/<os>/, the latest run per stage and OS) -> site (pages.yml,
-# so the Options page shows the new run).
+# `sweep` is one sweep id, a comma-separated list, or "all" (the default): the sweeps run
+# together in one matrix and each is merged, ranked and published on its own. GitHub caps
+# a matrix at 256 jobs, so "all" at the confirm stage on three OSes may need splitting;
+# the plan job says so.
+#
+# preflight (every variant solves the toy problem with the expected options) -> plan
+# (`pse-bench sweep matrix`) -> run (one job per sweep, problem and OS) -> merge (one per
+# sweep and OS) -> publish (data branch: results/sweeps/<sweep>/<stage>/<os>/, the latest
+# run per sweep, stage and OS) -> site (pages.yml, so the Options page shows the new runs).
 #
 # A pull request that changes the sweeps runs the preflight of every sweep, nothing else.
 on:
   workflow_dispatch:
     inputs:
       sweep:
-        description: "Sweep id (pse-bench sweep list)"
+        description: "Sweep ids, comma separated, or all (pse-bench sweep list)"
         required: true
-        default: "bound_push"
+        default: "all"
       stage:
         description: "screen: every variant on the screening set; confirm: the best variants everywhere"
         type: choice
         options: [screen, confirm]
         default: screen
       variants:
-        description: "Variant configs (base+tag) or tags, comma separated (default: all for screen; best from the stored screen run for confirm)"
+        description: "Variant configs (base+tag) or tags, comma separated; each goes to the sweep that defines it, and sweeps with none are skipped (default: all for screen; best from each sweep's stored screen run for confirm)"
         required: false
         default: ""
       problems:
@@ -70,17 +75,18 @@ jobs:
       - name: Every variant solves the toy problem with the expected options
         env:
           SWEEP: ${{ inputs.sweep }}
-        run: pse-bench --state-cache state_cache sweep preflight $SWEEP --out preflight
+        run: |
+          sweeps=$(echo "$SWEEP" | tr ',' ' ')
+          [ "$sweeps" = all ] && sweeps=""      # no ids: every sweep (also on pull requests)
+          pse-bench --state-cache state_cache sweep preflight $sweeps --out preflight
 
   plan:
     needs: preflight
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     outputs:
-      problems: ${{ steps.plan.outputs.problems }}
-      variants: ${{ steps.plan.outputs.variants }}
-      oses: ${{ steps.plan.outputs.oses }}
-      os_ids: ${{ steps.plan.outputs.os_ids }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      merges: ${{ steps.plan.outputs.merges }}
       run_id: ${{ steps.plan.outputs.run_id }}
     steps:
       - uses: actions/checkout@v4
@@ -89,18 +95,14 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e .
-      - name: Latest stored screen run (confirm without variants)
+      - name: Stored screen runs (confirm without variants)
         id: screen
         if: inputs.stage == 'confirm' && inputs.variants == ''
-        env:
-          SWEEP: ${{ inputs.sweep }}
         run: |
           git ls-remote --exit-code --heads origin data >/dev/null || { echo "no data branch: give the variants"; exit 1; }
           git fetch -q origin data
           git worktree add -q data-wt origin/data
-          dir="data-wt/results/sweeps/$SWEEP/screen/linux"
-          [ -f "$dir/results.json" ] || { echo "no stored screen run of $SWEEP: run the screen stage first, or give the variants"; exit 1; }
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "root=data-wt/results/sweeps" >> "$GITHUB_OUTPUT"
       - id: plan
         env:
           SWEEP: ${{ inputs.sweep }}
@@ -108,56 +110,55 @@ jobs:
           IN_VARIANTS: ${{ inputs.variants }}
           IN_PROBLEMS: ${{ inputs.problems }}
           IN_OS: ${{ inputs.os }}
-          FROM_SCREEN: ${{ steps.screen.outputs.dir }}
+          SCREEN_ROOT: ${{ steps.screen.outputs.root }}
         run: |
           args=(--stage "$STAGE")
-          if [ -n "$IN_VARIANTS" ]; then
-            case "$IN_VARIANTS" in *+*) args+=(--ids "$IN_VARIANTS") ;; *) args+=(--variants "$IN_VARIANTS") ;; esac
-          elif [ -n "$FROM_SCREEN" ]; then
-            args+=(--from-screen "$FROM_SCREEN")
-          fi
+          [ -n "$IN_VARIANTS" ] && args+=(--variants "$IN_VARIANTS")
           [ -n "$IN_PROBLEMS" ] && args+=(--problems "$IN_PROBLEMS")
-          plan=$(pse-bench sweep plan "$SWEEP" "${args[@]}" | tail -1)
-          echo "$plan" | python -m json.tool
-          echo "problems=$(echo "$plan" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["problems"]))')" >> "$GITHUB_OUTPUT"
-          echo "variants=$(echo "$plan" | python -c 'import json,sys; print(json.load(sys.stdin)["variants_csv"])')" >> "$GITHUB_OUTPUT"
-          oses="$IN_OS"
-          [ -z "$oses" ] && { [ "$STAGE" = confirm ] && oses="linux,macos,windows" || oses="linux"; }
-          OSES="$oses" python - >> "$GITHUB_OUTPUT" <<'EOF'
-          import json, os, sys
-          runners = {"linux": "ubuntu-24.04", "macos": "macos-26", "windows": "windows-2022"}
-          ids = list(dict.fromkeys(o.strip() for o in os.environ["OSES"].split(",") if o.strip()))
-          bad = [o for o in ids if o not in runners]
-          if bad or not ids:
-              sys.exit(f"unknown OS {bad} (choose from {', '.join(runners)})")
-          print("oses=" + json.dumps([{"id": o, "runner": runners[o]} for o in ids]))
-          print("os_ids=" + json.dumps(ids))
+          [ -n "$IN_OS" ] && args+=(--os "$IN_OS")
+          [ -n "$SCREEN_ROOT" ] && args+=(--screen-root "$SCREEN_ROOT")
+          pse-bench sweep matrix "$SWEEP" "${args[@]}" 2> notes.txt > matrix.json || { cat notes.txt; exit 1; }
+          python - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json
+          m = json.load(open("matrix.json"))
+          print("jobs=" + json.dumps({"include": m["jobs"]}))
+          print("merges=" + json.dumps({"include": m["merges"]}))
           EOF
           echo "run_id=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          python - >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import collections, json
+          m = json.load(open("matrix.json"))
+          print(f"## Plan: {len(m['jobs'])} jobs\n")
+          for (s, o), n in collections.Counter((j["sweep"], j["os"]) for j in m["jobs"]).items():
+              print(f"- {s} ({o}): {n} problems")
+          notes = open("notes.txt").read().strip()
+          if notes:
+              print("\n```\n" + notes + "\n```")
+          EOF
+          cat notes.txt
 
   run:
     needs: plan
-    runs-on: ${{ matrix.os.runner }}
+    name: run (${{ matrix.sweep }}, ${{ matrix.os }}, ${{ matrix.problem }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 330
     defaults:
       run:
         shell: bash
     strategy:
       fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.plan.outputs.oses) }}
-        problem: ${{ fromJSON(needs.plan.outputs.problems) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bench
         with:
           extras: "watertap,prommis,pounce"
-      - name: Sweep ${{ inputs.sweep }} (${{ inputs.stage }}) on ${{ matrix.problem }} (${{ matrix.os.id }})
+      - name: Sweep ${{ matrix.sweep }} (${{ inputs.stage }}) on ${{ matrix.problem }} (${{ matrix.os }})
         env:
-          SWEEP: ${{ inputs.sweep }}
+          SWEEP: ${{ matrix.sweep }}
           STAGE: ${{ inputs.stage }}
           PROBLEM: ${{ matrix.problem }}
-          VARIANTS: ${{ needs.plan.outputs.variants }}
+          VARIANTS: ${{ matrix.variants }}
         run: |
           pse-bench --state-cache state_cache sweep run "$SWEEP" --stage "$STAGE" --ids "$VARIANTS" \
             --problems "$PROBLEM" --out "shard/$PROBLEM"
@@ -169,18 +170,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sweep-shard-${{ matrix.os.id }}-${{ matrix.problem }}
+          name: sweep-shard-${{ matrix.sweep }}--${{ matrix.os }}--${{ matrix.problem }}
           path: shard/
           retention-days: 30
 
   merge:
     needs: [plan, run]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    name: merge (${{ matrix.sweep }}, ${{ matrix.os }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.plan.outputs.os_ids) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.merges) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -190,24 +191,24 @@ jobs:
       - run: pip install -e .
       - uses: actions/download-artifact@v4
         with:
-          pattern: sweep-shard-${{ matrix.os }}-*
+          pattern: sweep-shard-${{ matrix.sweep }}--${{ matrix.os }}--*
           path: shards
           merge-multiple: true
-      - name: Merge shards (${{ matrix.os }})
+      - name: Merge shards (${{ matrix.sweep }}, ${{ matrix.os }})
         env:
-          PROBLEMS: ${{ needs.plan.outputs.problems }}
+          PROBLEMS: ${{ matrix.problems }}
           RUN_ID: ${{ needs.plan.outputs.run_id }}
+          OUT: merged/${{ matrix.sweep }}/${{ matrix.os }}
         run: |
-          expect=$(echo "$PROBLEMS" | python -c 'import json,sys; print(",".join(json.load(sys.stdin)))')
           dirs=$(find shards -mindepth 1 -maxdepth 1 -type d | sort)
-          pse-bench merge $dirs --out "merged/${{ matrix.os }}" --expect-problems "$expect" --run-id "$RUN_ID"
-      - name: Rank the variants (${{ matrix.os }})
+          pse-bench merge $dirs --out "$OUT" --expect-problems "$PROBLEMS" --run-id "$RUN_ID"
+      - name: Rank the variants (${{ matrix.sweep }}, ${{ matrix.os }})
         run: |
-          { echo "## ${{ inputs.sweep }} (${{ inputs.stage }}), ${{ matrix.os }}"; echo; echo '```';
-            pse-bench sweep rank "merged/${{ matrix.os }}" --top 3; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## ${{ matrix.sweep }} (${{ inputs.stage }}), ${{ matrix.os }}"; echo; echo '```';
+            pse-bench sweep rank "merged/${{ matrix.sweep }}/${{ matrix.os }}" --top 3; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: sweep-merged-${{ matrix.os }}
+          name: sweep-merged-${{ matrix.sweep }}--${{ matrix.os }}
           path: merged/
           retention-days: 90
 
@@ -227,15 +228,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: sweep-merged-*
-          path: merged
+          path: merged          # merged/<sweep>/<os>/
           merge-multiple: true
       - name: Promotion verdict across the OSes run
         run: |
-          { echo "## ${{ inputs.sweep }} (${{ inputs.stage }}): promotion verdict"; echo; echo '```';
-            pse-bench sweep rank merged/*/ | sed -n '/Promotion verdict/,$p'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          for s in merged/*/; do
+            sweep=$(basename "$s")
+            { echo "## $sweep (${{ inputs.stage }}): promotion verdict"; echo; echo '```';
+              pse-bench sweep rank "$s"*/ | sed -n '/Promotion verdict/,$p'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Commit results to the data branch
         env:
-          SWEEP: ${{ inputs.sweep }}
           STAGE: ${{ inputs.stage }}
           RUN_ID: ${{ needs.plan.outputs.run_id }}
         run: |
@@ -249,24 +252,30 @@ jobs:
             git worktree add --detach data-wt
             cd data-wt && git checkout -q --orphan data && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           fi
-          for d in ../merged/*/; do
-            os=$(basename "$d")
-            dst="results/sweeps/$SWEEP/$STAGE/$os"
-            rm -rf "$dst"                     # the latest run per stage and OS
-            mkdir -p "$dst"
-            cp "$d/results.json" "$d/environment.json" "$dst/"
-            [ -d "$d/pip-freeze" ] && cp -r "$d/pip-freeze" "$dst/"
-            tar -czf "$dst/logs.tar.gz" -C "$d" cases state
+          summary=""
+          for s in ../merged/*/; do
+            sweep=$(basename "$s")
+            for d in "$s"*/; do
+              os=$(basename "$d")
+              dst="results/sweeps/$sweep/$STAGE/$os"
+              rm -rf "$dst"                     # the latest run per sweep, stage and OS
+              mkdir -p "$dst"
+              cp "$d/results.json" "$d/environment.json" "$dst/"
+              [ -d "$d/pip-freeze" ] && cp -r "$d/pip-freeze" "$dst/"
+              tar -czf "$dst/logs.tar.gz" -C "$d" cases state
+            done
+            summary="$summary $sweep($(ls "$s" | paste -sd, -))"
           done
           git add -A
-          git commit -q -m "Sweep $SWEEP ($STAGE, $RUN_ID, $(ls ../merged | paste -sd, -))"
-          # Sweeps run concurrently (one concurrency group per sweep) and each writes only
-          # results/sweeps/<sweep>/, so a rejected push is resolved by rebasing and retrying.
+          git commit -q -m "Sweep $STAGE, $RUN_ID:$summary"
+          # Other sweep runs (or the scheduled benchmark) may push meanwhile; each run writes
+          # only its own results/sweeps/<sweep>/<stage>/ folders, so rebase and retry. On a
+          # conflict (two runs of the same sweep and stage), this run's files win.
           for attempt in 1 2 3 4 5; do
             git push -q origin data && exit 0
             echo "push rejected (attempt $attempt), rebasing on the latest data branch"
             sleep $((attempt * 10))
-            git fetch -q origin data && git rebase -q origin/data
+            git fetch -q origin data && git rebase -q -X theirs origin/data
           done
           echo "could not push to the data branch"; exit 1
 

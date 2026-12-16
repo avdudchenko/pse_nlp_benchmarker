@@ -390,6 +390,92 @@ def _sweep_plan(args) -> dict:
             "tracks": list(sweep.tracks), "tracks_csv": ",".join(sweep.tracks)}
 
 
+RUNNERS = {"linux": "ubuntu-24.04", "macos": "macos-26", "windows": "windows-2022"}
+MAX_MATRIX_JOBS = 256   # GitHub Actions' limit on jobs in one matrix
+
+
+def sweep_matrix(sweeps: str, stage: str, variants: str | None = None, problems: str | None = None,
+                 oses: str | None = None, screen_root: str | None = None, config: str | None = None,
+                 top: int | None = None) -> dict:
+    """The CI matrix for one or more sweeps run together.
+
+    ``sweeps`` is "all" or comma-separated ids. ``variants`` (tags or base+tag ids) go to
+    the sweeps that define them; a sweep with none of them is skipped. A confirm stage
+    without variants takes the best from ``<screen_root>/<sweep>/screen/linux``, and
+    skips (with a note) a sweep that has no stored screen run or no variant that gained.
+    Returns ``{"jobs": [{sweep, problem, os, runner, variants}], "merges": [{sweep, os,
+    problems}], "sweeps": [...], "notes": [...]}``.
+    """
+    from types import SimpleNamespace
+
+    from pse_nlp_benchmarker.sweeps import load_sweeps, split_id
+
+    known = load_sweeps()
+    ids = list(known) if sweeps.strip() in ("", "all") else _split(sweeps)
+    bad = [i for i in ids if i not in known]
+    if bad:
+        raise SystemExit(f"unknown sweep(s) {bad}; known: {', '.join(known)}")
+    os_ids = list(dict.fromkeys(_split(oses) or (["linux", "macos", "windows"] if stage == "confirm" else ["linux"])))
+    bad = [o for o in os_ids if o not in RUNNERS]
+    if bad:
+        raise SystemExit(f"unknown OS {bad} (choose from {', '.join(RUNNERS)})")
+    wanted = _split(variants)
+    jobs, merges, used, notes = [], [], [], []
+    for sid in ids:
+        sweep = known[sid]
+        args = SimpleNamespace(sweep=sid, stage=stage, config=config or DEFAULT_CONFIG, problems=problems, variants=None,
+                               ids=None, from_screen=None, top=top)
+        if wanted:
+            mine_ids = [w for w in wanted if "+" in w and split_id(w)[1] in sweep.variants]
+            mine_tags = [w for w in wanted if "+" not in w and w in sweep.variants]
+            if not mine_ids and not mine_tags:
+                continue
+            args.ids, args.variants = mine_ids or None, mine_tags or None
+            if mine_ids and mine_tags:
+                args.ids = mine_ids + sweep.variant_ids(mine_tags)
+                args.variants = None
+        elif stage == "confirm":
+            d = Path(screen_root or ".") / sid / "screen" / "linux"
+            if not (d / "results.json").is_file():
+                notes.append(f"{sid}: skipped, no stored screen run ({d})")
+                continue
+            args.from_screen = str(d)
+        try:
+            plan = _sweep_plan(args)
+        except SystemExit as err:
+            if len(ids) == 1:
+                raise
+            notes.append(f"{sid}: skipped, {err}")
+            continue
+        used.append(sid)
+        for o in os_ids:
+            merges.append({"sweep": sid, "os": o, "problems": ",".join(plan["problems"])})
+            for prob in plan["problems"]:
+                jobs.append({"sweep": sid, "problem": prob, "os": o, "runner": RUNNERS[o],
+                             "variants": plan["variants_csv"]})
+    if wanted:
+        unknown = [w for w in wanted if not any(
+            (split_id(w)[1] if "+" in w else w) in known[s].variants for s in ids)]
+        if unknown:
+            raise SystemExit(f"variants not in the selected sweeps: {unknown}")
+    if not jobs:
+        raise SystemExit("nothing to run" + (": " + "; ".join(notes) if notes else ""))
+    if len(jobs) > MAX_MATRIX_JOBS:
+        per = {s: sum(j["sweep"] == s for j in jobs) for s in used}
+        raise SystemExit(f"{len(jobs)} jobs exceed the {MAX_MATRIX_JOBS}-job matrix limit ({per}); "
+                         "run fewer sweeps, OSes or problems at once")
+    return {"jobs": jobs, "merges": merges, "sweeps": used, "notes": notes}
+
+
+def cmd_sweep_matrix(args) -> int:
+    m = sweep_matrix(args.sweeps, args.stage, args.variants, args.problems, args.os, args.screen_root,
+                     args.config, args.top)
+    for n in m["notes"]:
+        print(n, file=sys.stderr)
+    print(json.dumps(m))
+    return 0
+
+
 def cmd_sweep_list(args) -> int:
     from pse_nlp_benchmarker.sweeps import load_sweeps
 
@@ -641,6 +727,15 @@ def main(argv=None) -> int:
             p.add_argument("--time-limit", type=float)
             p.add_argument("--out")
         p.set_defaults(func=func)
+    p_swm = sw_sub.add_parser("matrix", help="CI job matrix for one or more sweeps run together (JSON)")
+    p_swm.add_argument("sweeps", help='"all" or comma-separated sweep ids')
+    p_swm.add_argument("--stage", choices=["screen", "confirm"], default="screen")
+    p_swm.add_argument("--variants", help="tags or base+tag ids, comma separated (each goes to its sweep)")
+    p_swm.add_argument("--problems", help="default: each sweep's screen set (screen) or benchmarks.yaml (confirm)")
+    p_swm.add_argument("--os", help="default: linux (screen), linux,macos,windows (confirm)")
+    p_swm.add_argument("--screen-root", help="confirm without variants: dir with <sweep>/screen/linux/results.json")
+    p_swm.add_argument("--top", type=int, help="confirm from the screen run: variants per base")
+    p_swm.set_defaults(func=cmd_sweep_matrix)
     p_swp = sw_sub.add_parser("preflight", help="solve the toy problem with every variant (catches bad options)")
     p_swp.add_argument("sweeps", nargs="*", help="sweep ids (default: all)")
     p_swp.add_argument("--out")
