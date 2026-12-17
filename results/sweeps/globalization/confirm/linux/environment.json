@@ -212,6 +212,28 @@
       "captured_at": "2026-12-17T00:51:26+00:00"
     },
     {
+      "shard": "idaes.supercritical_steam_cycle",
+      "problems": [
+        "idaes.supercritical_steam_cycle"
+      ],
+      "packages": {
+        "pse-nlp-benchmarker": "0.0.1",
+        "pyomo": "6.11.0",
+        "idaes-pse": "2.14.0",
+        "idaes-examples": "2.10.0",
+        "watertap": "1.8.0",
+        "watertap-solvers": "24.12.9",
+        "prommis": "1.1.0",
+        "pounce-solver": "0.20.0",
+        "pyomo-pounce": "0.20.0",
+        "unopy": null,
+        "numpy": "2.5.5",
+        "scipy": "1.18.1"
+      },
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "captured_at": "2026-12-17T04:42:11+00:00"
+    },
+    {
       "shard": "prommis.cmi_process",
       "problems": [
         "prommis.cmi_process"

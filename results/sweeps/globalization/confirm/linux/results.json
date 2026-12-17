@@ -2,7 +2,7 @@
   "schema_version": 1,
   "run_id": "20261217T002251Z-49939730414",
   "started_at": "2026-12-17T00:29:37+00:00",
-  "finished_at": "2026-12-17T01:39:21+00:00",
+  "finished_at": "2026-12-17T04:48:18+00:00",
   "settings": {
     "problems": [
       "watertap.ro_erd",
@@ -88,6 +88,7 @@
       "idaes.methanol": "ipopt-idaes",
       "idaes.methanol_recycle": "ipopt-idaes",
       "idaes.subcritical_boiler": "ipopt-idaes",
+      "idaes.supercritical_steam_cycle": "ipopt-idaes",
       "prommis.cmi_process": "ipopt_v2_presolve",
       "prommis.diafiltration": "ipopt-watertap",
       "prommis.diafiltration_cascade": "ipopt-watertap",
@@ -115,8 +116,7 @@
       "watertap.oaro": "ipopt-watertap",
       "watertap.oaro_multi": "ipopt-watertap",
       "watertap.ro_erd": "ipopt-watertap",
-      "watertap.seawater_ro": "ipopt-watertap",
-      "idaes.supercritical_steam_cycle": "ipopt-idaes"
+      "watertap.seawater_ro": "ipopt-watertap"
     },
     "sweep": {
       "id": "globalization",
@@ -339,6 +339,28 @@
         },
         "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
         "captured_at": "2026-12-17T00:51:26+00:00"
+      },
+      {
+        "shard": "idaes.supercritical_steam_cycle",
+        "problems": [
+          "idaes.supercritical_steam_cycle"
+        ],
+        "packages": {
+          "pse-nlp-benchmarker": "0.0.1",
+          "pyomo": "6.11.0",
+          "idaes-pse": "2.14.0",
+          "idaes-examples": "2.10.0",
+          "watertap": "1.8.0",
+          "watertap-solvers": "24.12.9",
+          "prommis": "1.1.0",
+          "pounce-solver": "0.20.0",
+          "pyomo-pounce": "0.20.0",
+          "unopy": null,
+          "numpy": "2.5.5",
+          "scipy": "1.18.1"
+        },
+        "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+        "captured_at": "2026-12-17T04:42:11+00:00"
       },
       {
         "shard": "prommis.cmi_process",
@@ -32768,6 +32790,2973 @@
         "description": "Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step)."
       },
       "worker_output_path": "cases/idaes.subcritical_boiler/cold/base/ipopt_v2_presolve_alpha_y_safer/worker.out",
+      "feasibility": {
+        "evidence": "ground truth (initialized start)",
+        "ground_truth_direct": false,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt-idaes",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "base",
+      "solver": "ipopt-idaes",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 0,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          0
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 0.24327712300004123,
+      "solver_time_s": 0.168,
+      "build_time_s": 4.963993758000015,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_rel_residual": 9.017639040517874e-16,
+        "max_scaled_residual": 9.313225746154784e-15,
+        "max_residual": 9.017639040517874e-16,
+        "worst_constraint": "fs.fwh6.condense.heat_transfer_equation[0.0]",
+        "worst_constraint_abs_residual": 3.725290298461914e-09,
+        "worst_constraint_scale": 4131114.897950023,
+        "worst_constraint_rel_residual": 9.017639040517874e-16,
+        "worst_constraint_scaled_residual": 3.725290298461914e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341
+      },
+      "options": {
+        "effective": {
+          "max_cpu_time": 600,
+          "max_iter": 200,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-06
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0
+        },
+        "writer_config": null,
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt-idaes/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "initialized",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "base",
+          "value": null,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -622388402.6414222,
+        "steam_cycle_eff": 44.2584940609291,
+        "boiler_heat": 1406257523.775215,
+        "main_steam_flow": 24686.0693428531,
+        "condenser_pressure": 3973.266839343169
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": 9.017639040517874e-16,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": true,
+        "initial_inf_pr": 3.73e-09,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt-idaes/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "base",
+      "solver": "ipopt_v2_presolve",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 5,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          5
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.705341615000009,
+      "solver_time_s": 1.615,
+      "build_time_s": 4.95122351699996,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_rel_residual": 4.886442038160914e-14,
+        "max_scaled_residual": 9.313225746154784e-15,
+        "max_residual": 2.4694599248758484e-15,
+        "worst_constraint": "fs.constraint_out_enthalpy[0.0]",
+        "worst_constraint_abs_residual": 3.4924596548080444e-10,
+        "worst_constraint_scale": 45801.25227331398,
+        "worst_constraint_rel_residual": 7.625249270406784e-15,
+        "worst_constraint_scaled_residual": 2.4694599248758484e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "initialized",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "base",
+          "value": null,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -622388402.6419822,
+        "steam_cycle_eff": 44.258494060966036,
+        "boiler_heat": 1406257523.7753067,
+        "main_steam_flow": 24686.06934285448,
+        "condenser_pressure": 3973.266839339863
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 8.998323875135415e-13,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 8.998323875135415e-13,
+          "steam_cycle_eff": 8.345067356779981e-13,
+          "boiler_heat": 6.527335953921199e-14,
+          "main_steam_flow": 5.585311896917829e-14,
+          "condenser_pressure": 8.320642369670595e-13
+        }
+      },
+      "start_point": {
+        "max_residual": 9.017639040517874e-16,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": true,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve+resto_reduction_0.5",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "base",
+      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 5,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          5
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.7126790290000145,
+      "solver_time_s": 1.62,
+      "build_time_s": 4.947620311000037,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_rel_residual": 4.886442038160914e-14,
+        "max_scaled_residual": 9.313225746154784e-15,
+        "max_residual": 2.4694599248758484e-15,
+        "worst_constraint": "fs.constraint_out_enthalpy[0.0]",
+        "worst_constraint_abs_residual": 3.4924596548080444e-10,
+        "worst_constraint_scale": 45801.25227331398,
+        "worst_constraint_rel_residual": 7.625249270406784e-15,
+        "worst_constraint_scaled_residual": 2.4694599248758484e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "required_infeasibility_reduction": 0.5,
+          "tol": 1e-08
+        },
+        "requested": {
+          "required_infeasibility_reduction": 0.5,
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": [
+          "required_infeasibility_reduction"
+        ]
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "initialized",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "base",
+          "value": null,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -622388402.6419822,
+        "steam_cycle_eff": 44.258494060966036,
+        "boiler_heat": 1406257523.7753067,
+        "main_steam_flow": 24686.06934285448,
+        "condenser_pressure": 3973.266839339863
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 8.998323875135415e-13,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 8.998323875135415e-13,
+          "steam_cycle_eff": 8.345067356779981e-13,
+          "boiler_heat": 6.527335953921199e-14,
+          "main_steam_flow": 5.585311896917829e-14,
+          "condenser_pressure": 8.320642369670595e-13
+        }
+      },
+      "start_point": {
+        "max_residual": 9.017639040517874e-16,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": true,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "resto_reduction_0.5",
+        "sweep": "globalization",
+        "overrides": {
+          "required_infeasibility_reduction": 0.5
+        },
+        "description": "Restoration may return after halving the infeasibility (required_infeasibility_reduction 0.5, default 0.9)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_resto_reduction_0.5/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve+alpha_y_safer",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "base",
+      "solver": "ipopt_v2_presolve+alpha_y_safer",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 5,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          5
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.7117567420000341,
+      "solver_time_s": 1.62,
+      "build_time_s": 4.980971553000018,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_rel_residual": 4.886442038160914e-14,
+        "max_scaled_residual": 9.313225746154784e-15,
+        "max_residual": 2.4694599248758484e-15,
+        "worst_constraint": "fs.constraint_out_enthalpy[0.0]",
+        "worst_constraint_abs_residual": 3.4924596548080444e-10,
+        "worst_constraint_scale": 45801.25227331398,
+        "worst_constraint_rel_residual": 7.625249270406784e-15,
+        "worst_constraint_scaled_residual": 2.4694599248758484e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "alpha_for_y": "safer-min-dual-infeas",
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "alpha_for_y": "safer-min-dual-infeas",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_alpha_y_safer/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "initialized",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "base",
+          "value": null,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -622388402.6419822,
+        "steam_cycle_eff": 44.258494060966036,
+        "boiler_heat": 1406257523.7753067,
+        "main_steam_flow": 24686.06934285448,
+        "condenser_pressure": 3973.266839339863
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 8.998323875135415e-13,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 8.998323875135415e-13,
+          "steam_cycle_eff": 8.345067356779981e-13,
+          "boiler_heat": 6.527335953921199e-14,
+          "main_steam_flow": 5.585311896917829e-14,
+          "condenser_pressure": 8.320642369670595e-13
+        }
+      },
+      "start_point": {
+        "max_residual": 9.017639040517874e-16,
+        "max_abs_residual": 3.725290298461914e-09,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": true,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "alpha_y_safer",
+        "sweep": "globalization",
+        "overrides": {
+          "alpha_for_y": "safer-min-dual-infeas"
+        },
+        "description": "Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve_alpha_y_safer/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt-idaes",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "small",
+      "solver": "ipopt-idaes",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 3,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          3
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.1901512580000144,
+      "solver_time_s": 1.109,
+      "build_time_s": 4.943783268000004,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 2.0954757928848267e-09,
+        "max_rel_residual": 2.578529252490559e-14,
+        "max_scaled_residual": 2.0954757928848265e-14,
+        "max_residual": 1.7186118837985993e-15,
+        "worst_constraint": "fs.fwh6.desuperheat.heat_transfer_equation[0.0]",
+        "worst_constraint_abs_residual": 2.0954757928848267e-09,
+        "worst_constraint_scale": 1219283.8957061414,
+        "worst_constraint_rel_residual": 1.7186118837985993e-15,
+        "worst_constraint_scaled_residual": 2.0954757928848265e-14,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "max_cpu_time": 600,
+          "max_iter": 200,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-06
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0
+        },
+        "writer_config": null,
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt-idaes/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "small",
+          "value": 0.7,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -603360042.2933736,
+        "steam_cycle_eff": 44.249405741725305,
+        "boiler_heat": 1363543831.1082916,
+        "main_steam_flow": 23950.710245918028,
+        "condenser_pressure": 3928.5942657771884
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": 0.20000000000000007,
+        "max_abs_residual": 0.20000000000000007,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 0.2,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt-idaes/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "small",
+      "solver": "ipopt_v2_presolve",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 5,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          5
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.7089082610000332,
+      "solver_time_s": 1.6079999999999999,
+      "build_time_s": 5.05303391800004,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 2.7939677238464355e-09,
+        "max_rel_residual": 4.1098549992488585e-14,
+        "max_scaled_residual": 5.3701893260469856e-15,
+        "max_residual": 5.3701893260469856e-15,
+        "worst_constraint": "fs.fwh4.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.0095391189679503e-10,
+        "worst_constraint_scale": 7842.671897970811,
+        "worst_constraint_rel_residual": 1.2872387524322614e-14,
+        "worst_constraint_scaled_residual": 5.3701893260469856e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "small",
+          "value": 0.7,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -603360042.293873,
+        "steam_cycle_eff": 44.249405741758,
+        "boiler_heat": 1363543831.1084127,
+        "main_steam_flow": 23950.710245919836,
+        "condenser_pressure": 3928.594265772737
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 1.133108057659642e-12,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 8.276446548069777e-13,
+          "steam_cycle_eff": 7.388137925091948e-13,
+          "boiler_heat": 8.882489540886256e-14,
+          "main_steam_flow": 7.549151772786093e-14,
+          "condenser_pressure": 1.133108057659642e-12
+        }
+      },
+      "start_point": {
+        "max_residual": 0.20000000000000007,
+        "max_abs_residual": 0.20000000000000007,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve+resto_reduction_0.5",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "small",
+      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 5,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          5
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.7050874850000355,
+      "solver_time_s": 1.612,
+      "build_time_s": 5.030438649000018,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 2.7939677238464355e-09,
+        "max_rel_residual": 4.1098549992488585e-14,
+        "max_scaled_residual": 5.3701893260469856e-15,
+        "max_residual": 5.3701893260469856e-15,
+        "worst_constraint": "fs.fwh4.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.0095391189679503e-10,
+        "worst_constraint_scale": 7842.671897970811,
+        "worst_constraint_rel_residual": 1.2872387524322614e-14,
+        "worst_constraint_scaled_residual": 5.3701893260469856e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "required_infeasibility_reduction": 0.5,
+          "tol": 1e-08
+        },
+        "requested": {
+          "required_infeasibility_reduction": 0.5,
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": [
+          "required_infeasibility_reduction"
+        ]
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "small",
+          "value": 0.7,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -603360042.293873,
+        "steam_cycle_eff": 44.249405741758,
+        "boiler_heat": 1363543831.1084127,
+        "main_steam_flow": 23950.710245919836,
+        "condenser_pressure": 3928.594265772737
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 1.133108057659642e-12,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 8.276446548069777e-13,
+          "steam_cycle_eff": 7.388137925091948e-13,
+          "boiler_heat": 8.882489540886256e-14,
+          "main_steam_flow": 7.549151772786093e-14,
+          "condenser_pressure": 1.133108057659642e-12
+        }
+      },
+      "start_point": {
+        "max_residual": 0.20000000000000007,
+        "max_abs_residual": 0.20000000000000007,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "resto_reduction_0.5",
+        "sweep": "globalization",
+        "overrides": {
+          "required_infeasibility_reduction": 0.5
+        },
+        "description": "Restoration may return after halving the infeasibility (required_infeasibility_reduction 0.5, default 0.9)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_resto_reduction_0.5/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve+alpha_y_safer",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "small",
+      "solver": "ipopt_v2_presolve+alpha_y_safer",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 5,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          5
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 1.6947449209999945,
+      "solver_time_s": 1.601,
+      "build_time_s": 4.953271556000004,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 2.7939677238464355e-09,
+        "max_rel_residual": 4.1098549992488585e-14,
+        "max_scaled_residual": 5.3701893260469856e-15,
+        "max_residual": 5.3701893260469856e-15,
+        "worst_constraint": "fs.fwh4.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.0095391189679503e-10,
+        "worst_constraint_scale": 7842.671897970811,
+        "worst_constraint_rel_residual": 1.2872387524322614e-14,
+        "worst_constraint_scaled_residual": 5.3701893260469856e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "alpha_for_y": "safer-min-dual-infeas",
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "alpha_for_y": "safer-min-dual-infeas",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_alpha_y_safer/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "small",
+          "value": 0.7,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -603360042.293873,
+        "steam_cycle_eff": 44.249405741758,
+        "boiler_heat": 1363543831.1084127,
+        "main_steam_flow": 23950.710245919836,
+        "condenser_pressure": 3928.594265772737
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 1.133108057659642e-12,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 8.276446548069777e-13,
+          "steam_cycle_eff": 7.388137925091948e-13,
+          "boiler_heat": 8.882489540886256e-14,
+          "main_steam_flow": 7.549151772786093e-14,
+          "condenser_pressure": 1.133108057659642e-12
+        }
+      },
+      "start_point": {
+        "max_residual": 0.20000000000000007,
+        "max_abs_residual": 0.20000000000000007,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "alpha_y_safer",
+        "sweep": "globalization",
+        "overrides": {
+          "alpha_for_y": "safer-min-dual-infeas"
+        },
+        "description": "Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve_alpha_y_safer/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt-idaes",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "medium",
+      "solver": "ipopt-idaes",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 15,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          15
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 17.178586263,
+      "solver_time_s": 17.027,
+      "build_time_s": 4.933859224999992,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 1.955777406692505e-08,
+        "max_rel_residual": 4.177929542614278e-14,
+        "max_scaled_residual": 1.9281287677586078e-13,
+        "max_residual": 1.6840221116169347e-14,
+        "worst_constraint": "fs.fwh8.desuperheat.heat_transfer_equation[0.0]",
+        "worst_constraint_abs_residual": 1.6298145055770874e-08,
+        "worst_constraint_scale": 967810.632849827,
+        "worst_constraint_rel_residual": 1.6840221116169347e-14,
+        "worst_constraint_scaled_residual": 1.6298145055770871e-13,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "max_cpu_time": 600,
+          "max_iter": 200,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-06
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0
+        },
+        "writer_config": null,
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt-idaes/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "medium",
+          "value": 0.5,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -563374301.4198315,
+        "steam_cycle_eff": 44.24064302707598,
+        "boiler_heat": 1273431539.1280308,
+        "main_steam_flow": 22396.25287007126,
+        "condenser_pressure": 3835.4903977349554
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": 0.4,
+        "max_abs_residual": 0.4,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 0.4,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt-idaes/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "medium",
+      "solver": "ipopt_v2_presolve",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 6,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          6
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 2.4689000289999967,
+      "solver_time_s": 2.371,
+      "build_time_s": 4.938018720999992,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 2.3283064365386963e-09,
+        "max_rel_residual": 6.032321471929314e-16,
+        "max_scaled_residual": 4.656612873077392e-15,
+        "max_residual": 6.032321471929314e-16,
+        "worst_constraint": "fs.fwh6.condense.heat_transfer_equation[0.0]",
+        "worst_constraint_abs_residual": 2.3283064365386963e-09,
+        "worst_constraint_scale": 3859718.762292745,
+        "worst_constraint_rel_residual": 6.032321471929314e-16,
+        "worst_constraint_scaled_residual": 2.328306436538696e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "medium",
+          "value": 0.5,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -563374301.419806,
+        "steam_cycle_eff": 44.24064302707588,
+        "boiler_heat": 1273431539.127976,
+        "main_steam_flow": 22396.252870070264,
+        "condenser_pressure": 3835.490397734923
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 4.528212930475209e-14,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 4.528212930475209e-14,
+          "steam_cycle_eff": 2.248520279091177e-15,
+          "boiler_heat": 4.306181487456165e-14,
+          "main_steam_flow": 4.4507721846416075e-14,
+          "condenser_pressure": 8.417974904071209e-15
+        }
+      },
+      "start_point": {
+        "max_residual": 0.4,
+        "max_abs_residual": 0.4,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve+resto_reduction_0.5",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "medium",
+      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 6,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          6
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 2.4590847149999604,
+      "solver_time_s": 2.364,
+      "build_time_s": 4.918211100000008,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 2.3283064365386963e-09,
+        "max_rel_residual": 6.032321471929314e-16,
+        "max_scaled_residual": 4.656612873077392e-15,
+        "max_residual": 6.032321471929314e-16,
+        "worst_constraint": "fs.fwh6.condense.heat_transfer_equation[0.0]",
+        "worst_constraint_abs_residual": 2.3283064365386963e-09,
+        "worst_constraint_scale": 3859718.762292745,
+        "worst_constraint_rel_residual": 6.032321471929314e-16,
+        "worst_constraint_scaled_residual": 2.328306436538696e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "required_infeasibility_reduction": 0.5,
+          "tol": 1e-08
+        },
+        "requested": {
+          "required_infeasibility_reduction": 0.5,
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": [
+          "required_infeasibility_reduction"
+        ]
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "medium",
+          "value": 0.5,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -563374301.419806,
+        "steam_cycle_eff": 44.24064302707588,
+        "boiler_heat": 1273431539.127976,
+        "main_steam_flow": 22396.252870070264,
+        "condenser_pressure": 3835.490397734923
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 4.528212930475209e-14,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 4.528212930475209e-14,
+          "steam_cycle_eff": 2.248520279091177e-15,
+          "boiler_heat": 4.306181487456165e-14,
+          "main_steam_flow": 4.4507721846416075e-14,
+          "condenser_pressure": 8.417974904071209e-15
+        }
+      },
+      "start_point": {
+        "max_residual": 0.4,
+        "max_abs_residual": 0.4,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "resto_reduction_0.5",
+        "sweep": "globalization",
+        "overrides": {
+          "required_infeasibility_reduction": 0.5
+        },
+        "description": "Restoration may return after halving the infeasibility (required_infeasibility_reduction 0.5, default 0.9)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_resto_reduction_0.5/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve+alpha_y_safer",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "medium",
+      "solver": "ipopt_v2_presolve+alpha_y_safer",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 6,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          6
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 2.4500377479999997,
+      "solver_time_s": 2.359,
+      "build_time_s": 4.9031684800000335,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 4.6566128730773926e-09,
+        "max_rel_residual": 1.921215755870598e-14,
+        "max_scaled_residual": 4.248699569913453e-14,
+        "max_residual": 9.514050527803526e-15,
+        "worst_constraint": "fs.fwh6.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.3460521586239338e-10,
+        "worst_constraint_scale": 14148.045090682233,
+        "worst_constraint_rel_residual": 9.514050527803526e-15,
+        "worst_constraint_scaled_residual": 4.248699569913453e-14,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "alpha_for_y": "safer-min-dual-infeas",
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "alpha_for_y": "safer-min-dual-infeas",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_alpha_y_safer/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "medium",
+          "value": 0.5,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -563374301.4198152,
+        "steam_cycle_eff": 44.24064302707553,
+        "boiler_heat": 1273431539.128007,
+        "main_steam_flow": 22396.25287007075,
+        "condenser_pressure": 3835.49039773495
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 2.8989026704444095e-14,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 2.8989026704444095e-14,
+          "steam_cycle_eff": 1.0278949847273952e-14,
+          "boiler_heat": 1.8722528206331152e-14,
+          "main_steam_flow": 2.2741171746343978e-14,
+          "condenser_pressure": 1.4227563218148522e-15
+        }
+      },
+      "start_point": {
+        "max_residual": 0.4,
+        "max_abs_residual": 0.4,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "alpha_y_safer",
+        "sweep": "globalization",
+        "overrides": {
+          "alpha_for_y": "safer-min-dual-infeas"
+        },
+        "description": "Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve_alpha_y_safer/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt-idaes",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "large",
+      "solver": "ipopt-idaes",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 22,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          22
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 20.465982287999964,
+      "solver_time_s": 20.294,
+      "build_time_s": 4.817296529000032,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 5.587935447692871e-09,
+        "max_rel_residual": 5.903563260682649e-15,
+        "max_scaled_residual": 7.254133121655433e-14,
+        "max_residual": 5.903563260682649e-15,
+        "worst_constraint": "fs.fwh7.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.0913936421275139e-10,
+        "worst_constraint_scale": 18487.03221994969,
+        "worst_constraint_rel_residual": 5.903563260682649e-15,
+        "worst_constraint_scaled_residual": 7.254133121655433e-14,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "max_cpu_time": 600,
+          "max_iter": 200,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-06
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0
+        },
+        "writer_config": null,
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt-idaes/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "large",
+          "value": 0.3,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -464601016.9806971,
+        "steam_cycle_eff": 44.25642419256036,
+        "boiler_heat": 1049793392.6139427,
+        "main_steam_flow": 18516.475194484283,
+        "condenser_pressure": 3611.873792400399
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": 0.6000000000000001,
+        "max_abs_residual": 0.6000000000000001,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 0.6,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt-idaes/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "large",
+      "solver": "ipopt_v2_presolve",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 13,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          13
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 11.951083820000008,
+      "solver_time_s": 11.798,
+      "build_time_s": 4.873175232999984,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 1.3969838619232178e-09,
+        "max_rel_residual": 2.5603493159495124e-14,
+        "max_scaled_residual": 7.994047090082077e-15,
+        "max_residual": 7.994047090082077e-15,
+        "worst_constraint": "fs.fwh4.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.864464138634503e-10,
+        "worst_constraint_scale": 7282.069391937878,
+        "worst_constraint_rel_residual": 2.5603493159495124e-14,
+        "worst_constraint_scaled_residual": 7.994047090082077e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "large",
+          "value": 0.3,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -464601016.98069596,
+        "steam_cycle_eff": 44.256424192560615,
+        "boiler_heat": 1049793392.613934,
+        "main_steam_flow": 18516.475194484152,
+        "condenser_pressure": 3611.873792400283
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 3.210537829977238e-14,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 2.4375500899505644e-15,
+          "steam_cycle_eff": 5.779847548474919e-15,
+          "boiler_heat": 8.289515059281058e-15,
+          "main_steam_flow": 7.073011233494072e-15,
+          "condenser_pressure": 3.210537829977238e-14
+        }
+      },
+      "start_point": {
+        "max_residual": 0.6000000000000001,
+        "max_abs_residual": 0.6000000000000001,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve+resto_reduction_0.5",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "large",
+      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 13,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          13
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 11.974001468999973,
+      "solver_time_s": 11.817,
+      "build_time_s": 4.88448903099993,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 1.3969838619232178e-09,
+        "max_rel_residual": 2.5603493159495124e-14,
+        "max_scaled_residual": 7.994047090082077e-15,
+        "max_residual": 7.994047090082077e-15,
+        "worst_constraint": "fs.fwh4.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.864464138634503e-10,
+        "worst_constraint_scale": 7282.069391937878,
+        "worst_constraint_rel_residual": 2.5603493159495124e-14,
+        "worst_constraint_scaled_residual": 7.994047090082077e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "required_infeasibility_reduction": 0.5,
+          "tol": 1e-08
+        },
+        "requested": {
+          "required_infeasibility_reduction": 0.5,
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": [
+          "required_infeasibility_reduction"
+        ]
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "large",
+          "value": 0.3,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -464601016.98069596,
+        "steam_cycle_eff": 44.256424192560615,
+        "boiler_heat": 1049793392.613934,
+        "main_steam_flow": 18516.475194484152,
+        "condenser_pressure": 3611.873792400283
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 3.210537829977238e-14,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 2.4375500899505644e-15,
+          "steam_cycle_eff": 5.779847548474919e-15,
+          "boiler_heat": 8.289515059281058e-15,
+          "main_steam_flow": 7.073011233494072e-15,
+          "condenser_pressure": 3.210537829977238e-14
+        }
+      },
+      "start_point": {
+        "max_residual": 0.6000000000000001,
+        "max_abs_residual": 0.6000000000000001,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "resto_reduction_0.5",
+        "sweep": "globalization",
+        "overrides": {
+          "required_infeasibility_reduction": 0.5
+        },
+        "description": "Restoration may return after halving the infeasibility (required_infeasibility_reduction 0.5, default 0.9)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_resto_reduction_0.5/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve+alpha_y_safer",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "square",
+      "step": "large",
+      "solver": "ipopt_v2_presolve+alpha_y_safer",
+      "status": "optimal",
+      "verified_solved": true,
+      "termination_message": "Optimal Solution Found.",
+      "iterations": 13,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          13
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 11.971654672,
+      "solver_time_s": 11.815000000000001,
+      "build_time_s": 4.862423465999996,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349,
+        "max_abs_residual": 1.862645149230957e-09,
+        "max_rel_residual": 3.201883342270834e-14,
+        "max_scaled_residual": 2.8591891297264388e-15,
+        "max_residual": 2.8591891297264388e-15,
+        "worst_constraint": "fs.fwh3.condense.extraction_rate_constraint[0.0]",
+        "worst_constraint_abs_residual": 1.6643753042444587e-10,
+        "worst_constraint_scale": 5198.113504860091,
+        "worst_constraint_rel_residual": 3.201883342270834e-14,
+        "worst_constraint_scaled_residual": 2.8591891297264388e-15,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": true
+      },
+      "size": {
+        "n_vars": 862,
+        "n_cons": 862,
+        "nnz_jac": 2349
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "alpha_for_y": "safer-min-dual-infeas",
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "alpha_for_y": "safer-min-dual-infeas",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_alpha_y_safer/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "solved",
+        "dof": 0,
+        "decision_vars": [],
+        "step": {
+          "target": "benchmark.valve_opening",
+          "size": "large",
+          "value": 0.3,
+          "base_value": 0.9,
+          "base_expected": 0.9,
+          "base_mismatch": false
+        }
+      },
+      "key_outputs": {
+        "gross_power": -464601016.9806934,
+        "steam_cycle_eff": 44.256424192560615,
+        "boiler_heat": 1049793392.6139283,
+        "main_steam_flow": 18516.47519448408,
+        "condenser_pressure": 3611.8737924003085
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": {
+        "reference": "ipopt-idaes",
+        "rtol": 0.0001,
+        "max_rel_diff": 2.505478541825374e-14,
+        "agrees": true,
+        "rel_diff": {
+          "gross_power": 7.954110819838684e-15,
+          "steam_cycle_eff": 5.779847548474919e-15,
+          "boiler_heat": 1.3740155098260385e-14,
+          "main_steam_flow": 1.1002461918768557e-14,
+          "condenser_pressure": 2.505478541825374e-14
+        }
+      },
+      "start_point": {
+        "max_residual": 0.6000000000000001,
+        "max_abs_residual": 0.6000000000000001,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 0,
+        "method": "pynumero",
+        "start_feasible": false,
+        "initial_inf_pr": 548.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "alpha_y_safer",
+        "sweep": "globalization",
+        "overrides": {
+          "alpha_for_y": "safer-min-dual-infeas"
+        },
+        "description": "Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve_alpha_y_safer/worker.out",
+      "feasibility": {
+        "evidence": "ground truth",
+        "ground_truth_direct": true,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt-idaes",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "cold",
+      "step": "base",
+      "solver": "ipopt-idaes",
+      "status": "max_iter",
+      "verified_solved": false,
+      "termination_message": "Maximum Number of Iterations Exceeded.",
+      "iterations": 200,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          200
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 106.71763021899994,
+      "solver_time_s": 106.28,
+      "build_time_s": 4.827972964999958,
+      "objective": null,
+      "verification": {
+        "method": "pynumero",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341,
+        "max_abs_residual": 48399.131373043085,
+        "max_rel_residual": 22966856.95482445,
+        "max_scaled_residual": 249.99308543762993,
+        "max_residual": 249.99308543762993,
+        "worst_constraint": "fs.condenser.cold_side.material_balances[0.0,H2O]",
+        "worst_constraint_abs_residual": 249.99308543762993,
+        "worst_constraint_scale": 0.006914562370082592,
+        "worst_constraint_rel_residual": 36154.5781290919,
+        "worst_constraint_scaled_residual": 249.99308543762993,
+        "abs_floor": 1e-08,
+        "abs_tol": 1e-10,
+        "n_near_bounds": 0,
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "tol": 1e-06,
+        "passed": false
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": 2341
+      },
+      "options": {
+        "effective": {
+          "max_cpu_time": 600,
+          "max_iter": 200,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-06
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt-idaes/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0
+        },
+        "writer_config": null,
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt-idaes/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "cold",
+        "dof": 0,
+        "decision_vars": [],
+        "step": null,
+        "reset_vars": 858
+      },
+      "key_outputs": {
+        "gross_power": -99999997.62078467,
+        "steam_cycle_eff": 13.518231334440703,
+        "boiler_heat": 739741724.6885872,
+        "main_steam_flow": 11796.232265071752,
+        "condenser_pressure": 11031882.108176922
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": Infinity,
+        "max_abs_residual": Infinity,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 222,
+        "method": "pyomo",
+        "start_feasible": false,
+        "initial_inf_pr": 804000.0,
+        "initial_inf_du": 0.0,
+        "push_moved": false
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt-idaes/worker.out",
+      "feasibility": {
+        "evidence": "ground truth (initialized start)",
+        "ground_truth_direct": false,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "cold",
+      "step": "base",
+      "solver": "ipopt_v2_presolve",
+      "status": "solver_error",
+      "verified_solved": false,
+      "termination_message": "Invalid number in NLP function or derivative detected.",
+      "iterations": 0,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          0
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 0.10885494399997242,
+      "solver_time_s": 0.033,
+      "build_time_s": 4.93119802800004,
+      "objective": null,
+      "verification": {
+        "method": "pyomo",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": null,
+        "max_abs_residual": Infinity,
+        "max_rel_residual": Infinity,
+        "max_residual": Infinity,
+        "worst_constraint": "fs.turb.inlet_stage[1].efficiency_correlation[0.0]",
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "n_near_bounds": 0,
+        "fallback_reason": "PyNumeroEvaluationError('Error in AMPL evaluation')",
+        "tol": 1e-06,
+        "passed": false
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": null
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "cold",
+        "dof": 0,
+        "decision_vars": [],
+        "step": null,
+        "reset_vars": 858
+      },
+      "key_outputs": {
+        "gross_power": -100000000.0,
+        "steam_cycle_eff": 15.188768269024173,
+        "boiler_heat": 658381234.2699245,
+        "main_steam_flow": 10500.500000000002,
+        "condenser_pressure": 11001298.288383488
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": Infinity,
+        "max_abs_residual": Infinity,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 222,
+        "method": "pyomo",
+        "start_feasible": false,
+        "initial_inf_pr": null,
+        "initial_inf_du": null,
+        "push_moved": null
+      },
+      "variant": null,
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve/worker.out",
+      "feasibility": {
+        "evidence": "ground truth (initialized start)",
+        "ground_truth_direct": false,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve+resto_reduction_0.5",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "cold",
+      "step": "base",
+      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
+      "status": "solver_error",
+      "verified_solved": false,
+      "termination_message": "Invalid number in NLP function or derivative detected.",
+      "iterations": 0,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          0
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 0.10962795199998254,
+      "solver_time_s": 0.033,
+      "build_time_s": 4.851184499999931,
+      "objective": null,
+      "verification": {
+        "method": "pyomo",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": null,
+        "max_abs_residual": Infinity,
+        "max_rel_residual": Infinity,
+        "max_residual": Infinity,
+        "worst_constraint": "fs.turb.inlet_stage[1].efficiency_correlation[0.0]",
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "n_near_bounds": 0,
+        "fallback_reason": "PyNumeroEvaluationError('Error in AMPL evaluation')",
+        "tol": 1e-06,
+        "passed": false
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": null
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "required_infeasibility_reduction": 0.5,
+          "tol": 1e-08
+        },
+        "requested": {
+          "required_infeasibility_reduction": 0.5,
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": [
+          "required_infeasibility_reduction"
+        ]
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_resto_reduction_0.5/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "cold",
+        "dof": 0,
+        "decision_vars": [],
+        "step": null,
+        "reset_vars": 858
+      },
+      "key_outputs": {
+        "gross_power": -100000000.0,
+        "steam_cycle_eff": 15.188768269024173,
+        "boiler_heat": 658381234.2699245,
+        "main_steam_flow": 10500.500000000002,
+        "condenser_pressure": 11001298.288383488
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": Infinity,
+        "max_abs_residual": Infinity,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 222,
+        "method": "pyomo",
+        "start_feasible": false,
+        "initial_inf_pr": null,
+        "initial_inf_du": null,
+        "push_moved": null
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "resto_reduction_0.5",
+        "sweep": "globalization",
+        "overrides": {
+          "required_infeasibility_reduction": 0.5
+        },
+        "description": "Restoration may return after halving the infeasibility (required_infeasibility_reduction 0.5, default 0.9)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_resto_reduction_0.5/worker.out",
+      "feasibility": {
+        "evidence": "ground truth (initialized start)",
+        "ground_truth_direct": false,
+        "continuation": null
+      }
+    },
+    {
+      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve+alpha_y_safer",
+      "problem": "idaes.supercritical_steam_cycle",
+      "track": "cold",
+      "step": "base",
+      "solver": "ipopt_v2_presolve+alpha_y_safer",
+      "status": "solver_error",
+      "verified_solved": false,
+      "termination_message": "Invalid number in NLP function or derivative detected.",
+      "iterations": 0,
+      "retries": {
+        "count": 0,
+        "strategies": [],
+        "iterations_per_attempt": [
+          0
+        ],
+        "promoted": null,
+        "records": [],
+        "source": "log"
+      },
+      "wall_time_s": 0.1098758519999592,
+      "solver_time_s": 0.033,
+      "build_time_s": 4.866522405999945,
+      "objective": null,
+      "verification": {
+        "method": "pyomo",
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": null,
+        "max_abs_residual": Infinity,
+        "max_rel_residual": Infinity,
+        "max_residual": Infinity,
+        "worst_constraint": "fs.turb.inlet_stage[1].efficiency_correlation[0.0]",
+        "max_bound_violation": 0.0,
+        "worst_variable": null,
+        "n_near_bounds": 0,
+        "fallback_reason": "PyNumeroEvaluationError('Error in AMPL evaluation')",
+        "tol": 1e-06,
+        "passed": false
+      },
+      "size": {
+        "n_vars": 858,
+        "n_cons": 858,
+        "nnz_jac": null
+      },
+      "options": {
+        "effective": {
+          "acceptable_constr_viol_tol": 1e-08,
+          "alpha_for_y": "safer-min-dual-infeas",
+          "bound_relax_factor": 0,
+          "constr_viol_tol": 1e-08,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_cpu_time": 600,
+          "max_iter": 3000,
+          "nlp_scaling_method": "gradient-based",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "tol": 1e-08
+        },
+        "requested": {
+          "alpha_for_y": "safer-min-dual-infeas",
+          "output_file": "/home/runner/work/pse_nlp_benchmarker/pse_nlp_benchmarker/shard/idaes.supercritical_steam_cycle/cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_alpha_y_safer/solver.log",
+          "print_user_options": "yes",
+          "max_cpu_time": 600.0,
+          "nlp_scaling_method": "gradient-based",
+          "tol": 1e-08,
+          "constr_viol_tol": 1e-08,
+          "acceptable_constr_viol_tol": 1e-08,
+          "bound_relax_factor": 0.0,
+          "honor_original_bounds": "no",
+          "linear_solver": "ma27",
+          "max_iter": 3000
+        },
+        "writer_config": {
+          "linear_presolve": true,
+          "scale_model": true,
+          "skip_trivial_constraints": true
+        },
+        "scaling_mode": "gradient-based",
+        "time_limit_option": "max_cpu_time",
+        "unused": []
+      },
+      "options_check": {
+        "ok": true,
+        "checked": true,
+        "mismatches": []
+      },
+      "solver_info": {
+        "name": "ipopt",
+        "version": "3.13.2",
+        "linear_solver": "ma27",
+        "report_path": null
+      },
+      "log_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_alpha_y_safer/solver.log",
+      "error": null,
+      "case_info": {
+        "start": "cold",
+        "dof": 0,
+        "decision_vars": [],
+        "step": null,
+        "reset_vars": 858
+      },
+      "key_outputs": {
+        "gross_power": -100000000.0,
+        "steam_cycle_eff": 15.188768269024173,
+        "boiler_heat": 658381234.2699245,
+        "main_steam_flow": 10500.500000000002,
+        "condenser_pressure": 11001298.288383488
+      },
+      "scored": true,
+      "exclusion_reason": null,
+      "agreement": null,
+      "start_point": {
+        "max_residual": Infinity,
+        "max_abs_residual": Infinity,
+        "max_bound_violation": 0.0,
+        "n_near_bounds": 222,
+        "method": "pyomo",
+        "start_feasible": false,
+        "initial_inf_pr": null,
+        "initial_inf_du": null,
+        "push_moved": null
+      },
+      "variant": {
+        "of": "ipopt_v2_presolve",
+        "tag": "alpha_y_safer",
+        "sweep": "globalization",
+        "overrides": {
+          "alpha_for_y": "safer-min-dual-infeas"
+        },
+        "description": "Constraint multiplier step that minimizes dual infeasibility, safeguarded (default primal step)."
+      },
+      "worker_output_path": "cases/idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve_alpha_y_safer/worker.out",
       "feasibility": {
         "evidence": "ground truth (initialized start)",
         "ground_truth_direct": false,
@@ -164016,531 +167005,6 @@
         "ground_truth_direct": false,
         "continuation": null
       }
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "base",
-      "solver": "ipopt_v2_presolve",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve+resto_reduction_0.5",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "base",
-      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/base/ipopt_v2_presolve+alpha_y_safer",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "base",
-      "solver": "ipopt_v2_presolve+alpha_y_safer",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "small",
-      "solver": "ipopt_v2_presolve",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve+resto_reduction_0.5",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "small",
-      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/small/ipopt_v2_presolve+alpha_y_safer",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "small",
-      "solver": "ipopt_v2_presolve+alpha_y_safer",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "medium",
-      "solver": "ipopt_v2_presolve",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve+resto_reduction_0.5",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "medium",
-      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/medium/ipopt_v2_presolve+alpha_y_safer",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "medium",
-      "solver": "ipopt_v2_presolve+alpha_y_safer",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "large",
-      "solver": "ipopt_v2_presolve",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve+resto_reduction_0.5",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "large",
-      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/square/large/ipopt_v2_presolve+alpha_y_safer",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "square",
-      "step": "large",
-      "solver": "ipopt_v2_presolve+alpha_y_safer",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "cold",
-      "step": "base",
-      "solver": "ipopt_v2_presolve",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve+resto_reduction_0.5",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "cold",
-      "step": "base",
-      "solver": "ipopt_v2_presolve+resto_reduction_0.5",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
-    },
-    {
-      "case_id": "idaes.supercritical_steam_cycle/cold/base/ipopt_v2_presolve+alpha_y_safer",
-      "problem": "idaes.supercritical_steam_cycle",
-      "track": "cold",
-      "step": "base",
-      "solver": "ipopt_v2_presolve+alpha_y_safer",
-      "status": "crash",
-      "verified_solved": false,
-      "termination_message": null,
-      "iterations": null,
-      "retries": {
-        "count": 0,
-        "strategies": [],
-        "iterations_per_attempt": []
-      },
-      "wall_time_s": null,
-      "solver_time_s": null,
-      "build_time_s": null,
-      "objective": null,
-      "verification": null,
-      "size": null,
-      "options": null,
-      "options_check": null,
-      "solver_info": null,
-      "log_path": null,
-      "error": "shard for idaes.supercritical_steam_cycle produced no results (job failed, timed out, or was cancelled)",
-      "case_info": null,
-      "key_outputs": null,
-      "scored": null,
-      "exclusion_reason": "ground truth (ipopt-idaes) not in this run",
-      "agreement": null,
-      "start_point": null,
-      "variant": null,
-      "worker_output_path": null
     }
   ]
 }
